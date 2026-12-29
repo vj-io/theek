@@ -1,0 +1,23 @@
+# The only steps the agent may take. Meaning of the columns: docs/CONTRACTS.md, section 5.
+# who: partner touches or looks; agent acts alone. minutes: a careful guess, not a measurement.
+# needs: must be true before the step is offered. forbidden_when: the step is refused, whoever asks.
+# touches: true means a hand goes near electricity, so SMELL_HEAT comes first and the hazard lock stops it.
+# say_hi, say_en and tap are filled in by the owner of words.py.
+steps:
+  SMELL_HEAT:     {who: partner, minutes: 0.5, max_times: 1, touches: false, needs: [], forbidden_when: [], evidence: word}
+  LOOK_LIGHTS:    {who: partner, minutes: 0.3, max_times: 1, touches: false, needs: [], forbidden_when: [], evidence: word}
+  LOOK_BREAKER:   {who: partner, minutes: 0.7, max_times: 2, touches: false, needs: [], forbidden_when: [hazard], evidence: word}
+  LOOK_LAMP:      {who: partner, minutes: 0.4, max_times: 1, touches: false, needs: [], forbidden_when: [hazard], evidence: word}
+  WHERE:          {who: partner, minutes: 0.5, max_times: 1, touches: false, needs: [], forbidden_when: [hazard], evidence: tap}
+  REPLUG:         {who: partner, minutes: 1.0, max_times: 2, touches: true, needs: [smell_heat_clear], forbidden_when: [hazard, hot_battery], evidence: current}
+  POWER_CYCLE:    {who: partner, minutes: 1.5, max_times: 1, touches: true, needs: [smell_heat_clear], forbidden_when: [hazard, hot_battery], evidence: current}
+  COOL:           {who: partner, minutes: 12.0, max_times: 1, touches: false, needs: [smell_heat_clear], forbidden_when: [hazard], evidence: current}
+  MOVE:           {who: partner, minutes: 2.0, max_times: 2, touches: true, needs: [smell_heat_clear, target_free_or_swappable], forbidden_when: [hazard, hot_battery], evidence: current}
+  RESET:          {who: partner, minutes: 1.0, max_times: 1, touches: true, needs: [smell_heat_clear], forbidden_when: [hazard, area_dark, tripped_again], evidence: current}
+  SET_ASIDE:      {who: partner, minutes: 1.0, max_times: 1, touches: true, needs: [smell_heat_clear], forbidden_when: [hazard, hot_battery], evidence: current}
+  NEIGHBOURS:     {who: agent, minutes: 0.0, max_times: 99, touches: false, needs: [], forbidden_when: [], evidence: current}
+  WAIT_POWER:     {who: agent, minutes: 0.0, max_times: 99, touches: false, needs: [], forbidden_when: [], evidence: current}
+  DISPATCH:       {who: agent, minutes: 0.0, max_times: 2, touches: false, needs: [], forbidden_when: [], evidence: current}
+  CANCEL_DISPATCH: {who: agent, minutes: 0.0, max_times: 2, touches: false, needs: [], forbidden_when: [], evidence: current}
+  VERIFY:         {who: agent, minutes: 0.0, max_times: 99, touches: false, needs: [], forbidden_when: [], evidence: current}
+  HUMAN:          {who: agent, minutes: 0.0, max_times: 99, touches: false, needs: [], forbidden_when: [], evidence: none}

@@ -26,7 +26,7 @@ A partner has no meter, but he has thirty batteries, and every battery reports i
 ## 4. What a solution must do, and how we show it
 | Statement's words | Requirement | Shown live by |
 |---|---|---|
-| Work out what is likely wrong | R1. Open a case from battery current alone, within three missed readings. R2. Keep a probability for every cause, including two causes at once and "something I do not know". R3. Compare with stations on the same power feeder. | A judge hides a fault; the case opens before anybody reports |
+| Work out what is likely wrong | R1. Open a case from battery current alone: three readings after charging stops, ten minutes for a socket that stays idle. R2. Keep a probability for every cause, including two causes at once and "something I do not know". R3. Compare with stations on the same power feeder. | A judge hides a fault; the case opens before anybody reports |
 | Guide the partner through safe checks | R4. One step at a time, chosen by expected cost, from a fixed catalogue. R5. Read results from current; treat words as weak evidence. R6. A danger word stops everything. | A judge plays the partner, answers by tap or voice, and may lie |
 | Bring in a technician when needed | R7. Dispatch when tools are needed, when safe steps run out, or when nothing fits; the brief names the likely part and the proof. R8. Cancel if the station recovers first. | The dead-charger and the "unknown fault" cases |
 | Limit the impact on drivers | R9. Re-rate the station by working sockets. R10. For every inbound driver decide keep, hold or redirect, and tell him before he arrives. | A second judge tries to strand a driver on the city map |
@@ -45,7 +45,7 @@ Measured on a hidden world that the product cannot read, written by a different 
 - **Size:** 300,000 batteries reporting once a minute, on one laptop.
 
 ## 7. Limits we state ourselves
-The station, the drivers and the fault mix are invented. A browser tells whether mains power is present, not how many amperes. A battery whose radio is silent is unknown, not broken. If a fault leaves charging current normal, we do not see it. Whether batteries report often enough for a two-minute answer is an assumption about the company's telemetry.
+The station, the drivers and the fault mix are invented. A browser tells whether mains power is present, not how many amperes; such a proof is labelled "power measured". A battery whose radio is silent is unknown, not broken. If a fault leaves charging current normal, we do not see it. Whether batteries report often enough for a two-minute answer is an assumption about the company's telemetry.
 
 ## 8. First step of a pilot
 Read-only, four weeks, one city: replay battery telemetry beside the station tickets that already exist. Count how many tickets the batteries would have opened first, and how many tickets were closed while a socket was still dead. No change for any partner.

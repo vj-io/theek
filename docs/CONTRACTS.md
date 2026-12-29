@@ -39,10 +39,12 @@ Tokens are signed, carry room, role and expiry, and travel in the `Authorization
 A report never says which socket the battery is in. A swap battery reports every 30 seconds of station time, a dock every second. `drivers` is what a driver app would know: position, range left, the station he heads for, how many batteries he needs (1 or 2).
 
 ## 3. What the product derives
-**Reading** of one battery: `charging` (at least 60 percent of what this charge level should draw), `weak` (10 to 60), `none` (under 10), `full` (charge 0.95 or more, or a real device that has mains and is full: says nothing), `silent` (three reports missed: unknown).
-Expected current by charge level: full rate up to 0.80, then falling in a straight line to 10 percent of the rate at 0.95. Sources without amperes: `mains` true means `charging`, false means `none`.
+**Reading** of one battery: `charging` (at least 60 percent of what this charge level should draw), `weak` (10 to 60), `none` (under 10), `full` (charge 0.95 or more: says nothing), `silent` (three reports missed: unknown).
+Expected current by charge level: full rate up to 0.80, then falling in a straight line to 10 percent of the rate at 0.95.
+**Basis.** Every reading says what it rests on: `current` or `mains`. A swap battery is always `current`. A real laptop or phone (`source` laptop or browser) is read by `mains`: true means `charging`, false means `none`, at every charge level, because mains present proves the whole path from the wall to the device. If it also reports a positive current, the basis is `current`. Screens name the basis: "power measured" is not "current measured".
 
-**Station line:** `{working, sockets, wanting, drawing, full, held, silent}`. `wanting` counts batteries that report and have room to charge; `drawing` those that charge. **Shortfall** = min(sockets, wanting) minus drawing. A shortfall that lasts three report periods opens a case.
+**Station line:** `{working, sockets, wanting, drawing, full, held, silent}`. `wanting` counts batteries that report and have room to charge; `drawing` those that charge. **Shortfall** = min(sockets, wanting) minus drawing.
+**Two ways to open a case.** (a) *Stopped*: a battery that was charging, is below full and has not left the station shows `none` or `weak` in three reports in a row. (b) *Idle*: the shortfall is above zero for ten minutes. Way (b) is slow on purpose: a partner needs a minute or two to put the next battery in, and a free socket is not a fault. A battery with `none` may simply be waiting on the shelf, so a single `none` is never proof of a broken socket.
 
 ## 4. Causes the product knows
 `GRID_CUT`, `LOW_VOLTAGE`, `MAIN_TRIP`, `ROW_TRIP(row)`, `PLUG_LOOSE(socket)`, `CHARGER_STUCK(socket)`, `CHARGER_HOT(socket)`, `CHARGER_DEAD(socket)`, `BATTERY_LOCKED(battery)`, `SILENT` (radio only), `UNKNOWN`, `NONE`. Written as `"PLUG_LOOSE:4"`; two at once as `"PLUG_LOOSE:4+ROW_TRIP:2"`.
@@ -69,12 +71,12 @@ Expected current by charge level: full rate up to 0.80, then falling in a straig
 | `VERIFY`, `CLOSE`, `REOPEN` | agent | The closing rule | current |
 | `HUMAN` | agent | Hand the case to the control room | a person |
 
-Fields of a step in the catalogue: `id, who, minutes, needs, max_times, forbidden_when, evidence, say_hi, say_en, tap (list of answers)`.
+Fields of a step in the catalogue: `id, who, minutes, max_times, touches, needs, forbidden_when, evidence, say_hi, say_en, tap (list of answers)`.
 
 ## 6. Case
 States: `working`, `waiting_power`, `waiting_technician`, `verifying`, `watching`, `closed`, `hazard`, `human`. A case enters `watching` only through the closing rule and becomes `closed` 48 hours of station time later.
 
-**Closing rule.** Every affected socket has shown `charging` in three reports in a row since the last step, and the station has no shortfall. A socket nobody can test, because no battery has room to charge, is listed as "not proven" and keeps the case open. A socket whose charger is dead may be taken out of service by the control room or left for the technician; the station is then re-rated and the case stays with the technician. No person's word is an input.
+**Closing rule.** Every affected socket has shown `charging` in three reports in a row since the last step, and no open way (a) or (b) is left. A socket nobody can test, because no battery has room to charge, is listed as "not proven" and keeps the case open. A socket whose charger is dead may be taken out of service by the control room or left for the technician; the station is then re-rated and the case stays with the technician. No person's word is an input.
 
 Case JSON: `{id, station, opened, state, opened_by: "batteries"|"partner"|"driver", affected: [socket], belief: [{cause, p}], unknown_p, step: Step|null, trace: [Trace], proof: [{socket, battery, reports, needed, ok}], technician: {state, part, brief, eta_min}|null, line, reliability}`
 Step: `{id, action, args, say_hi, say_en, clips: [name], tap: [{id, hi, en}], asked_at, waits_for: "word"|"current", seconds_left}`
