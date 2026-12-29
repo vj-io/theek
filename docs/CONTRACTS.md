@@ -94,7 +94,7 @@ Trace: `{n, ts, kind: "saw"|"asked"|"heard"|"measured"|"decided"|"refused"|"sent
 | `POST /rooms/{code}/control/{case}` `{event: "take_over"|"hand_back"|"lift_hazard"|"retire_socket", socket?}` | control | |
 | `POST /hear` audio, at most 10 s, 1 MB | partner | `{text, lang}` or 501 when no recogniser is installed |
 | `GET /results` | anyone | The files in `results/` |
-| `GET /health` | anyone | |
+| `GET /health` | anyone | `{ok, world}`: `world` is the browser's address of the demo world, or null. Only the pages use it; no logic of the product does |
 
 State for control: `{v, room, clock, speed, stations: [{id, name, lat, lon, feeder, line, status: "ok"|"smaller"|"down"|"dark"|"hazard", case?}], cases: [Case], drivers: [{id, lat, lon, heading, range_km, eta_min, needs, decision: {kind, station, reason_hi, reason_en}}], learned: {mix: [{cause, n}], partners: [{station, right, asked}]}, score: {arrived_ok, wasted, stranded}}`.
 Partner sees his station, its line, his step and the short trace. Driver sees his own decision (`#token` plus `driver` in the path). Technician sees his briefs.
