@@ -16,14 +16,15 @@ Not wanted: dark dashboards with one neon accent, cream paper with serif headlin
 | `--enamel` | `#D9DEDB` | Page ground: the grey-green enamel of a switch cabinet |
 | `--face` | `#FBFCFA` | Meter face, phone screen, plates |
 | `--ink` | `#16211D` | Text, needle, ticks |
-| `--ink-2` | `#4C5A54` | Second text, 5.6:1 on enamel at least (check) |
-| `--line` | `#9AA6A0` | Edges, empty sockets |
-| `--phase-r` `--phase-y` `--phase-b` | `#C8281E` `#E2A900` `#1F55C4` | Rows 1, 2, 3 |
-| `--flow` | `#0B7A4B` | Only for measured current: the filled part of the meter's scale and "proven" |
+| `--ink-2` | `#4C5A54` | Second text (5.3:1 on enamel, 7.0:1 on face) |
+| `--edge` | `#6E7B75` | Edges of things that mean something, such as an empty socket (3.2:1 on enamel) |
+| `--line` | `#9AA6A0` | Quiet division lines only |
+| `--phase-r` `--phase-y` `--phase-b` | `#C8281E` `#E2A900` `#1F55C4` | Rows 1, 2, 3. Yellow is too light alone: always with an ink edge |
+| `--flow` | `#0B7A4B` | Only for measured current: the filled part of the meter's scale and "proven". As text only on face, or at 22 px and larger |
 | `--danger` | `#C40D0D` on white | Danger plate only |
 Edges are 1.5 px lines, corners 3 px, no shadow except one hard 2 px edge under things that can be pressed (a switch rocker). Buttons look and behave like rocker switches: they tilt when pressed.
 
-Type: **Anek Devanagari** and **Anek Latin** (Ek Type, OFL), one family for both scripts, variable in weight and width, files in the repository. Wide and heavy for the one sentence that matters on a page, normal width for the rest, narrow for tables. Sizes 15, 18, 22, 30, 44, 72. Partner's phone: the instruction is at least 30 px and the buttons at least 64 px high. Tabular figures. Hindi first on the partner's phone, English below it in the second colour; a switch swaps the order.
+Type: **Anek Devanagari** (Ek Type, OFL), one file that holds both scripts, variable in weight (400 to 800) and width (75 to 125), in `web/public/fonts/`. Wide and heavy for the one sentence that matters on a page, normal width for the rest, narrow for tables. Sizes 15, 18, 22, 30, 44, 72. Partner's phone: the instruction is at least 30 px and the buttons at least 64 px high. Tabular figures. Hindi first on the partner's phone, English below it in the second colour; a switch swaps the order.
 
 Motion: flowing current is a slow dash moving along the wire (stops with `prefers-reduced-motion`, then a filled bar says the same). The needle has the small overshoot of a real one. Everything else changes at once.
 
