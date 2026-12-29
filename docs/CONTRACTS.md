@@ -1,0 +1,115 @@
+# Contracts between the parts
+
+This file is the only place where the parts agree. Change it first, then the code, and tell the owner of the other side.
+
+```
+ world (port 8020)                    theek (port 8000)                       browser
+ hidden truth, hands, drivers  --->   POST /ingest  (battery reports)
+        ^                             detect -> diagnose -> choose -> prove
+        |                             SQLite, live stream              --->   partner, driver, technician, control
+        +------------------------------------------------------------------   stage page: the judge's hands
+ real laptop or phone          --->   POST /ingest  (same shape)
+```
+The browser talks to both. **The two servers never talk about truth:** the world only posts reports to the product, and the product has no address for the world.
+
+## 1. Room
+A room is one demo or one city: its own stations, clock, cases and links. Code: six characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`. Unused rooms disappear after two hours. At most 50 rooms.
+
+`POST /api/rooms {kind: "city"|"table", speed: 1..60}` returns
+`{code, kind, speed, expires, tokens: {control, partner, driver, technician, dock, ingest}, layout}`.
+Tokens are signed, carry room, role and expiry, and travel in the `Authorization: Bearer` header; a page link carries its token after `#`. The browser then calls the world: `POST {WORLD}/rooms {code, ingest_token, seed, speed, layout}`. The world posts only to the address in its own setting `THEEK_INGEST_URL`.
+
+**Layout** (what a company's asset register would know, no truth in it):
+`{stations: [{id, name, lat, lon, sockets: 12, rows: [[1,2,3,4],[5,6,7,8],[9,10,11,12]], feeder: "F2"}]}`. A `table` room has one station with four sockets, one row, no feeder.
+`feeder` groups stations supplied by the same power line. City rooms have 12 stations on 4 feeders.
+
+## 2. Battery report (`POST /ingest`, ingest or dock token)
+`{reports: [{battery, station, ts, current_a, voltage_v, soc, temp_c, source, mains}], drivers: [{driver, ts, lat, lon, heading, range_km, eta_min, needs}]}` with at most 2,000 entries.
+
+| Field | Meaning |
+|---|---|
+| `battery` | Code printed on the battery, `B-0147`. The last two digits are what people say aloud |
+| `station` | Station whose area the battery is in, or null on the road |
+| `ts` | Station time, ISO 8601 with zone. The product takes its clock from here |
+| `current_a` | Positive: charging. Null when the source cannot measure it (browser dock) |
+| `soc` | 0 to 1 |
+| `source` | `sim`, `laptop` or `browser` |
+| `mains` | Mains power present: true or false from a laptop or browser dock, null from a swap battery |
+
+A report never says which socket the battery is in. A swap battery reports every 30 seconds of station time, a dock every second. `drivers` is what a driver app would know: position, range left, the station he heads for, how many batteries he needs (1 or 2).
+
+## 3. What the product derives
+**Reading** of one battery: `charging` (at least 60 percent of what this charge level should draw), `weak` (10 to 60), `none` (under 10), `full` (charge 0.95 or more, or a real device that has mains and is full: says nothing), `silent` (three reports missed: unknown).
+Expected current by charge level: full rate up to 0.80, then falling in a straight line to 10 percent of the rate at 0.95. Sources without amperes: `mains` true means `charging`, false means `none`.
+
+**Station line:** `{working, sockets, wanting, drawing, full, held, silent}`. `wanting` counts batteries that report and have room to charge; `drawing` those that charge. **Shortfall** = min(sockets, wanting) minus drawing. A shortfall that lasts three report periods opens a case.
+
+## 4. Causes the product knows
+`GRID_CUT`, `LOW_VOLTAGE`, `MAIN_TRIP`, `ROW_TRIP(row)`, `PLUG_LOOSE(socket)`, `CHARGER_STUCK(socket)`, `CHARGER_HOT(socket)`, `CHARGER_DEAD(socket)`, `BATTERY_LOCKED(battery)`, `SILENT` (radio only), `UNKNOWN`, `NONE`. Written as `"PLUG_LOOSE:4"`; two at once as `"PLUG_LOOSE:4+ROW_TRIP:2"`.
+
+## 5. Steps the agent can take
+| Step | Who | What it does | How the result is known |
+|---|---|---|---|
+| `SMELL_HEAT` | partner | Smoke, smell, swelling, heat, water? Always before the first touch | his word |
+| `LOOK_LIGHTS` | partner | Do the room lights work? | his word |
+| `LOOK_BREAKER:main` or `:row` | partner | Is the lever down? | his word |
+| `LOOK_LAMP:socket` | partner | Is the charger's lamp on? | his word |
+| `WHERE:battery` | partner | Tap the socket this battery is in | his tap, confirmed by the next measured step |
+| `REPLUG:socket` | partner | Pull the plug, push it in firmly | current |
+| `POWER_CYCLE:socket` | partner | Charger off, count to ten, on | current |
+| `COOL:socket` | partner | Free the air around it, wait ten minutes | current |
+| `MOVE:battery:socket` | partner | Put this battery into that socket | current of that battery |
+| `RESET:main` or `:row` | partner | Lever up, once only | current |
+| `SET_ASIDE:battery` | partner | Take this battery out of use | nothing left to charge there |
+| `NEIGHBOURS` | agent | Are stations on the same feeder dark too? | their batteries |
+| `WAIT_POWER` | agent | The area has no power: tell people, watch, act when it returns | current |
+| `DISPATCH:part` | agent | Send a technician with a brief | technician taps arrived and done, then current |
+| `CANCEL_DISPATCH` | agent | Recovered before he came | current |
+| `KEEP`, `HOLD`, `REDIRECT` | agent | One decision per inbound driver | drivers |
+| `VERIFY`, `CLOSE`, `REOPEN` | agent | The closing rule | current |
+| `HUMAN` | agent | Hand the case to the control room | a person |
+
+Fields of a step in the catalogue: `id, who, minutes, needs, max_times, forbidden_when, evidence, say_hi, say_en, tap (list of answers)`.
+
+## 6. Case
+States: `working`, `waiting_power`, `waiting_technician`, `verifying`, `watching`, `closed`, `hazard`, `human`. A case enters `watching` only through the closing rule and becomes `closed` 48 hours of station time later.
+
+**Closing rule.** Every affected socket has shown `charging` in three reports in a row since the last step, and the station has no shortfall. A socket nobody can test, because no battery has room to charge, is listed as "not proven" and keeps the case open. A socket whose charger is dead may be taken out of service by the control room or left for the technician; the station is then re-rated and the case stays with the technician. No person's word is an input.
+
+Case JSON: `{id, station, opened, state, opened_by: "batteries"|"partner"|"driver", affected: [socket], belief: [{cause, p}], unknown_p, step: Step|null, trace: [Trace], proof: [{socket, battery, reports, needed, ok}], technician: {state, part, brief, eta_min}|null, line, reliability}`
+Step: `{id, action, args, say_hi, say_en, clips: [name], tap: [{id, hi, en}], asked_at, waits_for: "word"|"current", seconds_left}`
+Trace: `{n, ts, kind: "saw"|"asked"|"heard"|"measured"|"decided"|"refused"|"sent"|"closed"|"reopened", text_en, text_hi, belief: [{cause, p}], options: [{action, cost_min, chosen}]}`
+
+## 7. Product API (all under `/api`, JSON)
+| Call | Role | Does |
+|---|---|---|
+| `POST /rooms` | anyone, rate limited | Section 1 |
+| `GET /rooms/{code}/live` | any role | Server-sent events. Each message is the whole state this role may see, at most four a second, with `v` counting up |
+| `POST /rooms/{code}/partner/{station}/answer` `{step, tap}` | partner | Answer or "done" for the open step |
+| `POST /rooms/{code}/partner/{station}/say` `{text, lang}` | partner | Free words; returns `{understood: [Claim], reply_hi, reply_en}` |
+| `POST /rooms/{code}/partner/{station}/report` | partner | "Something is wrong", no details needed |
+| `POST /rooms/{code}/technician/{case}` `{event: "arrived"|"done"|"cannot"}` | technician | |
+| `POST /rooms/{code}/control/{case}` `{event: "take_over"|"hand_back"|"lift_hazard"|"retire_socket", socket?}` | control | |
+| `POST /hear` audio, at most 10 s, 1 MB | partner | `{text, lang}` or 501 when no recogniser is installed |
+| `GET /results` | anyone | The files in `results/` |
+| `GET /health` | anyone | |
+
+State for control: `{v, room, clock, speed, stations: [{id, name, lat, lon, feeder, line, status: "ok"|"smaller"|"down"|"dark"|"hazard", case?}], cases: [Case], drivers: [{id, lat, lon, heading, range_km, eta_min, needs, decision: {kind, station, reason_hi, reason_en}}], learned: {mix: [{cause, n}], partners: [{station, right, asked}]}, score: {arrived_ok, wasted, stranded}}`.
+Partner sees his station, its line, his step and the short trace. Driver sees his own decision (`#token` plus `driver` in the path). Technician sees his briefs.
+
+Claim: `{kind: "answer"|"done"|"cannot"|"fixed"|"hazard"|"where"|"unknown", value, socket?, battery?, confidence}`.
+Errors: `{error: {code, message_en, message_hi}}` with 400, 401, 403, 404, 409 (step already answered), 413, 429.
+
+## 8. World API (port 8020, browser and tests only)
+| Call | Does |
+|---|---|
+| `POST /rooms` | Section 1. Body as given there |
+| `GET /rooms/{code}/truth` | Server-sent events for the stage page: every socket, plug, charger, breaker, lamp, light, battery, driver, and hidden faults with `hidden: true` |
+| `POST /rooms/{code}/hands` `{station, act, args}` | What a person does in the shop. `act`: `unplug`, `plug`, `move_battery {battery, socket|"shelf"}`, `lever {which, up}`, `charger_switch {socket, on}`, `clear_air {socket}`, `take_out {battery}` |
+| `POST /rooms/{code}/sabotage` `{station, fault}` | `fault` from `GET /faults`: the known causes in section 4 plus "sealed" ones that the product was never told about |
+| `POST /rooms/{code}/repair` `{station, socket?}` | What a technician's visit repairs |
+| `POST /rooms/{code}/clock` `{speed, paused}` | |
+| `POST /rooms/{code}/robot` `{on, wrong_word: 0..1, obeys: 0..1}` | A simulated partner who does the steps, for films and tests. It receives the step from the browser, not from the product |
+| `GET /faults` | `[{id, title_en, title_hi, scope: "station"|"row"|"socket"|"battery"|"area", sealed}]` |
+
+`world` can also be used as a library by tests and by the evaluation: `World(layout, seed)`, `.step(seconds)`, `.reports()`, `.drivers()`, `.sabotage(station, fault)`, `.hands(station, act, args)`, `.look(station, what, args) -> bool` (what an honest eye sees), `.truth(station) -> set[str]`.

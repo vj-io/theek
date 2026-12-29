@@ -1,0 +1,31 @@
+# Evaluation rule (committed before the first run)
+
+Everything here is simulated. The world, its fault mix and its partner are invented. The numbers say how the method behaves, not how Battery Smart's stations behave.
+
+## Who wrote what
+The world (faults, how they respond, sealed faults) and the diagnosis (beliefs) were written by different authors; the author of the beliefs did not see the world's specification, tables or sealed list. The lead saw both and did not edit the beliefs. After the first complete run neither may change; if a bug forces a change, both results are shown.
+
+## Cases
+2,000 cases for each of three mixes (`mixed`, `power`, `hardware`), seeds 1 to 2,000, one station with its two feeder siblings. Seeds 100,001 and above are for development only. A case ends when it is proven, handed to a person, or after eight hours of station time.
+
+## Primary comparison: one difference only
+Same detection, same inference, same fixed order of steps (`docs/spec/fixed_order.yaml`), same seeds.
+- **Word:** the outcome of a step is what the partner says.
+- **Current:** the outcome of a step is what the battery's current shows.
+
+Partner error 0, 10, 20 and 30 percent. Primary measure: share of cases whose top cause at the end is the true one. For doubles, both must be named. For sealed faults, "unknown" is the right answer. 95 percent intervals by bootstrap over seeds, paired. We claim a gain only where the interval of the difference excludes zero. At 0 percent we expect none.
+
+## Shown beside it, always
+Minutes to the last correct belief; cases closed while a socket was still dead; visits; socket-minutes lost until really repaired; unsafe steps sent (must be 0); share of sealed faults given a known cause with more than 0.8.
+
+## Secondary arms
+- **Full product:** own choice of steps, current, dispatch in parallel.
+- **Paper checklist:** the first sign names the cause, his word closes the case. It is faster and we show that.
+- **Always a technician.**
+A technician needs 90 minutes to arrive in every arm, repairs the true fault with probability 0.9 when the brief names it and 0.7 when it does not. These numbers are assumptions; the page shows how the result moves when they are halved and doubled.
+
+## Drivers
+Same outages, three policies: tell nobody, send everybody elsewhere, Theek. Measures: stranded, wasted visits, extra kilometres, swaps kept at the station.
+
+## What would make us drop a claim
+If current does not beat the word at 10 percent partner error in at least two of three mixes, the headline goes. If the full product loses more socket-minutes than the paper checklist in any mix, the page says so in its first paragraph.

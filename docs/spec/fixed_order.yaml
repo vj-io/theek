@@ -1,0 +1,13 @@
+# The order of steps for the primary comparison (docs/EVALUATION.md). Chosen by hand before the first run: cheap and wide first, then one socket at a time.
+# "socket" means the lowest affected socket whose place is known, "good" a socket where current flowed at the last reading.
+- NEIGHBOURS
+- SMELL_HEAT
+- LOOK_LIGHTS
+- RESET:main        # only if no socket draws
+- RESET:row         # only if a whole row draws nothing and another row draws
+- REPLUG:socket
+- POWER_CYCLE:socket
+- MOVE:battery:good
+- MOVE:good_battery:socket
+- COOL:socket
+- DISPATCH
