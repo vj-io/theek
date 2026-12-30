@@ -259,6 +259,14 @@ def product(shop: Shop, heard: list[tuple[float, list[Report]]]) -> None:
         if case.belief.p is not p and not taken:
             p = case.belief.p
             shop.note(case.belief)
+        # nobody comes to a closed case. "arrived": what he did shows no current, so he is still needed
+        coming = case.state != "watching" and case.technician and case.technician["state"] in ("sent", "arrived")
+        if coming and shop.arrives is None:
+            shop.log("DISPATCH")
+            shop.call()
+        elif not coming and shop.arrives is not None:
+            shop.log("CANCEL_DISPATCH")
+            shop.arrives = None
         if case.state == "watching":
             if closed_at is None:
                 closed_at = shop.now
@@ -272,13 +280,6 @@ def product(shop: Shop, heard: list[tuple[float, list[Report]]]) -> None:
             shop.reopened()
         if case.state in ("human", "hazard"):
             break
-        coming = case.technician and case.technician["state"] in ("sent", "arrived")
-        if coming and shop.arrives is None:
-            shop.log("DISPATCH")
-            shop.call()
-        elif not coming and shop.arrives is not None:
-            shop.log("CANCEL_DISPATCH")
-            shop.arrives = None
         out = case.shown
         if out and out.done is None and busy is None:
             busy = out.id
