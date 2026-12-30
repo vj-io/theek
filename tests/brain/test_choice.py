@@ -288,6 +288,20 @@ def test_a_socket_that_came_back_by_itself_is_shown_with_a_battery():
     assert (step.action, step.args[1]) == ("MOVE", "4")
 
 
+def test_a_battery_that_draws_is_moved_to_a_socket_once_and_not_again():
+    """It draws before and after, so it cannot show where it stands. Asking for the next one only tires the partner."""
+    b, _, history = one_down()
+    b = watch(b, 10, charging=12)
+    now = line(ST, shown(630, charging=12))
+    step = choose(b, now, history, CATALOGUE).step
+    assert (step.action, step.args[1]) == ("MOVE", "4")
+    history.steps.append(step)
+    b = watch(see(transition(b, step), shown(700, charging=12)), 10, charging=12)
+    assert choose(b, now, history, CATALOGUE).step == Step("VERIFY")
+    b = watch(b, 1, charging=12, none=1)  # a battery that waits can show it
+    assert choose(b, now, history, CATALOGUE).step == Step("MOVE", ("B12", "4"))
+
+
 @pytest.mark.parametrize("polls", [1, 3, 29])
 def test_an_idle_socket_that_no_cause_explains_does_not_wait_for_ever(polls):
     """The clock of the reports counts, not how often the service asks us."""
