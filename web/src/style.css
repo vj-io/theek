@@ -4,6 +4,10 @@
   font-weight: 400 800;
   font-stretch: 75% 125%;
   font-display: block;
+  /* The file leaves much room under the line for Hindi, which pushes all text up in its box. */
+  ascent-override: 100%;
+  descent-override: 38%;
+  line-gap-override: 0%;
 }
 
 :root {

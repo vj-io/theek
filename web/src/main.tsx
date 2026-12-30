@@ -3,6 +3,9 @@ import { createRoot } from "react-dom/client";
 import { LangProvider } from "./lang";
 import { ROUTES } from "./routes";
 import "./style.css";
+import "./phone.css";
+import "./shop.css";
+import "./stage.css";
 
 const read = () => window.location.hash.replace(/^#\/?/, "");
 const listen = (f: () => void) => {

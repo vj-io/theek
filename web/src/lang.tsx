@@ -19,6 +19,20 @@ export function LangProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** A part of the page with its own first language, such as the partner's phone. */
+export const LangScope = ({ lang, children }: { lang: Lang; children: ReactNode }) => (
+  <Ctx value={{ lang, t: (en, hi) => (lang === "hi" ? hi : en), swap: () => {} }}>{children}</Ctx>
+);
+
+export function LangButton() {
+  const { lang, swap } = useLang();
+  return (
+    <button className="rocker" lang={lang === "hi" ? "en" : "hi"} onClick={swap}>
+      {lang === "hi" ? "English" : "हिन्दी"}
+    </button>
+  );
+}
+
 const CAUSES: Record<string, [string, string]> = {
   GRID_CUT: ["Power cut in the area", "इलाके में बिजली नहीं"],
   LOW_VOLTAGE: ["Voltage too low", "वोल्टेज कम"],

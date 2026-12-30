@@ -220,3 +220,21 @@ export const StepPicture = ({ step }: { step: Step }) => (
     {picture(step)}
   </svg>
 );
+
+/** The rack at a glance: a socket without current is hollow. */
+export const RackPicture = ({ sockets, missing }: { sockets: number; missing: number[] }) => (
+  <svg viewBox="0 0 320 150" className="step-picture" aria-hidden="true">
+    {Array.from({ length: Math.ceil(sockets / 4) }, (_, r) => (
+      <path key={r} d={`M30 ${29 + r * 48}H290`} stroke={phaseOf(r)} strokeWidth="6" />
+    ))}
+    {Array.from({ length: sockets }, (_, i) => {
+      const empty = missing.includes(i + 1);
+      return (
+        <g key={i} transform={`translate(${46 + (i % 4) * 62} ${10 + Math.floor(i / 4) * 48})`} {...INK}>
+          <rect width="46" height="38" rx="3" fill={empty ? "var(--face)" : "var(--ink)"} strokeWidth="2" />
+          <text x="23" y="26" textAnchor="middle" fontSize="20" fontWeight="700" stroke="none" fill={empty ? "var(--ink)" : "var(--face)"}>{i + 1}</text>
+        </g>
+      );
+    })}
+  </svg>
+);
