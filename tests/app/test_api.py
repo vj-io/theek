@@ -50,10 +50,12 @@ def test_a_room_is_what_the_contract_says(service):
     assert stations[0]["rows"] == [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]] and stations[0]["sockets"] == 12
 
 
-def test_ten_rooms_an_hour_and_fifty_in_all(monkeypatch):
+def test_sixty_rooms_an_hour_for_one_address_and_fifty_in_all(monkeypatch):
     rooms = Rooms(Store(":memory:"))
-    for _ in range(10):
+    for _ in range(60):
         rooms.create("table", 1, "1.2.3.4")
+        if len(rooms.rooms) > 10:
+            rooms.rooms.popitem()  # as if it had ended
     with pytest.raises(Refused, match="too_many_rooms"):
         rooms.create("table", 1, "1.2.3.4")
     for n in range(40):
@@ -210,6 +212,7 @@ def test_no_field_reaches_the_wrong_role(role, monkeypatch):
     engine, case = shop.engine, shop.case
     monkeypatch.setattr(views, "reliability", lambda site: "RELIABILITY")
     monkeypatch.setattr(views, "top", lambda belief, n: [("BELIEF", 0.5)])
+    monkeypatch.setattr(views, "cause_words", lambda cause: (cause, cause))
     case.technician = {"state": "sent", "part": "PART", "sent": engine.clock}
     engine.drivers.known = {
         n: Driver(n, engine.clock, 28.6, 77.2, "S02", 9.0, 5.0, 1) for n in ("DRIVER-A", "DRIVER-B")

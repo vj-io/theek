@@ -272,8 +272,10 @@ def product(shop: Shop, heard: list[tuple[float, list[Report]]]) -> None:
         if case.belief.p is not p and not taken:
             p = case.belief.p
             shop.note(case.belief)
-        # nobody comes to a closed case. "arrived": what he did shows no current, so he is still needed
-        coming = case.state != "watching" and case.technician and case.technician["state"] in ("sent", "arrived")
+        # "sent": the engine calls him off itself ("cancelled"), or keeps him, also for a closed case, because the
+        # repairs did not last. "arrived": what he did shows no current, so he is still needed, until it closes
+        his = case.technician["state"] if case.technician else None
+        coming = his == "sent" or his == "arrived" and case.state != "watching"
         if coming and shop.arrives is None:
             shop.log("DISPATCH")
             shop.call()

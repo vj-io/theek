@@ -19,7 +19,7 @@ from theek.views import view
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 ROLES = ("control", "partner", "driver", "technician", "dock", "ingest")
 MAX_ROOMS = 50
-ROOMS_PER_HOUR = 10  # per address
+ROOMS_PER_HOUR = 60  # per address: several people may share one. MAX_ROOMS is what protects the memory
 CALLS_PER_SECOND = 30  # per token
 SAID_PER_SECOND = 5  # free sentences, the same: reading one costs more than a tap
 ONLY_REPORT = ("ingest", "dock")  # programs that nobody may be looking at: they do not keep a room alive
