@@ -7,11 +7,20 @@
   outline: none;
 }
 .phone-page {
+  display: flex;
+  flex-direction: column;
   max-width: 480px;
+  min-height: 100dvh;
   margin: 0 auto;
 }
 .phone-page .phone {
-  min-height: 100dvh;
+  flex: 1;
+}
+.phone-note {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  line-height: 1.4;
 }
 @media (min-width: 481px) {
   .phone-page .phone {
@@ -22,6 +31,9 @@
 .phone-wait {
   padding: 40px 20px;
 }
+.phone-wait span {
+  display: block;
+}
 .phone-top {
   display: grid;
   grid-template-columns: 148px 1fr;
@@ -29,6 +41,10 @@
   align-items: start;
   padding: 12px;
   border-bottom: 1.5px solid var(--ink);
+}
+/* The drawing is half its size here, its words are not. */
+.phone-top .meter text:not(.wide) {
+  font-size: 23px;
 }
 .phone-top .claim {
   align-self: center;

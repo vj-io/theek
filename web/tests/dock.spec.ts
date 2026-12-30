@@ -35,6 +35,46 @@ for (const [name, stub, text] of [
     await expect(page.locator(".numbers")).toHaveCount(0);
   });
 
+test("without a battery API the page prints the exact command, and shows what it brings", async ({ page, request }) => {
+  await page.addInitScript("navigator.brave = {}");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("#/dock");
+  const command = await page.locator(".command").innerText();
+  const link = /^python3 tools\/laptop_dock\.py '(\S+)'$/.exec(command)?.[1];
+  await page.getByRole("button", { name: "Copy" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate("navigator.clipboard.readText()")).toBe(command);
+  // The same reading of the link as in the program: station, battery and token stand behind the question mark.
+  const url = new URL(link!);
+  const q = new URLSearchParams(url.hash.split("?")[1]);
+  const send = (mains: boolean) => {
+    const report = { battery: q.get("battery"), station: q.get("station"), ts: new Date().toISOString(), current_a: null, voltage_v: null, soc: 0.6, temp_c: null, source: "laptop", mains };
+    return request.post(`${url.origin}/ingest`, { data: { reports: [report], drivers: [] }, headers: { authorization: `Bearer ${q.get("token")}` } });
+  };
+  expect(await (await send(true)).json()).toMatchObject({ accepted: 1 });
+  await expect(page.locator(".dock-case")).toContainText("Now pull the plug.");
+  for (let i = 0; i < 4; i++) {
+    await send(false);
+    await page.waitForTimeout(1000);
+  }
+  await expect(page.locator(".dock-case")).toContainText("Nobody reported it.");
+});
+
+test("the screen is kept awake again after a look at another tab", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { locks: number };
+    w.locks = 0;
+    Object.defineProperty(navigator, "wakeLock", { value: { request: async () => w.locks++ } });
+    Object.assign(navigator, { getBattery: async () => Object.assign(new EventTarget(), { charging: true, level: 0.6 }) });
+  });
+  await page.goto("#/dock");
+  await page.locator(LIVE).first().click();
+  await expect.poll(() => page.evaluate("locks")).toBe(1);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  expect(await page.evaluate("locks")).toBe(2);
+  await expect(page.locator(".dock-live")).toContainText("Measured, not simulated");
+});
+
 test("a lost connection says so, keeps the last state and comes back by itself", async ({ page, context }) => {
   await page.goto("#/control");
   await page.locator(".learned").waitFor();

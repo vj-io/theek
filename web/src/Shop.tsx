@@ -1,11 +1,10 @@
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Fault, Hand, TrueBattery, TrueLever, TrueSocket, TrueStation } from "./contract";
 import { Battery, Breaker, Charger, Plug, phaseOf, SocketPlate, Tube } from "./drawings";
-import { type T, useLang } from "./lang";
+import { short, type T, useLang } from "./lang";
 import { Refused, world } from "./live";
 
 type Place = TrueBattery["place"];
-const short = (b: string) => b.replace(/^B-0*/, "").slice(-2).padStart(2, "0");
 const placeOf = (el: Element | null | undefined): Place | null => {
   const d = el?.closest<HTMLElement>("[data-drop]")?.dataset.drop;
   return d === undefined ? null : d === "shelf" || d === "out" ? d : Number(d);

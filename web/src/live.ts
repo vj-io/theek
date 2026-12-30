@@ -58,6 +58,7 @@ export interface Stream<T> {
   data: T | null;
   lost: boolean;
   at: Date | null;
+  turn: number; // How often the line has come back
   gone: Refused | null; // The server answered and said no: asking again will not help
 }
 
@@ -66,7 +67,7 @@ export interface Stream<T> {
  * `merge` is for a stream whose later messages carry only what changed. It must be the same function at every render.
  */
 export function useStream<T>(url: string | null, token?: string, merge?: (old: T | null, next: T) => T): Stream<T> {
-  const [s, set] = useState<Stream<T>>({ data: null, lost: false, at: null, gone: null });
+  const [s, set] = useState<Stream<T>>({ data: null, lost: false, at: null, turn: 0, gone: null });
   useEffect(() => {
     if (!url) return;
     const stop = new AbortController();
@@ -83,7 +84,8 @@ export function useStream<T>(url: string | null, token?: string, merge?: (old: T
           });
           if (res.status >= 400 && res.status < 500 && res.status !== 429) {
             const e = (await res.json().catch(() => null))?.error;
-            set((o) => ({ ...o, gone: new Refused(res.status, e?.message_en ?? "This link does not work any more.", e?.message_hi ?? "यह लिंक अब काम नहीं करता।") }));
+            if (token) forget(token);
+            set((o) => ({ ...o, lost: false, gone: new Refused(res.status, e?.message_en ?? "This link does not work any more.", e?.message_hi ?? "यह लिंक अब काम नहीं करता।") }));
             return;
           }
           const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
@@ -100,7 +102,7 @@ export function useStream<T>(url: string | null, token?: string, merge?: (old: T
               .slice(merge ? 0 : -1)
               .map((text) => JSON.parse(text) as T);
             if (!news.length) continue;
-            set((o) => ({ data: merge ? news.reduce(merge, o.data) : news[0]!, lost: false, at: new Date(), gone: null }));
+            set((o) => ({ data: merge ? news.reduce(merge, o.data) : news[0]!, lost: false, at: new Date(), turn: o.turn + Number(o.lost), gone: null }));
           }
         } catch {
           // The line below says it to the reader; the loop tries again.
@@ -119,6 +121,10 @@ export function useStream<T>(url: string | null, token?: string, merge?: (old: T
 }
 
 const KEY = (kind: string) => `theek-room-${kind}`;
+/** The service has ended the room of this link, so the tab must not open it again. */
+const forget = (token: string) => {
+  for (const key of [KEY("city"), KEY("table")]) if (sessionStorage.getItem(key)?.includes(`"${token}"`)) sessionStorage.removeItem(key);
+};
 export const savedRoom = (kind: Room["kind"]): Room | null => {
   const room = JSON.parse(sessionStorage.getItem(KEY(kind)) ?? "null") as Room | null;
   return room && Date.parse(room.expires) > Date.now() ? room : null;
@@ -148,7 +154,10 @@ export function useRoom(kind: Room["kind"], wanted = true) {
       p = makeRoom(kind, kind === "city" ? 30 : 1).finally(() => pending.delete(kind));
       pending.set(kind, p);
     }
-    return p.then(set, setError);
+    return p.then((r) => {
+      setError(null);
+      set(r);
+    }, setError);
   }, [kind]);
   useEffect(() => {
     if (wanted && !room && !error) void renew();
@@ -160,7 +169,7 @@ export function useRoom(kind: Room["kind"], wanted = true) {
 export function useAccess(role: keyof Room["tokens"], code?: string, token?: string) {
   const own = useRoom("city", !token);
   if (code && token) return { code, token, error: null };
-  return own.room ? { code: own.room.code, token: own.room.tokens[role], error: null } : { code: null, token: undefined, error: own.error };
+  return { code: own.room?.code, token: own.room?.tokens[role], error: own.error, renew: own.renew };
 }
 /** A partner's token is for the whole room, so his page says which station it shows. */
 export const liveUrl = (code?: string | null, station?: string) => (code ? `/api/rooms/${code}/live${station ? `?station=${station}` : ""}` : null);
@@ -187,7 +196,7 @@ export function useWorld() {
 export function useTruth(code: string) {
   const base = useWorld();
   const stream = useStream<Truth>(base ? `${base}/rooms/${code}/truth` : null, undefined, mergeTruth);
-  return { base, truth: stream.data };
+  return { base, truth: stream.data, stream };
 }
 
 export interface Told {

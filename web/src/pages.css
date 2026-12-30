@@ -190,6 +190,17 @@
 .codes .qr {
   max-width: 280px;
 }
+.codes > p {
+  flex-basis: 100%;
+}
+.command {
+  display: block;
+  margin: 8px 0;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+  user-select: all;
+  -webkit-user-select: all;
+}
 
 @media (max-width: 700px) {
   .dock-live {
@@ -360,7 +371,7 @@
 .map-box svg {
   display: block;
   width: 100%;
-  min-width: 640px;
+  min-width: 760px; /* So that its smallest words are 12 px */
 }
 .map-box .placing {
   cursor: crosshair;
@@ -471,6 +482,10 @@
   }
   .page {
     padding: 0;
+  }
+  /* One sheet: the last five things tried */
+  .brief .trace li:nth-last-child(n + 6) {
+    display: none;
   }
 }
 

@@ -155,7 +155,7 @@ export interface Score {
 export interface Live {
   v: number;
   room: string;
-  clock: string;
+  clock: string | null; // null before any battery has reported
   speed: number;
   stations: Station[];
   cases: Case[];

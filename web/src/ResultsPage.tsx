@@ -183,7 +183,12 @@ export function ResultsPage() {
       <main className="page results">
         {sample && <p className="sample" role="note">{t("Sample numbers, invented to build this page. They are not results.", "नमूने की संख्याएँ, सिर्फ़ यह पेज बनाने के लिए। ये नतीजे नहीं हैं।")}</p>}
         {error && <p role="alert">{t(error.en, error.hi)}</p>}
-        {r && !v && <><h2 className="wide results-head">{t("No run has been stored yet", "अभी कोई नतीजा नहीं है")}</h2><p>{t("This page fills itself from the folder results/ after the first evaluation run.", "पहली जाँच के बाद यह पेज results/ फ़ोल्डर से ख़ुद भर जाता है।")}</p></>}
+        {r && !v && (
+          <section>
+            <h2 className="wide results-head">{load || words.length > 0 ? t("The main comparison has not been run yet", "मुख्य तुलना अभी नहीं हुई है") : t("No run has been stored yet", "अभी कोई नतीजा नहीं है")}</h2>
+            <p>{t("This page fills itself from the folder results/ after each evaluation run.", "हर जाँच के बाद यह पेज results/ फ़ोल्डर से ख़ुद भर जाता है।")}</p>
+          </section>
+        )}
         {v && (
           <section>
             <h2 className="wide results-head">{v.head}</h2>

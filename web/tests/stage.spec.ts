@@ -1,19 +1,48 @@
-import { expect, test } from "@playwright/test";
-import { answerHonestly, makeRoom, openStage, untilTechnician } from "./help";
+import { chromium, expect, type Page, test } from "@playwright/test";
+import { answerHonestly, base, listen, makeRoom, openStage, told, untilTechnician } from "./help";
 
 const FINE = /^ठीक है/;
 
-test("time runs at 1 while the phone asks, and returns after the answer", async ({ page, request }) => {
+/** What the page posts to the clock of the world */
+const clockCalls = (page: Page) => {
+  const calls: object[] = [];
+  page.on("request", (r) => r.url().endsWith("/clock") && r.method() === "POST" && calls.push(r.postDataJSON()));
+  return calls;
+};
+const time = (page: Page) => page.locator(".time");
+
+test("time runs at 1 while the phone asks, and returns to the room's own speed after the answer", async ({ page, request }) => {
   const room = await makeRoom(request);
-  const speeds: number[] = [];
-  page.on("request", (r) => r.url().endsWith("/clock") && r.method() === "POST" && speeds.push(r.postDataJSON().speed));
+  const calls = clockCalls(page);
   await openStage(page, room);
-  await expect(page.locator(".time")).toContainText("running at 30×");
+  await expect(time(page)).toContainText("running at 60×");
   await room.pull();
-  await expect(page.locator(".time")).toContainText("at 1× while the phone asks");
+  await page.locator("h1").click(); // Somebody is there
+  await expect(time(page)).toContainText("at 1× while the phone asks");
+  await page.reload(); // The page has to remember the speed that it found
+  await expect(time(page)).toContainText("at 1×");
   await page.getByRole("button", { name: FINE }).click();
-  await expect(page.locator(".time")).toContainText("running at 30×");
-  await expect.poll(() => speeds.filter((s, i) => s !== speeds[i - 1]).slice(0, 3)).toEqual([30, 1, 30]);
+  await expect(time(page)).toContainText("running at 60×");
+  expect(calls.slice(0, 2)).toEqual([{ speed: 1 }, { speed: 60 }]);
+});
+
+test("the clock belongs to the room: a page that only looks shows it and does not set it", async ({ page, request }) => {
+  const room = await makeRoom(request);
+  await room.clock({ speed: 10, paused: true });
+  const calls = clockCalls(page);
+  await openStage(page, room);
+  await expect(time(page)).toContainText("paused");
+  await expect(page.getByRole("button", { name: "Pause" })).toHaveAttribute("aria-pressed", "true");
+  await room.clock({ paused: false }); // Somebody else does it
+  await expect(time(page)).toContainText("running at 10×");
+  await expect(page.getByRole("button", { name: "10×" })).toHaveAttribute("aria-pressed", "true");
+  await room.pull();
+  await expect(page.locator(".answers")).toBeVisible(); // A question, and nobody has pressed anything here
+  await page.waitForTimeout(1000);
+  expect(calls).toEqual([]);
+  await page.getByRole("button", { name: "30×" }).click();
+  await expect(time(page)).toContainText("running at 30×");
+  expect(calls[0]).toEqual({ speed: 30, paused: false });
 });
 
 test("the guide leads from a hidden fault over a lie to a measured repair in under 60 seconds", async ({ page, request }) => {
@@ -134,4 +163,132 @@ test("a plug pushed in while a question is open is still measured at full speed"
   await expect(page.locator(".time")).toContainText("at 1× while the phone asks");
   await page.getByRole("button", { name: `Plug ${room.n}: out` }).click(); // He does it and taps nothing
   await expect(page.locator(".trace .closed")).toHaveCount(1, { timeout: 12_000 }); // 90 seconds at 1x
+});
+
+test("a plug that goes back without an answer: the guide asks for the answer, and the time runs on until the current closes the case", async ({ page, request }) => {
+  const room = await makeRoom(request, "city", 30);
+  await openStage(page, room, true);
+  const guide = page.locator(".guide p");
+  await page.getByRole("button", { name: /^Pull out plug \d+$/ }).click();
+  await expect(guide).toContainText("Now lie.");
+  await page.getByRole("button", { name: FINE }).click();
+  await expect(guide).toContainText(/push plug \d+ in/);
+  await expect(page.locator(".phone-saw")).not.toBeEmpty(); // His words were answered
+  await expect(page.locator(".answers")).toBeVisible(); // and the question is still there
+  await room.clock({ paused: true });
+  await page.getByRole("button", { name: /^Plug \d+: out/ }).click();
+  await expect(guide).toHaveText("The shop works again. Now answer the question on the phone.");
+  await page.reload(); // It keeps its place, and it names no plug that is not out
+  await expect(guide).toHaveText("The shop works again. Now answer the question on the phone.");
+  await room.clock({ paused: false });
+  await expect(time(page)).toContainText("running at 30×");
+  await expect(guide).toContainText("The current did.", { timeout: 40_000 });
+  await page.reload();
+  await page.locator(".cell").nth(11).waitFor();
+  await expect(time(page)).toBeVisible();
+  await expect(guide).toContainText("The current did.");
+});
+
+test("the guide names no plug when the fault is something else", async ({ page, request }) => {
+  const room = await makeRoom(request);
+  await openStage(page, room, true);
+  await room.hide(`CHARGER_DEAD:${room.n}`);
+  const guide = page.locator(".guide p");
+  await expect(guide).toContainText("Now lie.");
+  await page.getByRole("button", { name: FINE }).click();
+  await expect(guide).toHaveText("The needle did not believe you. Now be honest: answer the phone, and do what it asks.");
+});
+
+test("a control that did not reach the world says so, and so does a shop that stands still", async ({ page, request }) => {
+  const room = await makeRoom(request);
+  await openStage(page, room);
+  const line = page.locator(".lost");
+  await expect(line).toHaveCount(0);
+  let down = true;
+  await page.route(`${room.world}/**`, (r) => (down ? r.abort() : r.continue()));
+  for (const press of ["Pause", "10×"]) {
+    down = true;
+    await page.getByRole("button", { name: press }).click();
+    await expect(line).toHaveText("No connection. Nothing was sent.");
+    down = false;
+    await page.getByRole("button", { name: "30×" }).click();
+    await expect(line).toHaveCount(0);
+  }
+  down = true;
+  await room.pull();
+  await page.getByRole("button", { name: "Let a robot partner do it" }).click();
+  await expect(line).toHaveText("No connection. Nothing was sent.");
+  await page.reload();
+  await expect(line).toHaveText("The demo shop does not answer. This is its last state.");
+});
+
+test("after a restart of the service every page of the tab offers a new start and drops the dead link", async ({ page, request }) => {
+  await page.addInitScript(() => Object.assign(navigator, { getBattery: async () => Object.assign(new EventTarget(), { charging: true, level: 0.6 }) }));
+  const dead = (room: Awaited<ReturnType<typeof makeRoom>>) => JSON.stringify({ ...room, tokens: Object.fromEntries(Object.entries(room.tokens).map(([role, x]) => [role, `${x}x`])) });
+  const [city, table] = [dead(await makeRoom(request)), dead(await makeRoom(request, "table"))];
+  for (const [hash, key, room, alive] of [
+    ["#/map", "theek-room-city", city, ".map-box"],
+    ["#/stage", "theek-room-city", city, ".phone-top"],
+    ["#/control", "theek-room-city", city, ".learned"],
+    ["#/dock", "theek-room-table", table, ".numbers .rocker:enabled"],
+  ] as const) {
+    await page.goto("#/results");
+    await page.evaluate(([k, r]) => sessionStorage.setItem(k, r), [key, room] as const);
+    await page.goto(hash);
+    await expect(page.locator(".lost")).toContainText("This link is not valid any more.");
+    expect(await page.evaluate((k) => sessionStorage.getItem(k), key), hash).toBeNull();
+    await page.getByRole("button", { name: "Start again" }).click();
+    await expect(page.locator(alive).first()).toBeVisible();
+    await expect(page.locator(".lost")).toHaveCount(0);
+  }
+});
+
+test("a QR code only where another phone can follow it", async ({ page, request }) => {
+  const room = await makeRoom(request);
+  await openStage(page, room);
+  await page.getByText("Use your own phone for this").click();
+  await expect(page.locator(".codes")).toContainText("uv run theek --lan");
+  await expect(page.locator(".qr svg")).toHaveCount(0);
+  // The same service under another name, as a phone in the network would see it
+  const other = await chromium.launch({ args: ["--host-resolver-rules=MAP theek.test 127.0.0.1"] });
+  try {
+    const far = await other.newPage({ baseURL: base.replace("localhost", "theek.test") });
+    await far.addInitScript((r) => sessionStorage.setItem("theek-room-city", r), JSON.stringify(room));
+    await far.goto("#/stage");
+    await far.getByText("Use your own phone for this").click();
+    await expect(far.locator(".qr svg")).toBeVisible();
+    await expect(far.locator(".codes")).not.toContainText("--lan");
+  } finally {
+    await other.close();
+  }
+});
+
+test("a running shop is quiet for a screen reader", async ({ page, request }) => {
+  const room = await makeRoom(request);
+  await openStage(page, room);
+  const clock = page.locator(".time b");
+  const start = await clock.textContent();
+  await listen(page);
+  await expect(clock).not.toHaveText(start!); // A minute of station time and many states later
+  await page.waitForTimeout(3000);
+  expect(await told(page)).toEqual([]);
+});
+
+test("the judge's own driver, his range and the next number outlive a reload", async ({ page, request }) => {
+  const room = await makeRoom(request);
+  await page.addInitScript((r) => sessionStorage.setItem("theek-room-city", r), JSON.stringify(room));
+  await page.goto("#/map");
+  const put = async () => {
+    await page.getByRole("combobox", { name: "Near which station" }).selectOption(room.id);
+    await page.getByRole("button", { name: "Put", exact: true }).click();
+  };
+  await put();
+  await page.getByRole("slider").fill("9");
+  await expect(page.locator("aside h2")).toContainText("D-901");
+  await page.reload();
+  await page.getByRole("button", { name: /^D-901/ }).click();
+  await expect(page.getByRole("slider")).toHaveValue("9");
+  await put();
+  await expect(page.locator("aside h2")).toContainText("D-902");
+  await expect(page.locator(".drivers").getByRole("button", { name: /^D-90/ })).toHaveCount(2);
 });

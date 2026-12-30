@@ -18,6 +18,9 @@ export function needle(line: Line, c?: Case | null): Needle {
   return { value: line.drawing, of: Math.min(line.sockets, line.wanting), sockets: null };
 }
 
+/** No battery has reported from this station yet, so nothing is known: not that all is well, and not that it is down. */
+export const unheard = (l: Line) => l.wanting + l.full + l.silent === 0;
+
 const HALF = 52; // degrees from the middle to each end of the scale
 const at = (deg: number, r: number) => {
   const a = ((deg - 90) * Math.PI) / 180;
@@ -53,7 +56,7 @@ export function Meter({ value, of, label, claim }: { value: number; of: number; 
         aria-valuemin={0}
         aria-valuemax={n}
         aria-valuenow={value}
-        aria-valuetext={of > 0 ? t(`${value} of ${of}`, `${of} में से ${value}`) : t("Nothing to measure", "मापने को कुछ नहीं")}
+        aria-valuetext={of > 0 ? t(`${value} of ${of}`, `${of} में से ${value}`) : t("No reading", "कोई माप नहीं")}
       >
         <rect x="1.5" y="1.5" width="237" height="193" rx="3" fill="var(--face)" stroke="var(--ink)" strokeWidth="3" />
         <path d={arc(104)} fill="none" stroke="var(--ink)" strokeWidth="1.5" />
@@ -82,7 +85,7 @@ export function Meter({ value, of, label, claim }: { value: number; of: number; 
           {of > 0 ? value : "–"}
         </text>
         <text x="224" y="183" fontSize="17" fontWeight="600" textAnchor="end" fill="var(--face)">
-          {of > 0 ? t(`of ${of}`, `${of} में से`) : t("nothing to measure", "मापने को कुछ नहीं")}
+          {of > 0 ? t(`of ${of}`, `${of} में से`) : t("no reading", "कोई माप नहीं")}
         </text>
       </svg>
     </div>

@@ -1,9 +1,9 @@
 import { useState } from "react";
 import type { Case, Live } from "./contract";
 import { Causes, Options, ProofTable, TechnicianLine, TraceList } from "./Knows";
-import { causeName, clock, LangButton, type T, useLang } from "./lang";
+import { causeName, clock, LangButton, some, type T, useLang } from "./lang";
 import { liveUrl, product, type Refused, type Stream, useAccess, useStream, world } from "./live";
-import { Claim, Meter, needle } from "./Meter";
+import { Claim, Meter, needle, unheard } from "./Meter";
 import { claimed } from "./Phone";
 
 // Need, not time: people in danger, then cases that wait for a person here, then the rest.
@@ -20,8 +20,20 @@ export const stateName = (s: Case["state"], t: T) =>
     closed: t("Closed", "बंद"),
   })[s];
 
-export function PageTop({ title, stream }: { title: string; stream?: Stream<unknown> }) {
+/** Why the page does not show the present: the connection is lost, or the link is dead for good. Never both. */
+export function StreamLine({ stream, own }: { stream?: Stream<unknown>; own?: { error: Refused | null; renew?: () => Promise<void> } }) {
   const { t } = useLang();
+  if (stream?.lost) return <p className="lost" role="status">{t(`Connection lost, last state from ${clock(stream.at)}.`, `कनेक्शन टूटा, ${clock(stream.at)} की स्थिति।`)}</p>;
+  const no = own?.error ?? stream?.gone;
+  if (!no) return null;
+  return (
+    <p className="lost" role="alert">
+      {t(no.en, no.hi)} {own?.renew && <button className="rocker" onClick={() => void own.renew!()}>{t("Start again", "फिर से शुरू कीजिए")}</button>}
+    </p>
+  );
+}
+
+export function PageTop({ title, ...line }: { title: string } & Parameters<typeof StreamLine>[0]) {
   return (
     <>
       <title>{`${title}. Theek`}</title>
@@ -30,11 +42,13 @@ export function PageTop({ title, stream }: { title: string; stream?: Stream<unkn
         <h1>{title}</h1>
         <span className="rest"><LangButton /></span>
       </header>
-      {stream?.lost && <p className="lost" role="status">{t(`Connection lost, last state from ${clock(stream.at)}.`, `कनेक्शन टूटा, ${clock(stream.at)} की स्थिति।`)}</p>}
-      {stream?.gone && <p className="lost" role="alert">{t(stream.gone.en, stream.gone.hi)}</p>}
+      <StreamLine {...line} />
     </>
   );
 }
+
+/** A table room has no power line, and its sockets are real devices. Everything else is the simulated city. */
+export const simulated = (title: string, state: Live | null, t: T) => (state?.stations.some((s) => s.feeder) ? t(`${title}. Simulated stations`, `${title}। नकली स्टेशन`) : title);
 
 /** Page: #/control/ROOM/TOKEN */
 export function ControlPage({ args: [code, token] }: { args: string[] }) {
@@ -65,12 +79,13 @@ export function ControlPage({ args: [code, token] }: { args: string[] }) {
   };
   return (
     <>
-      <PageTop title={t("Control room", "कंट्रोल रूम")} stream={stream} />
+      <PageTop title={simulated(t("Control room", "कंट्रोल रूम"), state, t)} stream={stream} own={access} />
       <main className="control">
         <section>
           <h2>{t("Cases, most urgent first", "केस, सबसे ज़रूरी पहले")}</h2>
-          {access.error && <p role="alert">{t(access.error.en, access.error.hi)}</p>}
-          {state && cases.length === 0 && <p>{t("No case. Every station with room to charge draws current.", "कोई केस नहीं। जहाँ चार्ज की जगह है, वहाँ करंट है।")}</p>}
+          {state && cases.length === 0 && (
+            <p>{state.stations.every((s) => unheard(s.line)) ? t("Waiting for the batteries.", "बैटरियों की रिपोर्ट का इंतज़ार है।") : t("No case. Every station with room to charge draws current.", "कोई केस नहीं। जहाँ चार्ज की जगह है, वहाँ करंट है।")}</p>
+          )}
           <ul className="cases">
             {cases.map((x) => (
               <li key={x.id}>
@@ -118,8 +133,8 @@ export function ControlPage({ args: [code, token] }: { args: string[] }) {
               <div>
                 <h3>{t("Likely causes", "संभावित कारण")}</h3>
                 <Causes c={c} />
-                <Options c={c} />
                 <div className="gap"><ProofTable c={c} /></div>
+                <Options c={c} />
                 <TechnicianLine c={c} />
               </div>
             </div>
@@ -132,7 +147,7 @@ export function ControlPage({ args: [code, token] }: { args: string[] }) {
             <div className="case-grid">
               <table>
                 <caption>{t("What the fault really was", "असल में ख़राबी क्या थी")}</caption>
-                <tbody>{state.learned.mix.map((m) => <tr key={m.cause}><th scope="row">{causeName(m.cause, t)}</th><td>{t(`${m.n} cases`, `${m.n} केस`)}</td></tr>)}</tbody>
+                <tbody>{state.learned.mix.map((m) => <tr key={m.cause}><th scope="row">{causeName(m.cause, t)}</th><td>{t(some(m.n, "case"), `${m.n} केस`)}</td></tr>)}</tbody>
               </table>
               <table>
                 <caption>{t("How often a partner's word matched the current", "पार्टनर की बात करंट से कितनी बार मिली")}</caption>

@@ -9,7 +9,7 @@
   align-items: center;
 }
 .controls .rocker {
-  min-height: 40px;
+  min-width: 44px;
   padding: 4px 12px;
 }
 .speed {
@@ -48,7 +48,6 @@
   line-height: 1.35;
 }
 .guide .rocker {
-  min-height: 40px;
   padding: 4px 14px;
   color: var(--ink);
   background: var(--face);
@@ -68,7 +67,7 @@
 }
 select {
   max-width: 100%;
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 6px;
   font: inherit;
   color: inherit;
@@ -135,11 +134,12 @@ select {
   width: 92px;
   margin-top: 10px;
 }
-.own-phone {
-  margin-top: 8px;
-}
 summary {
+  padding: 9px 0;
   cursor: pointer;
+}
+.trace summary {
+  padding: 1px 0;
 }
 .qr {
   display: grid;
@@ -149,6 +149,12 @@ summary {
 }
 .qr svg {
   width: 190px;
+}
+code {
+  padding: 1px 6px;
+  font-size: 15px;
+  background: var(--face);
+  border: 1px solid var(--edge);
 }
 .drawer {
   inset: 60px 20px auto auto;
