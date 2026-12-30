@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { BatteryReport, Live } from "./contract";
 import { Plug, SocketPlate } from "./drawings";
 import { clock, LangButton, useLang } from "./lang";
-import { liveUrl, product, type Refused, useRoom, useStream } from "./live";
+import { ingest, liveUrl, type Refused, useRoom, useStream } from "./live";
 import { openCase } from "./Phone";
 import { pageLink, Qr } from "./Stage";
 
@@ -60,7 +60,7 @@ export function DockPage({ args: [code, token] }: { args: string[] }) {
     if (!dock || !id || socket === null || mains === undefined || level === undefined) return;
     const send = () => {
       const report: BatteryReport = { battery: `B-${String(socket).padStart(4, "0")}`, station: id, ts: new Date().toISOString(), current_a: null, voltage_v: null, soc: level, temp_c: null, source: "browser", mains };
-      product("/ingest", dock, { reports: [report], drivers: [] }).then(() => setError(null), setError);
+      ingest(dock, { reports: [report], drivers: [] }).then(() => setError(null), setError);
     };
     send();
     const every = setInterval(send, 1000);

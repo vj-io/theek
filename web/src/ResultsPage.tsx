@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Comparison, Results, Share, SideEffects } from "./contract";
+import type { Comparison, Results, Share, SideEffects, WordsTest } from "./contract";
 import { PageTop } from "./Control";
 import { type T, useLang } from "./lang";
 import { product, type Refused } from "./live";
@@ -157,13 +157,24 @@ export function ResultsPage() {
   useEffect(() => void product<Results>("/results").then(set, setError), []);
   const v = r && verdict(r, t);
   const load = r?.["load.json"];
-  const words = r?.["words.json"];
+  const words = [
+    { file: "words-third-rules.json", name: t("The rules alone", "सिर्फ़ नियम") },
+    { file: "words-third-model.json", name: t("The rules and a language model", "नियम और भाषा मॉडल") },
+  ].flatMap(({ file, name }) => {
+    const w = r?.[file as "words-third-rules.json"];
+    return w ? [{ file, name, w }] : [];
+  });
   const sample = r?.["comparison.json"]?.sample;
-  const forms = (name: string, rows: NonNullable<typeof words>["forms"]) => (
-    <table>
-      <caption>{name} <File name="words.json" /></caption>
+  const FORM = { deva: t("Hindi", "हिन्दी"), latin: t("Hindi in Latin letters", "रोमन अक्षरों में हिन्दी"), en: t("English", "अंग्रेज़ी"), mix: t("Mixed", "मिली-जुली") };
+  const forms = (file: string, name: string, w: WordsTest) => (
+    <table key={file}>
+      <caption>{name} <File name={file} /></caption>
       <thead><tr><th scope="col">{t("How it was said", "कैसे कहा")}</th><th scope="col">{t("Right", "सही")}</th><th scope="col">{t("Asked again", "फिर पूछा")}</th><th scope="col">{t("Wrong", "ग़लत")}</th></tr></thead>
-      <tbody>{rows.map((f) => <tr key={f.form}><th scope="row">{f.form}</th><td>{f.right}</td><td>{f.unknown}</td><td>{f.wrong}</td></tr>)}</tbody>
+      <tbody>
+        {Object.entries(w.by_form).map(([form, n]) => <tr key={form}><th scope="row">{FORM[form as keyof typeof FORM]}</th><td>{n.right}</td><td>{n.unknown ?? 0}</td><td>{n.wrong ?? 0}</td></tr>)}
+        <tr><th scope="row">{t("Danger words missed", "छूटे हुए ख़तरे के शब्द")}</th><td colSpan={3}>{t(`${w.danger.missed} of ${w.danger.sentences}`, `${w.danger.sentences} में से ${w.danger.missed}`)}</td></tr>
+        <tr><th scope="row">{t("False alarms, asked back by tap", "झूठा अलार्म, बटन से फिर पूछा")}</th><td colSpan={3}>{t(`${w.false_alarm.raised} of ${w.false_alarm.sentences}`, `${w.false_alarm.sentences} में से ${w.false_alarm.raised}`)}</td></tr>
+      </tbody>
     </table>
   );
   return (
@@ -189,19 +200,18 @@ export function ResultsPage() {
               <tbody>
                 <tr><th scope="row">{t("Batteries, one report a minute each", "बैटरियाँ, हर मिनट एक रिपोर्ट")}</th><td>{load.batteries.toLocaleString("en-IN")}</td></tr>
                 <tr><th scope="row">{t("Reports a second", "हर सेकंड रिपोर्ट")}</th><td>{load.reports_per_s.toLocaleString("en-IN")}</td></tr>
-                <tr><th scope="row">{t("From the third missing reading to an open case", "तीसरी ख़ाली रिपोर्ट से केस खुलने तक")}</th><td>{load.seconds_to_case} s</td></tr>
+                <tr><th scope="row">{t("From the third missing reading to an open case", "तीसरी ख़ाली रिपोर्ट से केस खुलने तक")}</th><td>{t(`half within ${load.third_reading_to_open_case_s.p50} s, the slowest ${load.third_reading_to_open_case_s.max} s`, `आधे ${load.third_reading_to_open_case_s.p50} सेकंड में, सबसे धीमा ${load.third_reading_to_open_case_s.max} सेकंड में`)}</td></tr>
                 <tr><th scope="row">{t("Machine", "मशीन")}</th><td>{load.machine}</td></tr>
               </tbody>
             </table>
           </section>
         )}
-        {words && (
+        {words.length > 0 && (
           <section>
             <h2>{t("Does it understand people?", "क्या यह बात समझता है?")}</h2>
-            <p className="note">{t(`Missed danger words: ${words.missed_danger}. What it cannot read, it asks again with buttons.`, `छूटे हुए ख़तरे के शब्द: ${words.missed_danger}। जो समझ न आए, वह बटन से फिर पूछता है।`)}</p>
+            <p className="note">{t("Typed sentences, written by somebody who had not seen the rules. Not recorded speech.", "टाइप किए हुए वाक्य, जिन्हें लिखने वाले ने नियम नहीं देखे थे। रिकॉर्ड की हुई आवाज़ नहीं।")}</p>
             <div className="case-grid">
-              {forms(t("Written sentences", "लिखे हुए वाक्य"), words.forms)}
-              {words.voice && forms(t("Spoken by a synthetic voice, not by real speakers", "कंप्यूटर की आवाज़ से, असली लोगों से नहीं"), words.voice)}
+              {words.map(({ file, name, w }) => forms(file, name, w))}
             </div>
           </section>
         )}

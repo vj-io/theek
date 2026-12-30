@@ -33,7 +33,7 @@ test("theek hai moves nothing and closes nothing; the plug does", async ({ page,
 test("the danger plate takes over at once and stays until the control room lifts it", async ({ page, request }) => {
   const room = await makeRoom(request);
   // The plate must not wait for the network.
-  await page.route("**/say", async (route) => {
+  await page.route("**/danger", async (route) => {
     await new Promise((r) => setTimeout(r, 1500));
     await route.continue();
   });
@@ -59,7 +59,7 @@ test("the danger plate takes over at once and stays until the control room lifts
 test("a danger message that cannot be sent keeps the plate and is sent again", async ({ page, request }) => {
   const room = await makeRoom(request);
   let sent = 0;
-  await page.route("**/say", (route) => (++sent === 1 ? route.abort() : route.continue()));
+  await page.route("**/danger", (route) => (++sent === 1 ? route.abort() : route.continue()));
   await page.goto(`#/partner/${room.code}/${room.id}/${room.tokens.partner}`);
   await page.getByRole("button", { name: /Danger/ }).click();
   await expect(page.getByRole("alert")).toContainText("has not gone out yet");
@@ -70,6 +70,7 @@ test("a danger message that cannot be sent keeps the plate and is sent again", a
 test("a danger that was only heard is asked back in his words; only a tap decides", async ({ page, request }) => {
   const room = await makeRoom(request);
   const hear = () => request.post(`/api/rooms/${room.code}/partner/${room.id}/say`, { data: { text: "धुआँ आ रहा है", lang: "hi" }, headers: { authorization: `Bearer ${room.tokens.partner}` } });
+  await room.live((s) => s.clock); // The batteries have reported
   await hear();
   await page.goto(`#/partner/${room.code}/${room.id}/${room.tokens.partner}`);
   await expect(page.locator(".phone-saw")).toContainText("हमने सुना: “धुआँ आ रहा है”");
@@ -100,7 +101,8 @@ test("a step is spoken with its own clips", async ({ page, request }) => {
 
 // The longest sentences of src/theek/catalogue.yaml
 const CANNOT = { id: "cannot", hi: "मुझसे नहीं होगा", en: "I cannot" };
-const WHERE = { id: "WHERE:B-0086", action: "WHERE", args: ["B-0086"], say_hi: "छियासी नंबर बैटरी: यह जिस सॉकेट में है, उसका नंबर दबाइए।", say_en: "Battery 86: tap the number of its socket.", tap: [CANNOT] };
+const SHELF = { id: "shelf", hi: "रैक पर रखी है", en: "On the shelf" };
+const WHERE = { id: "WHERE:B-0086", action: "WHERE", args: ["B-0086"], say_hi: "छियासी नंबर बैटरी: यह जिस सॉकेट में है, उसका नंबर दबाइए।", say_en: "Battery 86: tap the number of its socket.", tap: [CANNOT, SHELF] };
 const MOVE = { id: "MOVE:B-0086:4", action: "MOVE", args: ["B-0086", "4"], say_hi: "छियासी नंबर बैटरी, चार नंबर वाला सॉकेट: इसे उस सॉकेट में लगाइए।", say_en: "Battery 86, Socket 4: put this battery into this socket.", tap: [{ id: "done", hi: "हो गया", en: "Done" }, CANNOT] };
 
 test("he taps the socket a battery is in, or that he cannot tell", async ({ page, request }) => {
@@ -108,13 +110,13 @@ test("he taps the socket a battery is in, or that he cannot tell", async ({ page
   await room.pull();
   const state = await room.live((s) => s.cases[0]?.step);
   Object.assign(state.cases[0]!.step!, WHERE);
-  await page.route("**/live", (r) => r.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(state)}\n\n` }));
+  await page.route("**/live*", (r) => r.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(state)}\n\n` }));
   const sent: unknown[] = [];
   await page.route("**/answer", (r) => (sent.push(r.request().postDataJSON()), r.fulfill({ json: {} })));
   for (const name of [/^7$/, /I cannot/]) {
     await page.goto(`#/partner/${room.code}/${room.id}/${room.tokens.partner}`);
     await page.reload();
-    await expect(page.locator(".answers .rocker")).toHaveCount(12);
+    await expect(page.locator(".answers .rocker")).toHaveCount(13); // And one for "on the shelf"
     await page.getByRole("button", { name }).click();
   }
   await expect.poll(() => sent).toEqual([{ step: WHERE.id, tap: "7" }, { step: WHERE.id, tap: "cannot" }]);
@@ -131,7 +133,7 @@ test("the longest step fits a small phone and the stage without scrolling", asyn
     page.addInitScript((message) => {
       const real = window.fetch;
       window.fetch = (url, init) =>
-        String(url).endsWith("/live") ? Promise.resolve(new Response(new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode(message)) }))) : real(url, init);
+        String(url).includes("/live") ? Promise.resolve(new Response(new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode(message)) }))) : real(url, init);
     }, `data: ${JSON.stringify(state)}\n\n`);
   const fits = async (height: number, step: string) => {
     await page.locator(".answers .rocker").first().waitFor();
@@ -169,8 +171,7 @@ test("one repair with the keyboard alone", async ({ page, request }) => {
   };
   await press(`Plug ${room.n}: in`); // Out it comes
   await press(/No, all fine/);
-  await expect(page.locator(".phone .say")).toContainText("प्लग");
-  await expect(page.locator(".trace")).toContainText("No, all fine");
+  await expect(page.locator(".phone .say")).toContainText("उसका नंबर दबाइए");
   await expect(page.locator(".claim")).toHaveCount(0); // "All fine" about smoke is not "it is repaired"
   await press(`Plug ${room.n}: out`);
   await expect(page.locator(".trace .closed")).toHaveCount(1);

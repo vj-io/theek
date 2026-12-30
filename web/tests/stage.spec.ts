@@ -43,9 +43,9 @@ test("the robot is asked again when the same step comes again", async ({ page, r
   const room = await makeRoom(request);
   await room.pull();
   const state = await room.live((s) => s.cases[0]?.step);
-  // The service puts the same step again, with no pause in between: only the time of asking differs.
+  // The service puts the same step again, with no pause in between: only the id differs.
   const step = state.cases[0]!.step!;
-  await page.route("**/live", (r) => r.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(state)}\n\n` }));
+  await page.route("**/live*", (r) => r.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(state)}\n\n` }));
   const asked: string[] = [];
   await page.route("**/robot", (r) => {
     asked.push(r.request().postDataJSON().step.action);
@@ -56,7 +56,7 @@ test("the robot is asked again when the same step comes again", async ({ page, r
   await expect.poll(() => asked).toEqual([step.action]);
   await page.waitForTimeout(3500); // The page has read the same state again by now
   expect(asked).toEqual([step.action]);
-  step.asked_at = new Date().toISOString();
+  step.id += "-again";
   await expect.poll(() => asked).toEqual([step.action, step.action]);
 });
 
@@ -82,7 +82,8 @@ test("a dead charger ends with a technician, whose word does not close the case 
     await page.getByRole("button", { name: /I cannot/ }).click();
   }
   await expect(page.locator(".technician-line")).toContainText("Charger");
-  await request.post(`/api/rooms/${room.code}/technician/C1`, { data: { event: "done" }, headers: { authorization: `Bearer ${room.tokens.technician}` } });
+  const id = (await room.live((s) => s.cases[0])).cases[0]!.id;
+  await request.post(`/api/rooms/${room.code}/technician/${id}`, { data: { event: "done" }, headers: { authorization: `Bearer ${room.tokens.technician}` } });
   await page.waitForTimeout(4000);
   await expect(page.locator(".trace .closed")).toHaveCount(0);
   await page.getByRole("button", { name: "Let the technician repair it now" }).click();

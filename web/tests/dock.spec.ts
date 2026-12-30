@@ -9,7 +9,7 @@ test("pulling the plug of a real device opens the case, plugging it in closes it
     Object.assign(navigator, { getBattery: async () => b });
   });
   const sent: { source: string; mains: boolean; current_a: number | null }[] = [];
-  page.on("request", (r) => r.url().endsWith("/api/ingest") && sent.push(r.postDataJSON().reports[0]));
+  page.on("request", (r) => r.url().endsWith("/ingest") && sent.push(r.postDataJSON().reports[0]));
   await page.goto("#/dock");
   await page.locator(LIVE).nth(1).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Power");

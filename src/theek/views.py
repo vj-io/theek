@@ -13,12 +13,6 @@ SHORT_TRACE = 20
 LONG_TRACE = 200
 TECHNICIAN_SEES = ("saw", "asked", "heard", "measured", "sent", "closed", "reopened")
 PARTNER_SEES = ("saw", "heard", "measured", "sent", "closed", "reopened")
-ALWAYS = [
-    {"id": "done", "hi": "हो गया", "en": "Done"},
-    {"id": "cannot", "hi": "मुझसे नहीं होगा", "en": "I cannot"},
-    {"id": "fixed", "hi": "ठीक हो गया", "en": "It is fixed"},
-    {"id": "hazard", "hi": "खतरा है", "en": "Danger"},
-]
 SHELF = {"id": "shelf", "hi": "रैक पर रखी है", "en": "On the shelf"}  # WHERE needs it: not every battery is plugged in
 
 
@@ -60,11 +54,10 @@ def step(engine: Engine, case: Case | None) -> dict[str, Any] | None:
         said = phrase("heard_danger", heard=out.heard)
     elif out.again:
         said = join(phrase("repeat_request"), said)
-    tap = [*engine.catalogue[out.step.action]["tap"], *([SHELF] if out.step.action == "WHERE" else [])]
     return {
         "id": out.id, "action": out.step.action, "args": list(out.step.args), "say_hi": said.hi,
         "say_en": said.en, "clips": said.clips,
-        "tap": [*tap, *(a for a in ALWAYS if a["id"] not in {t["id"] for t in tap})],
+        "tap": [*engine.catalogue[out.step.action]["tap"], *([SHELF] if out.step.action == "WHERE" else [])],
         "asked_at": iso(out.asked), "waits_for": out.waits_for, "seconds_left": _seconds_left(engine, out),
         **({"heard": out.heard} if out.heard else {}),
     }

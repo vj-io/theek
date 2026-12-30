@@ -1,6 +1,6 @@
 // Talking to the two servers. `product` and `world` never mix: only the shop, the stage's controls and the map's hands use `world`.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Health, Live, Room, TrueStation, Truth } from "./contract";
+import type { BatteryReport, Health, Live, Room, TrueStation, Truth } from "./contract";
 
 export class Refused extends Error {
   constructor(
@@ -37,6 +37,8 @@ async function call<T>(url: string, token?: string, body?: unknown): Promise<T> 
 }
 
 export const product = <T>(path: string, token?: string, body?: unknown) => call<T>(`/api${path}`, token, body);
+/** What a battery or a driver's phone would report. The same door as for every other sender, so it is not under /api. */
+export const ingest = (token: string, body: { reports: BatteryReport[]; drivers: object[] }) => call("/ingest", token, body);
 
 let health: Promise<Health> | undefined;
 export const worldAddress = async () => {
@@ -160,7 +162,8 @@ export function useAccess(role: keyof Room["tokens"], code?: string, token?: str
   if (code && token) return { code, token, error: null };
   return own.room ? { code: own.room.code, token: own.room.tokens[role], error: null } : { code: null, token: undefined, error: own.error };
 }
-export const liveUrl = (code?: string | null) => (code ? `/api/rooms/${code}/live` : null);
+/** A partner's token is for the whole room, so his page says which station it shows. */
+export const liveUrl = (code?: string | null, station?: string) => (code ? `/api/rooms/${code}/live${station ? `?station=${station}` : ""}` : null);
 
 // ---- The demo world, for the shop, the stage's controls and the map's hands ----
 

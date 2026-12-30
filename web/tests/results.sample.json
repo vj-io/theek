@@ -494,48 +494,5 @@
     ]
    }
   ]
- },
- "load.json": {
-  "batteries": 300000,
-  "reports_per_s": 5000,
-  "seconds_to_case": 0.9,
-  "machine": "sample machine"
- },
- "words.json": {
-  "missed_danger": 0,
-  "forms": [
-   {
-    "form": "Hindi, Devanagari",
-    "right": 36,
-    "unknown": 4,
-    "wrong": 1
-   },
-   {
-    "form": "Hindi, Latin letters",
-    "right": 37,
-    "unknown": 3,
-    "wrong": 1
-   },
-   {
-    "form": "English",
-    "right": 38,
-    "unknown": 2,
-    "wrong": 1
-   },
-   {
-    "form": "Mixed",
-    "right": 39,
-    "unknown": 1,
-    "wrong": 1
-   }
-  ],
-  "voice": [
-   {
-    "form": "Hindi, Devanagari",
-    "right": 31,
-    "unknown": 8,
-    "wrong": 2
-   }
-  ]
  }
 }

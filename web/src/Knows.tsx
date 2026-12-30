@@ -4,7 +4,7 @@ import { actionName, causeName, clock, useLang } from "./lang";
 
 export function Causes({ c }: { c: Case }) {
   const { t } = useLang();
-  const list = [...c.belief.filter((b) => b.cause !== "UNKNOWN" && b.p >= 0.005).sort((a, b) => b.p - a.p).slice(0, 5), { cause: "UNKNOWN", p: c.unknown_p }];
+  const list = [...c.belief.filter((b) => b.cause !== "UNKNOWN" && b.p >= 0.005).sort((a, b) => b.p - a.p).slice(0, 5), { cause: "UNKNOWN", p: c.unknown_p ?? 0 }];
   return (
     <ul className="causes">
       {list.map((b) => (
@@ -77,15 +77,21 @@ export function ProofTable({ c }: { c: Case }) {
     <table className="proof">
       <caption>{t("Proof per socket. Three reports in a row are needed.", "हर सॉकेट का सबूत। लगातार तीन रिपोर्ट चाहिए।")}</caption>
       <tbody>
-        {c.proof.map((p) => (
-          <tr key={p.socket}>
-            <th scope="row">{t("Socket", "सॉकेट")} {p.socket}</th>
+        {c.proof.map((p, row) => (
+          <tr key={p.socket ?? `unnamed ${row}`}>
+            <th scope="row">{p.socket === null ? t("Socket not known yet", "सॉकेट अभी पता नहीं") : `${t("Socket", "सॉकेट")} ${p.socket}`}</th>
             <td className="pips" aria-label={t(`${p.reports} of ${p.needed} reports`, `${p.needed} में से ${p.reports} रिपोर्ट`)}>
               {Array.from({ length: p.needed }, (_, i) => <i key={i} className={i < p.reports ? "on" : undefined} />)}
             </td>
             <td>
               {!p.ok ? (p.battery ? t("not proven", "साबित नहीं") : t("not proven, no battery to test it", "साबित नहीं, जाँचने को बैटरी नहीं")) : p.basis === "mains" ? t("power measured", "बिजली मापी") : t("current measured", "करंट मापा")}
             </td>
+          </tr>
+        ))}
+        {c.retired.map((n) => (
+          <tr key={`retired ${n}`}>
+            <th scope="row">{t("Socket", "सॉकेट")} {n}</th>
+            <td colSpan={2}>{t("out of service", "सेवा से बाहर")}</td>
           </tr>
         ))}
       </tbody>
@@ -101,7 +107,7 @@ export function TechnicianLine({ c }: { c: Case }) {
     <div className="technician-line">
       <h3>{t("Technician", "तकनीशियन")}{k.eta_min != null && `, ${k.eta_min} ${t("minutes away", "मिनट दूर")}`}</h3>
       <p>{t("Brings", "साथ में")}: {k.part}</p>
-      <p className="second">{k.brief}</p>
+      <p className="second">{t(k.brief, k.brief_hi)}</p>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 import type { Health, Live, Room, Truth } from "../src/contract";
 
-const base = process.env.THEEK_URL ?? "http://localhost:5180/";
+const base = process.env.THEEK_URL ?? "http://localhost:8000/";
 
 // The world works for every room that is not paused, so a worker stops its last one before it makes the next.
 let stopLast = async () => {};

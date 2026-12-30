@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import sample from "./results.sample.json" with { type: "json" };
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { makeRoom, type TestRoom } from "./help";
@@ -46,7 +47,17 @@ const STATES: Record<string, State> = {
       await p.locator(".part").waitFor();
     },
   },
-  results: { route: "results", open: async (p) => (await p.goto("#/results"), p.locator("figure").nth(2).waitFor()) },
+  results: {
+    route: "results",
+    open: async (p) => {
+      // Invented numbers only for a file that is not in results/ yet. The page says so then.
+      await p.route("**/api/results", async (r) => r.fulfill({ json: { ...sample, ...(await (await r.fetch()).json()) } }));
+      await p.goto("#/results");
+      await p.locator("figure").nth(2).waitFor();
+      await p.getByRole("heading", { name: /Load test|कितना भार/ }).waitFor();
+      await p.getByRole("rowheader", { name: /Danger words missed|छूटे हुए/ }).nth(1).waitFor();
+    },
+  },
 };
 
 test("every route of the router has a state here", () => {

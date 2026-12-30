@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Case, Live, Said, Step } from "./contract";
+import type { Case, Live, Reply, Said, Step } from "./contract";
 import { DangerSkull, RackPicture, StepPicture } from "./drawings";
 import { clock, type Lang, LangScope } from "./lang";
 import { liveUrl, product, Refused, type Stream, useAccess, useStream } from "./live";
@@ -9,14 +9,7 @@ type Words = [hi: string, en: string];
 
 /** Did somebody say "it is fine" in this case? Read from the record, so a second phone and the robot count too.
  *  The button "No, all fine" (नहीं, सब ठीक) answers the question about smoke and is no such claim. */
-export const claimed = (c?: Case | null) =>
-  !!c?.trace.some((x) => x.kind === "heard" && /ठीक (है|हो)|theek|fixed|it is fine/i.test(x.text_hi + x.text_en));
-
-/** What "ठीक है" stands for: it is repaired. At the question about smoke the bare words mean "no smoke". */
-export const FIXED = "ठीक हो गया";
-
-/** One asking of one step: the same step may be asked again later. */
-export const asked = (s: Step) => `${s.id} ${s.asked_at}`;
+export const claimed = (c?: Case | null) => !!c?.trace.some((x) => x.claim?.kind === "fixed");
 
 /** The case that needs somebody, else the one that is only being watched. */
 export const openCase = (state: Live | null, station: string) => {
@@ -108,7 +101,7 @@ export function Phone({
     if (step && touched) void speak(step.clips, first);
     // Speak once for a new step, not again when the language is swapped.
     // oxlint-disable-next-line react/exhaustive-deps
-  }, [step && asked(step)]);
+  }, [step?.id]);
 
   // The microphone is offered only where a recogniser answers.
   useEffect(() => {
@@ -122,21 +115,18 @@ export function Phone({
   // Danger shows at once and stays. From the moment the server knows, only the control room can lift it.
   const known = c?.state === "hazard";
   if (known && danger !== "no") setDanger("no");
-  // The service asks back when it only heard of a danger. This one was pressed, so the page says yes by itself.
-  const smell = step?.action === "SMELL_HEAT" ? step.id : null;
-  const smellAsked = smell && asked(step!);
   const pressed = danger !== "no";
   useEffect(() => {
     if (!pressed) return;
     const tellThem = () =>
-      (smell ? product(`${base}/answer`, token, { step: smell, tap: "yes" }) : product(`${base}/say`, token, { text: "ख़तरा", lang: "hi" })).then(
+      product(`${base}/danger`, token, {}).then(
         () => setDanger((d) => (d === "failed" ? "sending" : d)),
         () => setDanger((d) => (d === "sending" ? "failed" : d)),
       );
     void tellThem();
     const again = setInterval(tellThem, 3000);
     return () => clearInterval(again);
-  }, [pressed, base, token, smell, smellAsked]);
+  }, [pressed, base, token]);
   const hazard = known || pressed;
   useEffect(() => {
     if (!hazard) return;
@@ -145,7 +135,7 @@ export function Phone({
     // oxlint-disable-next-line react/exhaustive-deps
   }, [hazard]);
 
-  const tell = (w: Words) => setReply({ on: step && asked(step), w });
+  const tell = (w: Words) => setReply({ on: step && step.id, w });
   const fail = (e: Refused) => {
     setAnswered(null);
     if (e.status !== 409) tell([e.hi, e.en]);
@@ -157,9 +147,18 @@ export function Phone({
       if (kinds.includes("fixed")) setSaid(c?.id ?? null);
       onAct?.(kinds.includes("fixed") ? "fixed" : "answer");
     }, fail);
+  /** The two buttons that are always there. "It is fine" is a word: it answers no question, so the question stays. */
+  const always = (tap: "fixed" | "cannot") => {
+    if (step && (tap === "cannot" || step.waits_for === "current")) setAnswered(step.id);
+    product<Reply>(`${base}/answer`, token, { step: step?.id ?? null, tap }).then((r) => {
+      tell([r.reply_hi, r.reply_en]);
+      if (tap === "fixed") setSaid(c?.id ?? null);
+      onAct?.(tap === "fixed" ? "fixed" : "answer");
+    }, fail);
+  };
   const answer = (s: Step, tap: string) => {
     if (s.action === "SMELL_HEAT" && tap === "yes") return setDanger("sending");
-    setAnswered(asked(s));
+    setAnswered(s.id);
     product(`${base}/answer`, token, { step: s.id, tap }).then(() => onAct?.("answer"), fail);
   };
   const listen = async () => {
@@ -171,7 +170,7 @@ export function Phone({
       rec.onstop = () => {
         for (const track of mic.getTracks()) track.stop();
         setListening(false);
-        product<{ text: string; lang: Lang }>("/hear", token, new Blob(parts, { type: rec.mimeType })).then((h) => send(h.text, h.lang), fail);
+        product<{ text: string; lang: Lang }>(`/hear?lang=${first}`, token, new Blob(parts, { type: rec.mimeType })).then((h) => send(h.text, h.lang), fail);
       };
       rec.start();
       setListening(true);
@@ -210,15 +209,16 @@ export function Phone({
       </section>
     );
 
-  const waiting = step && answered === asked(step);
+  const waiting = step && answered === step.id;
   const now = needle(station.line, c);
   const busy = c && ["working", "verifying"].includes(c.state);
   const view = step && !waiting ? { big: [step.say_hi, step.say_en] as Words, more: undefined } : situation(c, station.line);
   const measured = busy ? c.trace.findLast((x) => x.kind === "measured") : undefined;
   const heard: Words | null = step?.heard && !waiting && !step.say_hi.includes(step.heard) ? [`हमने सुना: “${step.heard}”`, `We heard: “${step.heard}”`] : null;
-  const saw = heard || (reply?.on === (step && asked(step)) && reply?.w) || (measured && step && !waiting ? [measured.text_hi, measured.text_en] : null);
+  const saw = heard || (reply?.on === (step && step.id) && reply?.w) || (measured && step && !waiting ? [measured.text_hi, measured.text_en] : null);
   // He taps the socket itself. "I cannot" has its own button below, always.
-  const taps = !step ? [] : step.action === "WHERE" ? Array.from({ length: station.line.sockets }, (_, i) => String(i + 1)).map((n) => ({ id: n, hi: n, en: n })) : step.tap.filter((x) => x.id !== "cannot");
+  const numbers = step?.action === "WHERE" ? Array.from({ length: station.line.sockets }, (_, i) => String(i + 1)) : [];
+  const taps = [...numbers.map((n) => ({ id: n, hi: n, en: n })), ...(step?.tap.filter((x) => x.id !== "cannot") ?? [])];
   const claim = !!busy && (said === c.id || claimed(c));
   return (
     <section className="phone" aria-label={both([`पार्टनर का फ़ोन, ${station.name}`, `Partner's phone, ${station.name}`])[0]}>
@@ -277,8 +277,8 @@ export function Phone({
         )}
       </div>
       <footer className="phone-always">
-        <button className="rocker" onClick={() => void send(FIXED, "hi")}><Two first={first} w={["ठीक है", "It is fine"]} /></button>
-        <button className="rocker" onClick={() => (step?.tap.some((x) => x.id === "cannot") && !waiting ? answer(step, "cannot") : void send("मुझसे नहीं होगा", "hi"))}><Two first={first} w={["नहीं होगा", "I cannot"]} /></button>
+        <button className="rocker" onClick={() => always("fixed")}><Two first={first} w={["ठीक है", "It is fine"]} /></button>
+        <button className="rocker" onClick={() => always("cannot")}><Two first={first} w={["नहीं होगा", "I cannot"]} /></button>
         <button className="rocker is-danger" onClick={() => setDanger("sending")}><Two first={first} w={["ख़तरा", "Danger"]} /></button>
         {hears && (
           <button className="rocker mic" aria-pressed={listening} onClick={() => (listening ? stopListening.current() : void listen())}>
@@ -293,8 +293,8 @@ export function Phone({
 /** Page: #/partner/ROOM/STATION/TOKEN */
 export function PartnerPage({ args: [code, station, token] }: { args: string[] }) {
   const access = useAccess("partner", code, token);
-  const stream = useStream<Live>(liveUrl(access.code), access.token);
-  const id = station ?? stream.data?.stations[0]?.id ?? "S01";
+  const id = station ?? "S01"; // Without a link it is the first shop of this tab's own city
+  const stream = useStream<Live>(liveUrl(access.code, id), access.token);
   return (
     <main className="phone-page">
       <h1 className="sr">Theek</h1>

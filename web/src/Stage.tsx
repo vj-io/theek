@@ -6,7 +6,7 @@ import { Causes, Options, ProofTable, TechnicianLine, TraceList } from "./Knows"
 import { clock, LangButton, useLang } from "./lang";
 import { liveUrl, product, type Refused, useRoom, useStream, useTell, useTruth, world } from "./live";
 import { Claim, Meter, needle } from "./Meter";
-import { asked, claimed, FIXED, openCase, Phone } from "./Phone";
+import { claimed, openCase, Phone } from "./Phone";
 import { Shop } from "./Shop";
 
 export const pageLink = (...parts: string[]) => `${window.location.origin}${window.location.pathname}#/${parts.join("/")}`;
@@ -87,11 +87,11 @@ function HideFault({ room, station, rows, batteries }: { room: string; station: 
   );
 }
 
-const SAY: Record<RobotSaid["claim"]["kind"], string> = { fixed: FIXED, cannot: "मुझसे नहीं होगा", hazard: "ख़तरा", done: "कर दिया", where: "शेल्फ़ पर है", answer: "पता नहीं", unknown: "पता नहीं" };
-/** The robot's answer as the partner would give it: a button of the step if there is one, else words. */
-function press(step: Step, { claim }: RobotSaid): { tap: string } | { text: string } {
-  const wish = claim.kind === "where" ? String(claim.socket ?? "cannot") : claim.kind === "answer" ? claim.value : claim.kind === "hazard" && step.action === "SMELL_HEAT" ? "yes" : claim.kind;
-  return claim.socket || step.tap.some((x) => x.id === wish) ? { tap: wish! } : { text: SAY[claim.kind] };
+/** The robot's answer as the partner would press it: the button of the step, or one of those that are always there. */
+function press({ claim }: RobotSaid): string {
+  if (claim.kind === "where") return String(claim.socket ?? "shelf");
+  if (claim.kind === "answer" && claim.value) return claim.value;
+  return claim.kind === "answer" || claim.kind === "unknown" ? "cannot" : claim.kind;
 }
 
 function Table({ room, renew }: { room: Room; renew: () => void }) {
@@ -122,7 +122,7 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
   // While a question waits for the judge, time runs at 1. After an answer it runs on, and also while the batteries
   // report what his hands did: a delay and three reports, or as long as a socket is on its way to its proof.
   const now = state ? Date.parse(state.clock) : 0;
-  const asking = !!step && !robot && answered !== asked(step) && now >= handsUntil && !c!.proof.some((p) => p.reports > 0 && !p.ok);
+  const asking = !!step && !robot && answered !== step.id && now >= handsUntil && !c!.proof.some((p) => p.reports > 0 && !p.ok);
   const speed = asking ? 1 : wanted;
   useEffect(() => {
     if (base) world(`/rooms/${code}/clock`, { speed, paused }).catch(() => {});
@@ -130,7 +130,7 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
 
   // The robot gets the step from this page and works in the world. His answer comes back in the truth stream, and this
   // page presses it on the product's side, as a partner would.
-  const turn = step && asked(step);
+  const turn = step?.id;
   const answers = truth?.said;
   const latest = useRef({ step, n: 0 });
   useEffect(() => {
@@ -151,10 +151,7 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
     const heard = open && answers?.find((x) => x.n > open.after && x.station === id && x.step === name);
     if (!robot || !open || !heard) return;
     robotStep.current = null;
-    const does = press(open.step, heard);
-    const path = `/rooms/${code}/partner/${id}`;
-    if ("tap" in does) product(`${path}/answer`, tokens.partner, { step: open.step.id, tap: does.tap }).catch(() => {});
-    else product(`${path}/say`, tokens.partner, { text: does.text, lang: "hi" }).catch(() => {});
+    product(`/rooms/${code}/partner/${id}/answer`, tokens.partner, { step: open.step.id, tap: press(heard) }).catch(() => {});
   }, [robot, answers, id, code, tokens.partner]);
 
   const endGuide = () => {
@@ -176,7 +173,7 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
     const next = real.sockets.find((s) => good(s.socket))?.socket ?? null;
     if (next !== loose) setLoose(next);
   }
-  const socket = guided?.affected[0] ?? loose;
+  const socket = real?.sockets.find((s) => s.plug !== "in" && s.battery)?.socket ?? loose;
   const control = (event: string, more = {}) => void product(`/rooms/${code}/control/${c!.id}`, tokens.control, { event, ...more }).catch(() => {});
 
   return (
@@ -240,9 +237,11 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
           {flow && (
             <p className="scope">
               <strong>
-                {flow.sockets
-                  ? flow.sockets.length > 4 ? t(`${flow.sockets.length} sockets with a fault`, `${flow.sockets.length} बिगड़े सॉकेट`) : t(`${flow.sockets.length > 1 ? "Sockets" : "Socket"} ${flow.sockets.join(", ")}`, `सॉकेट ${flow.sockets.join(", ")}`)
-                  : t("The whole shop", "पूरी दुकान")}
+                {!flow.sockets
+                  ? t("The whole shop", "पूरी दुकान")
+                  : flow.of > 4 || flow.sockets.length < flow.of
+                    ? t(`${flow.of} ${flow.of > 1 ? "sockets" : "socket"} with a fault`, `${flow.of} बिगड़े सॉकेट`)
+                    : t(`${flow.of > 1 ? "Sockets" : "Socket"} ${flow.sockets.join(", ")}`, `सॉकेट ${flow.sockets.join(", ")}`)}
               </strong>
               <span className="second">{t(`Current in ${line.drawing} of ${Math.min(line.sockets, line.wanting)} sockets`, `${Math.min(line.sockets, line.wanting)} में से ${line.drawing} सॉकेट में करंट`)}</span>
             </p>
@@ -270,7 +269,7 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
         </section>
 
         <section className="phone-box" aria-label={t("The partner's phone", "पार्टनर का फ़ोन")}>
-          <Phone key={id} code={code} token={tokens.partner} station={id} stream={stream} onAct={(what) => { setAnswered(step && asked(step)); if (what === "fixed") setSaid(c?.id ?? null); }} />
+          <Phone key={id} code={code} token={tokens.partner} station={id} stream={stream} onAct={(what) => { setAnswered(step && step.id); if (what === "fixed") setSaid(c?.id ?? null); }} />
           <details className="own-phone">
             <summary>{t("Use your own phone for this", "यह अपने फ़ोन पर खोलिए")}</summary>
             <Qr link={pageLink("partner", code, id, tokens.partner)}>{t("Point your phone's camera here.", "फ़ोन का कैमरा यहाँ रखिए।")}</Qr>

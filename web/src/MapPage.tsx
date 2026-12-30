@@ -3,7 +3,7 @@ import type { Driver, Live, Station } from "./contract";
 import { PageTop } from "./Control";
 import { Rickshaw } from "./drawings";
 import { type T, useLang } from "./lang";
-import { liveUrl, product, type Refused, useRoom, useStream, useTell, useWorld } from "./live";
+import { ingest, liveUrl, type Refused, useRoom, useStream, useTell, useWorld } from "./live";
 
 const KM = { lat: 110.57, lon: 111.32 };
 const W = 940;
@@ -70,7 +70,7 @@ export function MapPage() {
         const to = layout.toSorted((a, b) => far(x, a) - far(x, b))[0]!;
         return { ...x, ts: clock.current, heading: to.id, eta_min: Math.round((far(x, to) / 18) * 60), needs: 2 };
       });
-      product("/ingest", room.tokens.ingest, { reports: [], drivers }).then(() => setRefused(null), setRefused);
+      ingest(room.tokens.ingest, { reports: [], drivers }).then(() => setRefused(null), setRefused);
     };
     const soon = setTimeout(report, 200);
     const again = setInterval(report, 1000);
