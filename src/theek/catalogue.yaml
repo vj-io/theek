@@ -32,7 +32,7 @@ steps:
                     say_hi: "{socket}: चार्जर बंद करके, दस तक गिनकर, फिर चालू कीजिए।",
                     say_en: "{socket}: switch the charger off, count ten, switch on.",
                     tap: [{id: done, hi: "हो गया", en: "Done"}, {id: cannot, hi: "मुझसे नहीं होगा", en: "I cannot"}]}
-  COOL:           {who: partner, minutes: 12.0, max_times: 1, touches: false, needs: [smell_heat_clear], forbidden_when: [hazard], evidence: current,
+  COOL:           {who: partner, minutes: 12.0, max_times: 1, touches: false, needs: [smell_heat_clear], forbidden_when: [hazard, hot_battery], evidence: current,
                     say_hi: "{socket}: आसपास की जगह खाली कीजिए, ताकि हवा लगे।",
                     say_en: "{socket}: clear the space around it so air flows.",
                     tap: [{id: done, hi: "हो गया", en: "Done"}, {id: cannot, hi: "मुझसे नहीं होगा", en: "I cannot"}]}
@@ -40,7 +40,7 @@ steps:
                     say_hi: "{battery}, {socket}: इसे उस सॉकेट में लगाइए।",
                     say_en: "{battery}, {socket}: put this battery into this socket.",
                     tap: [{id: done, hi: "हो गया", en: "Done"}, {id: cannot, hi: "मुझसे नहीं होगा", en: "I cannot"}]}
-  RESET:          {who: partner, minutes: 1.0, max_times: 1, touches: true, needs: [smell_heat_clear], forbidden_when: [hazard, area_dark, tripped_again], evidence: current,
+  RESET:          {who: partner, minutes: 1.0, max_times: 1, touches: true, needs: [smell_heat_clear], forbidden_when: [hazard, hot_battery, area_dark, tripped_again], evidence: current,
                     say_hi: "{breaker}: इसका लीवर सिर्फ़ एक बार ऊपर कीजिए।",
                     say_en: "{breaker}: push its lever up, one time only.",
                     tap: [{id: done, hi: "हो गया", en: "Done"}, {id: cannot, hi: "मुझसे नहीं होगा", en: "I cannot"}]}

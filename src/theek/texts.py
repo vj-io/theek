@@ -45,6 +45,8 @@ TRACE = {
     "asked": ("Asked: {say}", "पूछा: {say}"),
     "asked_again": ("No reaction for five minutes. Asked again: {say}", "पाँच मिनट से जवाब नहीं। फिर पूछा: {say}"),
     "no_reaction": ("No reaction after asking twice.", "दो बार पूछने पर भी जवाब नहीं मिला।"),
+    "no_reaction_reset": ("No reaction for five minutes. A breaker is asked for only once.",
+                          "पाँच मिनट से जवाब नहीं। ब्रेकर के लिए एक ही बार कहा जाता है।"),
     "heard": ("The partner says: {what}.", "पार्टनर ने कहा: {what}।"),
     "moved": ("Current flows after {step}: {batteries}.", "{step} के बाद करंट आया: {batteries}।"),
     "no_change": ("No change of current after {step}.", "{step} के बाद करंट में बदलाव नहीं।"),

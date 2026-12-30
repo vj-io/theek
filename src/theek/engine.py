@@ -52,7 +52,7 @@ ALARM_S = 120  # a danger that was heard and not answered by a tap is one
 LOOK_S = 15  # a quiet station is looked at this often
 QUIET = 500  # of them in one turn of the loop, so that news never waits long: 30,000 stations at real speed, 500 at 60×
 BLIND_S = 180  # after a gap in the reports as long as this, idle time is counted from the start again
-ASK_S = 300  # no reaction: ask once more, then a person
+ASK_S = 300  # no reaction: ask once more, then a person. A breaker is asked for once only
 AGAIN_S = 600  # a waiting case is thought about again this often
 CALM_S = 60  # stations on one power line go dark and come back a little apart: wait this long after the last change
 COOL_S = 600
@@ -125,7 +125,7 @@ class Case:
     lines: deque[tuple[float, Line]] = field(default_factory=deque)  # since the last step, see _best
     history: History = field(default_factory=History)
     asked: Counter[str] = field(default_factory=Counter)
-    reset: set[str] = field(default_factory=set)
+    reset: set[str] = field(default_factory=set)  # breakers he was asked to lift: once per case, never again
     smell_clear: bool = False
     stop_id: str = ""  # of the stop script, new for each danger
     stop_at: float | None = None
@@ -560,7 +560,7 @@ class Engine:
             for part in case.cause.split("+"):
                 self.mix[part.partition(":")[0]] += 1
         for step, value in case.answers:
-            if step.action == "LOOK_BREAKER" and step.args[0] in case.reset:
+            if step.action == "LOOK_BREAKER" and Step("RESET", step.args) in case.history.steps:
                 name = "MAIN_TRIP" if step.args[0] == "main" else f"ROW_TRIP:{step.args[0]}"
                 self._judge(site, (value == "yes") == (name in case.cause.split("+")))
         case.answers.clear()
@@ -654,8 +654,8 @@ class Engine:
             case.step, case.wake = None, True
             self._trace(case, "refused", "withdrawn", steps=f"{out.step} ({why})")
         elif self.clock - out.quiet >= ASK_S + out.slow:
-            if out.again:
-                self._human(case, "no_reaction")
+            if out.again or out.step.action == "RESET":  # who hears it twice lifts the lever twice
+                self._human(case, "no_reaction" if out.again else "no_reaction_reset")
             else:
                 out.again = True
                 self._ask_again(case, out)
@@ -728,6 +728,8 @@ class Engine:
             raise ValueError(f"{step} is not a step for the partner")
         waits = "current" if self.catalogue[step.action]["evidence"] == "current" else "word"
         case.asked[str(step)] += 1
+        if step.action == "RESET":  # it counts from here on: he may lift the lever and never say so
+            case.reset.add(step.args[0])
         charging = frozenset(b for b in site.batteries if self.batteries[b].good)
         case.step = Open("", step, self.clock, waits, self.clock, before=charging)
         self._ask_again(case, case.step)
@@ -904,8 +906,6 @@ class Engine:
         for b in self._touched(site, case, step):
             case.fresh.pop(b, None)
         case.belief = transition(case.belief, step)
-        if step.action == "RESET":
-            case.reset.add(step.args[0])
         if step.action == "SET_ASIDE":
             site.aside.add(step.args[0])
 
