@@ -2,7 +2,7 @@
 
 nobody:    nobody is told anything.
 everybody: as long as the outage lasts, whoever is on his way to a dark station is sent to the nearest one with power
-           that he can reach.
+           that he can reach, but on one trip never twice to the same station and not to the one where he stands.
 theek:     the engine of the service gets the reports and the drivers' positions, and its decisions are passed on.
 
 Written before the first run: the outage begins after one healthy hour. An outage of one station is a tripped main
@@ -89,7 +89,7 @@ def _outage(saved: bytes, layout: dict, heard: list, scope: str, hours: int, pol
             world.repair(ID)
         coming = world.drivers()
         if policy == "everybody" and world.now < over:
-            _send_away(world, _dark(world, scope))
+            _send_away(world, _dark(world, scope), told)
         elif engine:
             _hear(engine, world.reports(), coming)
             here = {d["driver"] for d in coming}
@@ -110,13 +110,21 @@ def _hear(engine, reports: list, drivers: list[dict]) -> None:
     engine.tick()
 
 
-def _send_away(world: World, dark: list[str]) -> None:
+def _far(station, driver) -> float:
+    return math.hypot(station.x - driver.x, station.y - driver.y)
+
+
+def _send_away(world: World, dark: list[str], told: dict[str, set[str]]) -> None:
+    lit = [s for s in world.stations.values() if s.id not in dark]
     for d in world.fleet:
-        if d.heading and d.heading.id in dark and not d.wait_until:
-            lit = [(math.hypot(s.x - d.x, s.y - d.y), s.id) for s in world.stations.values() if s.id not in dark]
-            far, nearest = min(lit)
-            if far <= d.range_km:
-                world.tell(d.id, "redirect", nearest)
+        if not d.heading:
+            told.pop(d.id, None)
+        elif d.heading.id in dark and not d.wait_until:
+            been = told.setdefault(d.id, set())
+            reach = [(far, s.id) for s in lit if 0.1 < (far := _far(s, d)) <= d.range_km and s.id not in been]
+            if reach:
+                been.add(min(reach)[1])
+                world.tell(d.id, "redirect", min(reach)[1])
 
 
 def summary(rows: list[dict]) -> dict:

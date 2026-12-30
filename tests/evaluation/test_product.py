@@ -1,0 +1,63 @@
+"""The arm "product" is the engine of the service, with nothing of the harness inside. Skipped where it is not built."""
+
+import pickle
+
+import pytest
+from evaluation.arms import product
+from evaluation.shop import ID, Healthy, right, until_open
+
+from world import Robot
+
+engine = pytest.importorskip("theek.engine")
+SEED = 100_004
+
+
+@pytest.fixture(scope="module")
+def healthy():
+    return Healthy(SEED)
+
+
+def run(healthy, fault, wrong=0.0, truth=None):
+    shop = healthy.broken("mixed", fault)
+    saved = pickle.dumps(shop)
+    assert until_open(shop)
+    case = pickle.loads(saved)
+    case.opened, case.limit, case.truth = shop.opened, shop.limit, truth or case.truth
+    case.robot = Robot(case.world, ID, wrong)
+    product(case, healthy.heard)
+    return case
+
+
+def test_it_repairs_a_loose_plug_and_sees_the_case_when_the_others_do(healthy):
+    shop = run(healthy, "PLUG_LOOSE")
+    assert shop.end == "closed" and right(shop.brief, shop.truth) and not shop.dead()
+    assert shop.visits == shop.unsafe == 0
+    assert abs(shop.engine_opened - shop.opened) <= 60
+
+
+def test_it_never_sees_the_truth(healthy):
+    a = run(healthy, "CHARGER_DEAD", 0.1)
+    b = run(healthy, "CHARGER_DEAD", 0.1, truth=frozenset({"SEALED_LABELS:1"}))
+    assert a.visits and b.visits and a.truth != b.truth
+    # his luck is the world's and knows the truth: what is decided until he comes must be the same
+    assert a.ended == b.ended and a.notes == b.notes
+    until = [[s for s in x.steps if float(s.split()[0]) * 60 < x.ended - x.opened] for x in (a, b)]
+    assert until[0] == until[1] and len(until[0]) >= 4
+
+
+def test_the_engine_hears_of_the_technician_and_goes_on(healthy):
+    shop = run(healthy, "CHARGER_DEAD")
+    assert shop.sent == shop.visits >= 1 and shop.end == "person"
+    assert shop.closings == 1 and shop.steps[-1].split()[1] == "CLOSE" and not shop.dead()
+    assert shop.ended < shop.opened + 60 * float(shop.steps[-1].split()[0])  # the belief was final when he came
+
+
+def test_a_mistake_inside_the_engine_stops_the_run(healthy, monkeypatch):
+    """It would hand the case to a person and go on. That must not look like a wrong answer."""
+
+    def broken(*args, **more):
+        raise KeyError("no such socket")
+
+    monkeypatch.setattr(engine, "choose", broken)
+    with pytest.raises(RuntimeError, match="the engine failed"):
+        run(healthy, "PLUG_LOOSE")

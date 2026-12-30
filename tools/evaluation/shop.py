@@ -243,7 +243,8 @@ class Shop:
             self.smell_no = claim == Claim("answer", "no")
         if claim.kind == "cannot":
             self.asked[str(step)] -= 1  # a breaker that he could not lift was not reset
-        self.steps[-1] += f" {claim.socket or claim.value if claim.kind in ('answer', 'where') else claim.kind}"
+        asked = next(i for i in reversed(range(len(self.steps))) if self.steps[i].split()[1] == str(step))
+        self.steps[asked] += f" {claim.socket or claim.value if claim.kind in ('answer', 'where') else claim.kind}"
         return claim
 
     def reopened(self) -> None:
