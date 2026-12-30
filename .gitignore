@@ -6,7 +6,6 @@ __pycache__/
 .hypothesis/
 node_modules/
 web/dist/
-src/theek/static/
 *.db
 *.db-*
 .env
