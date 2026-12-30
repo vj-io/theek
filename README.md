@@ -113,3 +113,7 @@ Optional: `uv sync --extra voice` recognises speech on this computer. `THEEK_LLM
 ## First step of a pilot
 
 Read only, four weeks, one city: replay the batteries' reports beside the tickets that exist, and count how many were closed while a socket was still dead.
+
+## Licence
+
+[MIT](LICENSE). Parts by others keep their own licence: [THIRD-PARTY.md](THIRD-PARTY.md).

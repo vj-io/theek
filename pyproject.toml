@@ -3,6 +3,8 @@ name = "theek"
 version = "0.1.0"
 description = "An agent that takes a battery-swap station from the first sign of a fault to a repair that has been measured"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "THIRD-PARTY.md"]
 requires-python = ">=3.12,<3.14"
 dependencies = [
   "fastapi>=0.115",
