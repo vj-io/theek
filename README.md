@@ -8,7 +8,7 @@ HackSmart 2.0, statement 3: *Station Back in Service*.
 
 ![The partner says "theek hai", the needle stays at zero and the case stays open](docs/images/the-lie.png)
 
-[Film, 92 seconds](docs/film/theek-film.mp4) · [How it was measured](docs/EVALUATION.md) · [Architecture](docs/ARCHITECTURE.md) · [Requirements](docs/PRD.md)
+[Film, 92 seconds](https://youtu.be/0rJwLLdjjw8) · [How it was measured](docs/EVALUATION.md) · [Architecture](docs/ARCHITECTURE.md) · [Requirements](docs/PRD.md)
 
 ## Try it
 
