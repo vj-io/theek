@@ -1,0 +1,106 @@
+# What the agent believes before it has seen anything. Written from reasoning, without sight of the test world.
+# None of these numbers is measured. The fault mix is learned from proven cases (learn), the partner too (learn_partner).
+
+# How often each cause is behind a case, in about 100 imagined cases.
+prior:
+  cases: 100
+  pairs: 8                # two at once: rare, but a power cut or surge often leaves something behind
+  counts:
+    GRID_CUT: 20          # area cuts are common where swap stations are
+    LOW_VOLTAGE: 8        # evening sag, less common than a full cut
+    MAIN_TRIP: 10         # twelve chargers on one breaker, worst when all start together
+    ROW_TRIP: 10          # the same, one row at a time
+    PLUG_LOOSE: 17        # plugs are touched all day; the most common small fault
+    CHARGER_STUCK: 12     # electronics that hang after a dip
+    CHARGER_HOT: 6        # summer, dust, closed shop
+    CHARGER_DEAD: 8       # chargers wear out
+    BATTERY_LOCKED: 5     # the battery's own protection refuses charge
+    SILENT: 1             # a radio problem alone hardly opens a case
+    UNKNOWN: 5            # the list above is not complete, and we should admit it
+    NONE: 3               # a false alarm: the partner was busy
+
+# What a hit socket looks like. LOW_VOLTAGE has two faces: all chargers weak, or all refuse to start.
+effect:
+  GRID_CUT: {dead: 1.0}
+  LOW_VOLTAGE: {low: 0.6, dead: 0.4}
+  MAIN_TRIP: {dead: 1.0}
+  ROW_TRIP: {dead: 1.0}
+  PLUG_LOOSE: {dead: 1.0}
+  CHARGER_STUCK: {dead: 1.0}
+  CHARGER_HOT: {hot: 1.0}
+  CHARGER_DEAD: {dead: 1.0}
+
+# Chance of [charging, weak, none] for a battery with room, by the state of the path to it.
+reading:
+  # The rest is what stays wrong for minutes without a cause. It must be rarer than a second fault at one socket
+  # (8 pairs in 100 cases, spread over 12 sockets, make about 0.003), or a second fault is never believed.
+  intact: [0.996, 0.001, 0.003]
+  low: [0.08, 0.77, 0.15]       # little voltage, little current
+  hot: [0.05, 0.50, 0.45]       # a hot charger first slows down, then stops
+  dead: [0.005, 0.01, 0.985]
+  unknown: [0.3333, 0.3333, 0.3334]
+flip: 0.05                # a reading changes although nothing happened to its path (somebody moved the battery)
+idle:                     # chance that a socket holds no battery that wants to charge
+  intact_waiting: 0.15    # batteries wait and a good socket stays free: possible, but not for ten minutes
+  intact: 0.6             # no battery waits: free sockets are normal
+  hit: 0.5                # a bad socket may have been empty or full when it failed
+unknown_spread: {one: 0.3, all: 0.3, any: 0.4}  # an unknown fault hits one socket, all, or any number
+unknown_weak: 0.3         # and leaves weak current instead of none this often
+
+# Other senses.
+sibling_dark: {GRID_CUT: 0.93, LOW_VOLTAGE: 0.6, UNKNOWN: 0.15, other: 0.04}  # a station on the same feeder draws nothing
+mostly_silent: {SILENT: 0.95, other: 0.03}   # more than half of the batteries stopped reporting
+lights_on: {GRID_CUT: 0.15, LOW_VOLTAGE: 0.85, MAIN_TRIP: 0.6, UNKNOWN: 0.7, other: 0.97}  # shops have inverters; the room may hang on another breaker
+lever_down: {tripped: 0.95, UNKNOWN: 0.3, other: 0.04}
+lamp_on: {GRID_CUT: 0.03, LOW_VOLTAGE: 0.75, MAIN_TRIP: 0.03, ROW_TRIP: 0.03, PLUG_LOOSE: 0.05, CHARGER_STUCK: 0.85, CHARGER_HOT: 0.8, CHARGER_DEAD: 0.3, UNKNOWN: 0.5, other: 0.95}
+
+# Chance that a step, really done, cures a cause.
+cure:
+  REPLUG: {PLUG_LOOSE: 0.9, CHARGER_STUCK: 0.35, CHARGER_HOT: 0.05}  # pulling the plug also restarts the charger, but briefly
+  POWER_CYCLE: {CHARGER_STUCK: 0.85, PLUG_LOOSE: 0.1, CHARGER_HOT: 0.1}
+  COOL: {CHARGER_HOT: 0.8, CHARGER_STUCK: 0.05}
+  RESET: {MAIN_TRIP: 0.8, ROW_TRIP: 0.8}   # the rest trips again at once: a real short
+  SET_ASIDE: {BATTERY_LOCKED: 0.98}
+done: 0.85                # he says done and really did it, at the right place
+
+# Chance that a cause ends or returns by itself while something at the station changes.
+ends: {GRID_CUT: 0.5, LOW_VOLTAGE: 0.5, MAIN_TRIP: 0.05, ROW_TRIP: 0.05, PLUG_LOOSE: 0.05, CHARGER_STUCK: 0.05, CHARGER_HOT: 0.3, CHARGER_DEAD: 0.01, BATTERY_LOCKED: 0.05, SILENT: 0.5, UNKNOWN: 0.2}
+ends_with_technician: 0.5 # once one was sent, a cause may end by his hand, whichever it is
+area_lasts_minutes: 90    # a cut or a sag lasts an hour or two; one that never ends is probably something else
+ends_during_step: 0.1     # a step takes minutes, not hours: this share of the chance above
+returns: {GRID_CUT: 0.1, LOW_VOLTAGE: 0.2, MAIN_TRIP: 0.2, ROW_TRIP: 0.2, PLUG_LOOSE: 0.1, CHARGER_STUCK: 0.1, CHARGER_HOT: 0.3, CHARGER_DEAD: 0.3, BATTERY_LOCKED: 0.1, SILENT: 0.3, UNKNOWN: 0.4}
+new_fault: 0.3            # a proven case that stops again has a new cause this often, else the old one came back
+
+# The partner before we know him: about eight right answers in ten.
+partner: {right: 8, wrong: 2}
+
+# Prices, in minutes of one socket not charging. A socket earns about 0.3 rupees a minute (71 rupees per swap, four
+# hours per charge); we count one rupee, because drivers and partner lose too. A visit is thought to cost 300 rupees.
+costs:
+  visit_minutes: 90       # docs/EVALUATION.md
+  visit_cost: 300
+  repaired_named: 0.9     # docs/EVALUATION.md: the brief names the true cause
+  repaired_unnamed: 0.7
+  effort: 5               # each request to the partner: his time and his patience
+  see_minutes: 1.5        # three reports after a step
+  wait_minutes: 10        # look again after a power cut
+  watch_minutes: 10       # a socket that came back by itself and is still not shown: put a battery in
+  idle_minutes: 30        # a socket stands idle, no cause explains it: a person must look
+  nothing_left: 0.1       # below this chance of any active fault, only watch
+  enough: 0.5             # above this chance a cause counts as given for the rules that refuse or force a step
+hot_c: 55                 # a battery this hot is not touched
+
+part: {GRID_CUT: supply, LOW_VOLTAGE: supply, MAIN_TRIP: breaker, ROW_TRIP: breaker, PLUG_LOOSE: plug, CHARGER_STUCK: charger, CHARGER_HOT: charger, CHARGER_DEAD: charger, BATTERY_LOCKED: battery, SILENT: radio, UNKNOWN: unknown, NONE: unknown}
+name:
+  GRID_CUT: [no power in the area, इलाके में बिजली नहीं है]
+  LOW_VOLTAGE: [low voltage, वोल्टेज कम है]
+  MAIN_TRIP: [main breaker down, मेन ब्रेकर गिरा है]
+  ROW_TRIP: [row breaker down, लाइन का ब्रेकर गिरा है]
+  PLUG_LOOSE: [loose plug, प्लग ढीला है]
+  CHARGER_STUCK: [charger stuck, चार्जर अटक गया है]
+  CHARGER_HOT: [charger too hot, चार्जर गरम है]
+  CHARGER_DEAD: [charger dead, चार्जर खराब है]
+  BATTERY_LOCKED: [battery locked, बैटरी लॉक है]
+  SILENT: [batteries not reporting, बैटरी की खबर नहीं आ रही]
+  UNKNOWN: [something we do not know, कारण पता नहीं]
+  NONE: [nothing wrong, सब ठीक है]
