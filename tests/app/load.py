@@ -101,9 +101,14 @@ def measure(batteries: int, every: float, faults: int, db: Path) -> dict:
         due_at: dict[int, float] = {}
         seen_at: dict[int, float] = {}
         connected: list[int] = []
+        threads: list[threading.Thread] = []
 
-        def watch(battery: int) -> None:
-            with httpx.Client(base_url=base, timeout=None) as http:
+        def start(work, *args) -> None:
+            threads.append(threading.Thread(target=work, args=args, daemon=True))
+            threads[-1].start()
+
+        def watch(battery: int) -> None:  # ends with its case, or with the server
+            with contextlib.suppress(httpx.TransportError), httpx.Client(base_url=base, timeout=None) as http:
                 path = f"/api/rooms/{info['code']}/live?station=L{battery // PER_STATION}"
                 with http.stream("GET", path, headers=head["partner"]) as stream:
                     assert stream.status_code == 200, stream.status_code
@@ -134,7 +139,7 @@ def measure(batteries: int, every: float, faults: int, db: Path) -> dict:
 
         def connect() -> None:
             for b in sorted(broken):
-                threading.Thread(target=watch, args=(b,), daemon=True).start()
+                start(watch, b)
                 time.sleep(0.05)
 
         with httpx.Client(base_url=base, timeout=30) as http:
@@ -144,7 +149,7 @@ def measure(batteries: int, every: float, faults: int, db: Path) -> dict:
                 time.sleep(max(0.0, due - time.perf_counter()))
                 if n == len(batches):
                     cpu0 = (usage(server.pid)[0], time.perf_counter())
-                    threading.Thread(target=connect, daemon=True).start()
+                    start(connect)
                 if fail_from is None and n > len(batches) and n % len(batches) == 0 and len(connected) == faults:
                     fail_from = n
                 chunk, failing = batches[n % len(batches)], fail_from is not None
@@ -174,6 +179,8 @@ def measure(batteries: int, every: float, faults: int, db: Path) -> dict:
         if server.poll() is None:
             server.terminate()
         server.wait(20)
+        for thread in threads:  # `connect` is the first, so the list is complete when its turn is over
+            thread.join(10)
     delay = [seen_at[b] - due_at[b] for b in seen_at if b in due_at]
     guilty = {f"L{b // PER_STATION}" for b in broken}
     return {

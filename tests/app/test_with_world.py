@@ -85,15 +85,18 @@ def test_when_the_power_of_the_area_returns_nobody_is_sent_to_a_breaker(city):
 def test_the_simulated_partner_does_the_steps_until_current_flows_again(city, fault):
     """As the stage page does it: the open step goes to the world's partner, and what he says is tapped back."""
     room, world = city
-    site, heard = room.engine.sites["S05"], queue.Queue()
+    site, heard, over = room.engine.sites["S05"], queue.Queue(), threading.Event()
 
     def listen():
         with contextlib.suppress(httpx.TransportError), httpx.stream("GET", room.truth, timeout=None) as r:
-            for state in states(r):
+            for state in states(r):  # several a second, so it sees soon that the test is over
+                if over.is_set():
+                    return
                 for said in state.get("said") or ():
                     heard.put(said)
 
-    threading.Thread(target=listen, daemon=True).start()
+    thread = threading.Thread(target=listen, daemon=True)
+    thread.start()
     world("sabotage", station="S05", fault=fault)
     until(lambda: site.case, 30)
     case, given, answered = site.case, {}, []
@@ -115,6 +118,10 @@ def test_the_simulated_partner_does_the_steps_until_current_flows_again(city, fa
         until(turn, 60)
     except AssertionError:
         raise AssertionError(case.state, answered, [row["text_en"] for row in case.trace]) from None
+    finally:
+        over.set()
+        thread.join(10)
+    assert not thread.is_alive()
     # 409: the current was measured before he said "done", so that step was over.
     assert len(answered) > 1 and answered[0] == 200 and set(answered) <= {200, 409}
     assert case.technician is None

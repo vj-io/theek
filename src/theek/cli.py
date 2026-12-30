@@ -48,14 +48,14 @@ def main() -> None:
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     world = None if a.no_world else start_world(a.port)
     print(f"Theek: {address}", flush=True)
+    timer = threading.Timer(1.5, webbrowser.open, [address])
     if not a.no_open:
-        timer = threading.Timer(1.5, webbrowser.open, [address])
-        timer.daemon = True
         timer.start()
     try:
         uvicorn.run(app, host="127.0.0.1", port=a.port, log_level="warning", access_log=False,
                     timeout_graceful_shutdown=2)
     finally:
+        timer.cancel()  # the port was taken: do not open somebody else's page
         if world:
             stop(world)
 

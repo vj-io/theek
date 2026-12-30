@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 import signal
@@ -236,7 +237,7 @@ def test_a_stream_sends_whole_states_with_rising_v_and_a_new_connection_starts_w
     seen = threading.Event()
 
     def watch():
-        with table.stream("control") as r:
+        with contextlib.suppress(httpx.TransportError), table.stream("control") as r:
             for state in states(r):
                 got.append((time.monotonic(), state))
                 if len(got) == 6:
@@ -251,6 +252,7 @@ def test_a_stream_sends_whole_states_with_rising_v_and_a_new_connection_starts_w
         if seen.is_set():
             break
     assert seen.wait(5)
+    thread.join(5)
     versions = [s["v"] for _, s in got]
     assert versions == sorted(set(versions))
     assert all(s["stations"][0]["line"]["drawing"] == 4 for _, s in got)

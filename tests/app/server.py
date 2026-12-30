@@ -24,12 +24,15 @@ def running(**kw):
 
     thread = threading.Thread(target=serve, daemon=True)
     thread.start()
-    until(lambda: "server" in box and box["server"].started)
-    port = box["server"].servers[0].sockets[0].getsockname()[1]
-    with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=10) as http:
-        yield http, box["app"]
-    box["server"].should_exit = True
-    thread.join(10)
+    try:
+        until(lambda: "server" in box and box["server"].started)
+        port = box["server"].servers[0].sockets[0].getsockname()[1]
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=10) as http:
+            yield http, box["app"]
+    finally:  # no thread may live longer than the test
+        if "server" in box:
+            box["server"].should_exit = True
+        thread.join(10)
 
 
 def until(true, seconds=10.0):
