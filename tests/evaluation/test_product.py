@@ -54,9 +54,9 @@ def test_the_engine_hears_of_the_technician_and_goes_on(healthy):
     assert shop.notes[-1][0] <= shop.ended < shop.opened + 60 * float(shop.steps[-1].split()[0])
 
 
-def test_nobody_comes_to_a_case_that_the_engine_has_closed(healthy):
+def test_nobody_comes_to_a_case_that_the_engine_has_closed():
     """It calls the technician off, or he is there in vain a second time, when the batteries show that all is well."""
-    for shop in (run(healthy, "GRID_CUT", 0.1), run(Healthy(100_058), None, 0.1, setting="half")):
+    for shop in (run(Healthy(100_005), None, 0.1), run(Healthy(100_058), None, 0.1, setting="half")):
         assert [s.split()[1] for s in shop.steps][-2:] == ["CANCEL_DISPATCH", "CLOSE"]
         assert shop.visits < shop.sent
 
