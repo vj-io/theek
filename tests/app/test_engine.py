@@ -404,6 +404,22 @@ def test_a_dark_feeder_waits_for_power_and_sends_nobody_to_the_breaker():
     assert {c.state for c in shop.engine.cases} == {"watching"}
 
 
+def test_a_breaker_step_that_is_out_is_withdrawn_when_the_area_goes_dark(monkeypatch):
+    script(monkeypatch, "SMELL_HEAT", "RESET:main")
+    shop = Shop("city").run(4)
+    shop.dark = {"S01"}
+    shop.run(3)
+    shop.say(NO)
+    out = shop.step
+    assert out.step == Step("RESET", ("main",))
+    shop.dark = {"S01", "S02", "S03"}
+    shop.run(3)
+    assert shop.step is None
+    assert "RESET:main (area_dark)" in next(r["text_en"] for r in shop.case.trace if r["kind"] == "refused")
+    with pytest.raises(Refused):
+        shop.say(DONE, step=out.id)
+
+
 # Technician ----------------------------------------------------------------------------------------------------------
 
 
