@@ -317,8 +317,10 @@ _HEAT_TALK = _words(r"garmi|गरमी|गर्मी|heat")
 _EQUIPMENT = _words(r"charger|चार्जर|battery|batri|बैटरी|socket|सॉकेट|rack|रैक|plug|प्लग|wire|तार")
 
 
-_GEAR = _words(r"dabb[ae]|डिब्ब\S*|डब्ब\S*|charger|चार्जर|plug|प्लग|taa?r|तार|wire|rack|रैक|"
-               r"haa?th|हाथ|hands?|aa?nkh\S*|आंख\S*|chh?at|छत")
+_BODY = r"haa?th|हाथ|hands?|ungli\S*|उंगली\S*|उंगलि\S*|fingers?|aa?nkh\S*|आंख\S*|eyes?|chh?at|छत"
+_GEAR = _words(rf"battery|बैटरी|dabb[ae]|डिब्ब\S*|डब्ब\S*|charger|चार्जर|plug|प्लग|taa?r|तार|"
+              rf"wire|rack|रैक|floor|फर्श|farsh|{_BODY}")
+_BODY = _words(_BODY)
 _BUT = _words(r"par|पर|but|lekin|लेकिन|magar|मगर|pr")
 
 
@@ -369,6 +371,8 @@ _UNSURE = _words(
     r"dont know|do not know|didnt understand|did not understand|dont understand|not sure|no idea|matlab|मतलब|"
     r"kaun ?sa|कौन ?सा|शायद|shayad|maybe"
 )
+_WORKING = r"(?:charg\S*|चार्ज\S*|light|लाइट|बत्ती|chalu|चालू|start\S*|current|करंट|hua|हुआ|aa?ya|आया)"
+_STILL_DEAD = _words(rf"{_WORKING} (?:\S+ )?(?:{_NOT}|not)|(?:{_NOT}|not) (?:\S+ )?{_WORKING}")
 _REFUSAL = _words(r"cannot|cant|can not|unable|not able|मुझसे|mujhse|डर (?:लग|रह)\S*|dar (?:lag|rah)\S*|scared")
 _CANNOT = _words(
     r"cannot|cant|can not|unable|not able|wont|will not|not possible|impossible|not coming out|possible (?:नहीं|"
@@ -401,10 +405,9 @@ _FIXED_SAID = _words(
     r"हो (?:गया|गई|गयी) (?:ठीक|सही)|ho (?:gaya|gya|gayi|gyi) (?:theek|thik|sahi)|"
     r"(?:सही|sahi) (?:हो|ho) (?:गय|gay|gya)\S*|(?:चार्ज|charge) (?:हो|ho) \S+|"
     r"चार्जिंग (?:हो रह\S*|शुरू\S*|चालू\S*)|charging (?:ho rah\S*|now|shuru\S*|start\S*|again)|started charging|"
-    r"is charging|fixed|resolved|solved|works now|working perfectly|back on|solve (?:हो|ho) \S+|(?:दिक्कत|"
-    r"problem) (?:खत्म|khatam)|"
-    r"(?:बैटरी|battery|batteries) (?:\S+ )?(?:भर|bhar) (?:रह|rah|rh)\S*|charging (?:\S+ )?(?:हो रह\S*|ho rah\S*|"
-    r"start\S*)|"
+    r"is charging|fixed|resolved|solved|works now|working perfectly|back on|solve (?:हो|ho) \S+|"
+    r"(?:दिक्कत|dikkat|problem) (?:खत्म|khatam)|"
+    r"(?:बैटरी|battery|batteries) (?:\S+ )?(?:भर|bhar) (?:रह|rah|rh)\S*|"
     r"वापस (?:\S+ )?(?:on|चालू|ऑन) हो\S*|wapas (?:\S+ )?(?:on|chalu) ho\S*"
 )
 # "light chalu hai" answers a question; after a step it says the fault is gone.
@@ -470,7 +473,7 @@ _BATT = r"(?:battery|batri|बैटरी)"
 # A battery number is said whole ("saintalis") or digit by digit ("chaar saat", "four seven").
 _CODE = rf"(?:{_UNIT} {_UNIT}|{_NUM})"
 _BATTERY = _words(rf"{_BATT} {_NO}(?P<a>{_CODE})|(?P<b>{_CODE}) "
-                   rf"(?:{_NOWORD} )?(?:(?:wali|wala|ki|वाली|वाला|की) )?{_BATT}")
+                   rf"(?:{_NOWORD} )?(?:(?:wali|wala|वाली|वाला) )?{_BATT}")
 _ORDINAL_WORDS = (
     "पहले दूसरे तीसरे चौथे पांचवें छठे सातवें आठवें नौवें दसवें ग्यारहवें बारहवें",
     "pehle doosre teesre chauthe paanchve chhathe saatve aathve nauve dasve gyarahve barahve",
@@ -541,13 +544,17 @@ def _all_clear(clauses: list[str]) -> bool:
     return bool(rest) and all(_PLAIN_NO.fullmatch(c) or _ALL_OK.fullmatch(c) for c in rest)
 
 
-def _doubt(text: str, lang: str, open_step: str | Step | None) -> bool:
-    """An open step, the gear or the body named, and it (or what follows "but") cannot be read: ask about danger."""
-    if not open_step or not _GEAR.search(_LOOKED.sub("", text)):
+def _doubt(text: str, claim: Claim | None, lang: str, open_step: str | Step | None) -> bool:
+    """An open step and words we cannot read about his body, or after "but" about the gear: ask about danger."""
+    text = _LOOKED.sub("", text)
+    if not open_step:
         return False
+    if not claim:
+        return bool(_BODY.search(text))
     tail = _BUT.split(text)
-    # the tail alone comes back "hazard" when it is the gear and unread
-    return len(tail) == 1 or understand(tail[-1], lang, open_step)[0].kind in ("unknown", "hazard")
+    if len(tail) == 1 or not tail[-1].strip() or not _GEAR.search(text) or _STILL_DEAD.search(tail[-1]):
+        return False  # "par" is also "on", and "but it is still not charging" is the ordinary reply
+    return understand(tail[-1], lang, open_step)[0].kind in ("unknown", "hazard")
 
 
 def _answer(clauses: list[str], step: str) -> Claim | None:
@@ -589,13 +596,14 @@ def understand(text: str, lang: str = "hi", open_step: str | Step | None = None)
         return unknown
 
     battery = socket = None
-    rest = said
+    named, rest = False, said
     asked = str(open_step or "").split(":")
     if step in (_TOLD_WHERE, "MOVE") and len(asked) > 1:
         named, rest = _asked_battery(rest, asked[1])
         if named:
             battery = f"{int(re.sub(chr(92) + 'D', '', asked[1])[-2:]):02}"
-    if found := _BATTERY.search(rest):
+    # after the asked battery has been read, "battery teen me" is socket three, not battery three
+    if not named and (found := _BATTERY.search(rest)):
         battery = f"{_number(found['a'] or found['b']) % 100:02}"
         rest = rest[: found.start()] + " " + rest[found.end() :]
     found = _SOCKET.search(rest)
@@ -635,13 +643,13 @@ def understand(text: str, lang: str = "hi", open_step: str | Step | None = None)
     elif not step:
         claim = _answer(clauses, step)
 
-    if claim and _BUT.search(_norm(text)) and _doubt(_norm(text), lang, open_step):
+    if claim and _doubt(_norm(text), claim, lang, open_step):
         return [Claim("hazard", text)]
     if claim:
         return [Claim(claim.kind, claim.value, socket, battery, claim.confidence)]
     if socket is not None:
         return [Claim("where", None, socket, battery)]
-    return [Claim("hazard", text)] if _doubt(_norm(text), lang, open_step) else unknown
+    return [Claim("hazard", text)] if _doubt(_norm(text), None, lang, open_step) else unknown
 
 
 def from_tap(tap: str, open_step: str | Step | None = None) -> Claim:
