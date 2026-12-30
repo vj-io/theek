@@ -11,6 +11,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 
 import uvicorn
@@ -45,6 +46,17 @@ def must_be_free(port: int, option: str) -> None:
     for address in ("127.0.0.1", "::1"):  # a browser takes either for "localhost"
         with contextlib.suppress(OSError), socket.create_connection((address, port), 1):
             sys.exit(f"Port {port} is taken by another program. Stop it, or choose another port with {option}.")
+
+
+def wait_for(child: subprocess.Popen[bytes], port: int) -> None:
+    """The pages need the world from the first press on. If it cannot start, its own message says why."""
+    for _ in range(300):
+        with contextlib.suppress(OSError), socket.create_connection(("127.0.0.1", port), 1):
+            return
+        if child.poll() is not None:
+            break
+        time.sleep(0.1)
+    sys.exit("The simulated world did not start.")
 
 
 def lan_address() -> str:
@@ -82,9 +94,11 @@ def main() -> None:
     if lan:
         print("Warning: everybody in this network can open rooms. Use --lan only in a network you trust.", flush=True)
     timer = threading.Timer(1.5, webbrowser.open, [address])
-    if not a.no_open:
-        timer.start()
     try:
+        if world:
+            wait_for(world, a.world_port)
+        if not a.no_open:
+            timer.start()
         uvicorn.run(app, host=EVERYWHERE if lan else "127.0.0.1", port=a.port, log_level="warning", access_log=False,
                     timeout_graceful_shutdown=2)
     finally:

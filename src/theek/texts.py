@@ -55,9 +55,10 @@ TRACE = {  # "_one" is taken for n = 1, "_mains" where a real device shows mains
     "no_reaction_reset": ("No reaction for five minutes. A breaker is asked for only once.",
                           "पाँच मिनट से जवाब नहीं। ब्रेकर के लिए एक ही बार कहा जाता है।"),
     "heard": ("The partner says: {what}.", "पार्टनर ने कहा: {what}।"),
-    "moved": ("Current flows after {step}: {batteries}.", "{step} के बाद करंट आया: {batteries}।"),
-    "moved_mains": ("Power is measured after {step}: {batteries}.", "{step} के बाद बिजली आई: {batteries}।"),
-    "no_change": ("No change of current after {step}.", "{step} के बाद करंट में बदलाव नहीं।"),
+    "moved": ("Current flows now: {batteries}. Before it: {step}.", "अब करंट आया: {batteries}। इससे पहले: {step}।"),
+    "moved_mains": ("Power is measured now: {batteries}. Before it: {step}.",
+                    "अब बिजली आई: {batteries}। इससे पहले: {step}।"),
+    "no_change": ("No change of current. Before it: {step}.", "करंट में बदलाव नहीं। इससे पहले: {step}।"),
     "as_before": ("Battery {battery} draws current as before. That does not show which socket it is in.",
                   "बैटरी {battery} पहले की तरह चार्ज हो रही है। इससे पता नहीं चलता कि वह किस सॉकेट में है।"),
     "aside": ("Battery {battery} is out of use.", "बैटरी {battery} अलग रख दी गई।"),
@@ -164,6 +165,8 @@ def cause_words(cause: str) -> tuple[str, str]:
 
 
 def cure_words(step: Step) -> tuple[str, str]:
+    if step.action == "DISPATCH":
+        return "the technician's visit", "तकनीशियन का काम"
     args = [_place("RESET", a) if step.action == "RESET" else (_digits(a),) * 2 for a in step.args]
     en, hi = CURES[step.action]
     return en.format(*(a[0] for a in args)), hi.format(*(a[1] for a in args))
