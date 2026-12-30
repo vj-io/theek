@@ -23,6 +23,7 @@ CHANGE_KM = 3.0  # a new message must be worth it
 TOO_LATE_MIN = 1.0
 EVERY_S = 30
 GONE_S = 300
+EMPTY_KM = 0.05
 KMH = 20.0  # when the driver's own arrival time says nothing
 FULL_PER_HOUR = 0.35  # assumption: share of a full charge gained in an hour, until this room has shown its own
 
@@ -90,23 +91,26 @@ def plan(drivers: list[Driver], stations: list[Station], stock: dict[str, list[f
         high.append(1)
     for j, s in enumerate(stations):  # whoever arrives by some minute can only take what is full by then
         coming = sorted((p[2], c) for c, p in enumerate(pairs) if p[1] == j)
-        ready = sorted(stock.get(s.id, ()))
-        for k, (minute, _) in enumerate(coming):
+        ready = [sum(t <= minute for t in stock.get(s.id, ())) for minute, _ in coming]
+        for k, count in enumerate(ready):
+            if ready[k + 1 : k + 2] == [count]:
+                continue  # the next driver's limit is the same and includes this one
             row = len(low)
             for _, c in coming[: k + 1]:
                 rows.append(row)
                 cols.append(c)
                 vals.append(drivers[pairs[c][0]].needs)
             low.append(0)
-            high.append(sum(t <= minute for t in ready))
+            high.append(count)
     limits = LinearConstraint(coo_array((vals, (rows, cols)), shape=(len(low), n + m)).tocsr(), low, high)
     found = milp(np.array(costs), constraints=limits, integrality=np.ones(n + m), bounds=Bounds(0, 1),
-                 options={"mip_rel_gap": 0, "time_limit": 0.5})
+                 options={"mip_rel_gap": 0, "time_limit": 0.2})
+    if found.x is None:  # out of time without any plan: everybody keeps what he was told
+        return [d.decision["station"] if d.decision and d.served else None for d in drivers]
     result: list[str | None] = [None] * m
-    if found.x is not None:
-        for c, (i, j, _) in enumerate(pairs):
-            if found.x[c] > 0.5:
-                result[i] = stations[j].id
+    for c, (i, j, _) in enumerate(pairs):
+        if found.x[c] > 0.5:
+            result[i] = stations[j].id
     return result
 
 
@@ -127,7 +131,7 @@ class Drivers:
             accepted += 1
             if old:
                 new.decision, new.served, new.counted = old.decision, old.served, old.counted
-                if new.counted and new.eta_min > 2:  # a new trip
+                if new.counted and new.eta_min > 2 and new.range_km > EMPTY_KM:  # a new trip
                     new.counted, new.decision = False, None
             self.urgent = self.urgent or old is None or old.heading != new.heading or old.needs != new.needs
             self.known[new.id] = new
@@ -196,6 +200,6 @@ class Drivers:
         there = d.eta_min <= 0.2 or km(d, sites[d.heading].station) < 0.1
         if there:
             self.score["arrived_ok" if sites[d.heading].line.full >= d.needs else "wasted"] += 1
-        elif d.range_km <= 0.05:
+        elif d.range_km <= EMPTY_KM:
             self.score["stranded"] += 1
-        d.counted = there or d.range_km <= 0.05
+        d.counted = there or d.range_km <= EMPTY_KM
