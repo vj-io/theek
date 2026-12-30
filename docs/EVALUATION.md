@@ -31,6 +31,7 @@ A technician needs 90 minutes to arrive in every arm, repairs the true fault wit
 
 ## Drivers
 Outages of a whole feeder and of one station, three and six hours long (short ones cost drivers nothing, because the shelf lasts). Three policies: tell nobody, send everybody elsewhere, Theek. Measures: stranded, wasted visits, extra kilometres, swaps kept at the station.
+In the service a plan gets at most 0.2 seconds, and then the best one found so far is used. In this part every plan is finished, or the result would depend on how busy the machine was. `late_plans` counts the plans that needed more than 0.2 seconds of processor time: there the service would have used a plan that is perhaps not the best.
 
 ## Larger stations
 The primary comparison and the full product at 10 percent partner error, 300 cases of the `mixed` mix, on a station of 40 sockets in five rows, and the time of one choice there. It is a check, not a headline.

@@ -130,19 +130,34 @@ def test_theek_tells_a_driver_once_for_each_decision(calm, monkeypatch):
     assert len(told) < 6 * len({d for d, _, _ in told})  # there were 720 looks at him and his decision
 
 
-def test_a_plan_whose_time_ran_out_is_counted(calm, monkeypatch):
+def test_every_plan_is_finished_and_the_slow_ones_are_counted(calm, monkeypatch):
     plans = pytest.importorskip("theek.drivers")
     saved, heard = calm
     monkeypatch.setattr(drivers, "AFTER_S", 0)
-    solve, found = plans.milp, []
-    for seconds in (10, 0):
-        monkeypatch.setattr(
-            plans, "milp", lambda *a, options, s=seconds, **k: solve(*a, options={"time_limit": s}, **k)
-        )
-        with drivers.late_plans() as late:
-            drivers._outage(saved, city(12), heard, "feeder", 1, "theek")
-        found.append((sum(late), len(late)))
-    assert found[0][0] == 0 < found[1][0] and min(n for _, n in found) > 100
+    real, found, limits = plans.milp, [], []
+
+    def solve(*a, options, **k):
+        limits.append(options["time_limit"])
+        return real(*a, options=options, **k)
+
+    monkeypatch.setattr(plans, "milp", solve)
+    for limit in (10, 0):  # what the service would allow
+
+        def plan(*a, inner=plans.plan, s=limit):
+            used = plans.milp
+            plans.milp = lambda *x, options, **k: used(*x, options=options | {"time_limit": s}, **k)
+            try:
+                return inner(*a)
+            finally:
+                plans.milp = used
+
+        with monkeypatch.context() as m, drivers.late_plans() as late:
+            m.setattr(plans, "plan", plan)
+            world = drivers._outage(saved, city(12), heard, "feeder", 1, "theek")
+        found.append((sum(late), len(late), world.score))
+    (none, n, score), (all_late, same, too) = found
+    assert none == 0 < all_late and n == same > 100 and score == too  # the limit of the service changes nothing here
+    assert set(limits) == {drivers.PATIENCE_S}
 
 
 def test_what_theek_changes_is_counted_seed_by_seed():

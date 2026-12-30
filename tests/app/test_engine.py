@@ -600,6 +600,18 @@ def test_a_technician_can_say_that_he_is_done_while_the_case_is_only_watched():
     assert shop.case.state == "watching" and shop.case.technician["state"] == "done"
 
 
+def test_a_fault_that_returns_after_the_technician_was_there_brings_a_new_one():
+    shop = flickers(2)
+    shop.engine.technician(shop.case.id, "arrived")
+    shop.engine.technician(shop.case.id, "done")
+    shop.run(5)
+    assert shop.case.state == "watching" and shop.case.technician["state"] == "done"
+    shop.dead.add(("T1", 2))
+    shop.run(6)
+    assert shop.case.technician["state"] == "sent" and shop.case.history.dispatched
+    assert sum(r["text_en"].startswith("Technician sent") for r in shop.case.trace) == 2
+
+
 def test_the_technicians_word_does_not_close_it_either(monkeypatch):
     script(monkeypatch, "DISPATCH:charger", "VERIFY")
     shop = broken_socket()

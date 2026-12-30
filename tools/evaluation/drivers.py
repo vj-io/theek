@@ -9,12 +9,14 @@ Written before the first run: the outage begins after one healthy hour. An outag
 breaker that nobody touches until it is over. Every driver follows what he is told. Counted is from the beginning of the
 outage to one hour after its end. Extra kilometres are those above the same city, seed and time without an outage.
 
-The engine gives itself at most 0.2 seconds of real time for a plan. On a quiet machine none needs that long. On a busy
-one some run into the limit, and then this part, and only this part, differs from run to run. `late_plans` counts them.
+In the service a plan gets at most 0.2 seconds of real time, and then the best one found so far is used. Here every plan
+is finished, or the result would depend on how busy the machine was. `late_plans` counts those that needed more than
+0.2 seconds of processor time: there the service would have used a plan that is perhaps not the best.
 """
 
 import math
 import pickle
+import time
 from collections import Counter
 from contextlib import contextmanager
 
@@ -27,6 +29,7 @@ from .shop import HEALTHY_S, ID, TICK_S, stations
 SEEDS = 100
 HOURS = (3, 6)
 AFTER_S = 3600
+PATIENCE_S = 300
 POLICIES = ("nobody", "everybody", "theek")
 MEASURES = ("stranded", "wasted", "extra_km", "kept")
 
@@ -73,14 +76,17 @@ def seed_rows(seed: int) -> list[dict]:
 
 @contextmanager
 def late_plans():
-    """For each plan of the engine: did its time run out?"""
+    """For each plan of the engine: would its time have run out in the service?"""
     from theek import drivers
 
     solve, late = drivers.milp, []
 
-    def milp(*args, **more):
-        found = solve(*args, **more)
-        late.append(found.status == 1)
+    def milp(*args, options, **more):
+        began = time.process_time()
+        found = solve(*args, options=options | {"time_limit": PATIENCE_S}, **more)
+        if found.status == 1:
+            raise RuntimeError(f"a plan was not finished after {PATIENCE_S} seconds")
+        late.append(time.process_time() - began > options["time_limit"])
         return found
 
     drivers.milp = milp
