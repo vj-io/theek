@@ -24,6 +24,7 @@ export function PageTop({ title, stream }: { title: string; stream?: Stream<unkn
   const { t } = useLang();
   return (
     <>
+      <title>{`${title}. Theek`}</title>
       <header className="top">
         <a className="home" href="#/">Theek</a>
         <h1>{title}</h1>

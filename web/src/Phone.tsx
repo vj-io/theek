@@ -11,8 +11,11 @@ type Words = [hi: string, en: string];
 export const claimed = (c?: Case | null) =>
   !!c?.trace.some((x) => x.kind === "heard" && /ठीक|theek|fixed|fine/i.test(x.text_hi + x.text_en));
 
-export const openCase = (state: Live | null, station: string) =>
-  state?.cases.findLast((c) => c.station === station && c.state !== "closed") ?? null;
+/** The case that needs somebody, else the one that is only being watched. */
+export const openCase = (state: Live | null, station: string) => {
+  const mine = state?.cases.filter((c) => c.station === station && c.state !== "closed") ?? [];
+  return mine.findLast((c) => c.state !== "watching") ?? mine.at(-1) ?? null;
+};
 
 let touched = false; // Browsers stay silent until the first touch.
 if (typeof window !== "undefined") window.addEventListener("pointerdown", () => (touched = true), { once: true });
@@ -249,7 +252,7 @@ export function Phone({
             ))}
           </div>
         )}
-        {!c && (
+        {(!c || c.state === "watching") && (
           <div className="answers">
             <button className="rocker" onClick={() => void product(`${base}/report`, token, {}).then(() => onAct?.("answer"), fail)}>
               <Two first={first} w={["कुछ गड़बड़ है", "Something is wrong"]} />

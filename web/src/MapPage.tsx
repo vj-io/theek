@@ -132,7 +132,7 @@ export function MapPage() {
                   {base && (
                     <label className="range">
                       {t("Range left", "बची रेंज")} <b>{km.toFixed(1)} {t("km", "किमी")}</b>
-                      <input type="range" min="0.5" max="12" step="0.5" value={km} onChange={(e) => setRange({ id: d.id, km: Number(e.target.value) })} />
+                      <input type="range" min="0.5" max="12" step="0.5" value={km} onChange={(e) => { pick(d.id); setRange({ id: d.id, km: Number(e.target.value) }); }} />
                     </label>
                   )}
                 </div>

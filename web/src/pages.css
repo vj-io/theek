@@ -15,10 +15,6 @@
   line-height: 1.12;
   text-wrap: balance;
 }
-.hero h1:lang(hi),
-:lang(hi) .hero h1 {
-  line-height: 1.4;
-}
 .hero p {
   margin: 24px 0 32px;
   font-size: 22px;
@@ -193,6 +189,23 @@
 }
 .codes .qr {
   max-width: 280px;
+}
+
+@media (max-width: 700px) {
+  .dock-live {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dock-live > svg {
+    max-height: 30dvh;
+  }
+  .dock-live h1,
+  .dock-level {
+    font-size: clamp(44px, 16vw, 128px);
+  }
+}
+/* Marks above and below Hindi letters need the room. */
+:lang(hi) :is(.hero h1, .dock-ask h1, .dock-live h1, .results-head, .brief-cause) {
+  line-height: 1.5;
 }
 
 /* Control room and technician */

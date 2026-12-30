@@ -168,7 +168,7 @@ export function ResultsPage() {
   );
   return (
     <>
-      <PageTop title={t("How it was measured. Everything here is simulated", "यह कैसे मापा गया। यहाँ सब नकली स्टेशन हैं")} />
+      <PageTop title={t("How it was measured, on simulated stations", "कैसे मापा गया, नकली स्टेशनों पर")} />
       <main className="page results">
         {sample && <p className="sample" role="note">{t("Sample numbers, invented to build this page. They are not results.", "नमूने की संख्याएँ, सिर्फ़ यह पेज बनाने के लिए। ये नतीजे नहीं हैं।")}</p>}
         {error && <p role="alert">{t(error.en, error.hi)}</p>}

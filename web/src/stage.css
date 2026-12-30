@@ -39,6 +39,9 @@
   color: var(--face);
   background: var(--ink);
 }
+.guide :focus-visible {
+  outline-color: var(--face);
+}
 .guide p {
   font-size: 22px;
   font-weight: 600;
