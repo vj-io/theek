@@ -327,9 +327,13 @@ class World:
     # --- the partner's daily work -----------------------------------------------------------------------------------
 
     def _call(self, st: Station) -> None:
-        """Something waits at the rack. The partner comes after a minute or so and does all of it in one visit."""
+        """Something is to do at the rack. The partner comes after a minute or so and does all of it in one visit.
+
+        While batteries queue for a socket he stays close and is quicker."""
         if st.visit is None:
-            st.visit = self.now + st.rng.uniform(45, 100)
+            waiting = sum(b.socket is None and b.soc < FULL and not b.out for b in st.batteries.values())
+            free = sum(socket.battery is None for socket in st.sockets.values())
+            st.visit = self.now + (st.rng.uniform(30, 60) if waiting > free else st.rng.uniform(45, 100))
 
     def _serve(self, st: Station) -> None:
         st.visit = None

@@ -143,10 +143,16 @@ def test_partner_fills_a_free_socket_with_the_emptiest_battery_after_a_minute_or
     for s in list(st.sockets.values())[1:]:
         s.battery = batteries[-1]  # only one place is free
     world._call(st)
-    world.step(40)
+    world.step(25)
     assert lower.socket is None
-    world.step(65)
+    world.step(40)  # one more waits, so he is quick
     assert lower.socket is st.sockets[1] and low.socket is None
+    st.sockets[2].battery = None
+    world._call(st)
+    world.step(40)
+    assert low.socket is None
+    world.step(65)
+    assert low.socket is st.sockets[2]
 
 
 def test_batteries_are_neither_lost_nor_made():

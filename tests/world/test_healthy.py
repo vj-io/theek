@@ -40,6 +40,18 @@ def test_a_station_of_40_sockets_stays_healthy_too():
     assert run["arrived_ok"] > 3 * 50 and run["wasted"] == run["stranded"] == 0
 
 
+def test_a_repaired_station_with_a_long_queue_opens_no_new_case():
+    world = World(city(3, 5, 8), 100_004)
+    world.sabotage("S01", "SEALED_METER")
+    world.step(3 * 3600)
+    world.repair("S01")
+    world.step(300)
+    world.reports()
+    st = world.stations["S01"]
+    assert sum(b.socket is None and b.soc < 0.95 for b in st.batteries.values()) > 10  # the queue is there
+    assert watch(world, meters(world), 6 * 3600) == []
+
+
 if __name__ == "__main__":
     rows, per_row = (int(x) for x in sys.argv[1:3]) if len(sys.argv) > 2 else (3, 4)
     days = 3
