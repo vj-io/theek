@@ -19,6 +19,7 @@ from typing import Any
 
 from theek import drivers as dispatcher
 from theek.brain import (
+    AREA,
     Belief,
     Place,
     Prior,
@@ -734,7 +735,8 @@ class Engine:
                 case.belief = transition(case.belief, step)
                 comes = case.technician and case.technician["state"] in ("sent", "arrived")
                 waits = "waiting_technician" if comes else "verifying"
-                case.state = "waiting_power" if step.action == "WAIT_POWER" else waits
+                cut = step.action == "WAIT_POWER" and case.belief.chance(*AREA) > 0.5  # else nobody can say it is dark
+                case.state = "waiting_power" if cut else waits
                 return
         self._human(case, "human")
 

@@ -57,9 +57,9 @@ def test_a_fault_of_the_world_opens_a_case_and_its_repair_is_seen(city):
     assert not room.engine.cases  # five healthy minutes
     assert room.engine.dropped["impossible"] == 0 and room.engine.drivers.known
     world("sabotage", station="S05", fault="MAIN_TRIP")
-    until(lambda: sites["S05"].case, 30)
+    until(lambda: sites["S05"].case and sites["S05"].dark, 30)  # it opens before the last battery has reported
     case = sites["S05"].case
-    assert case.opened_by == "batteries" and sites["S05"].dark
+    assert case.opened_by == "batteries"
     room.person("partner", "partner/S05/say", {"text": "theek hai", "lang": "hi"})
     assert case.state not in ("watching", "closed")
     world("repair", station="S05")
