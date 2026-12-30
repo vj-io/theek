@@ -31,5 +31,8 @@ Outages of a whole feeder and of one station, three and six hours long (short on
 ## Larger stations
 The same comparison at 10 percent partner error, 300 cases, on a station of 40 sockets in five rows, and the time of one choice there. It is a check, not a headline.
 
+## Speech rules
+Two sets of sentences, each written by somebody who never saw the rules. The first (227) was measured once and then read to improve the rules; its first result stays in `results/words-first-run.json`. The second (239) is measured once, after the rules are finished, and gives the number we publish. Its SHA-256 before anybody ran it: `d28b111aedd9ff63c35c72be6c230ea6c71aa0dfde8b31898d63d1630136c8e7`. Hard limit: a missed danger is reported first, whatever the rest says. Both sets are typed text, not recorded speech.
+
 ## What would make us drop a claim
 If current does not beat the word at 10 percent partner error in at least two of three mixes, the headline goes. If the full product loses more socket-minutes than the paper checklist in any mix, the page says so in its first paragraph.
