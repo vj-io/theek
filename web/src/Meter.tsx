@@ -1,0 +1,103 @@
+import type { ReactNode } from "react";
+import type { Case, Line } from "./contract";
+import { useLang } from "./lang";
+
+export interface Needle {
+  value: number;
+  of: number;
+  sockets: number[] | null; // null: the whole station
+}
+
+/**
+ * What the needle shows. While a case is open: how many of its sockets carry current now. Otherwise: the whole station.
+ * It reads the product's proof only. No word is an input.
+ */
+export function needle(line: Line, c?: Case | null): Needle {
+  if (c && c.affected.length > 0 && c.state !== "closed" && c.state !== "watching")
+    return {
+      value: c.proof.filter((p) => c.affected.includes(p.socket) && p.reports > 0).length,
+      of: c.affected.length,
+      sockets: c.affected,
+    };
+  return { value: line.drawing, of: Math.min(line.sockets, line.wanting), sockets: null };
+}
+
+const HALF = 52; // degrees from the middle to each end of the scale
+const at = (deg: number, r: number) => {
+  const a = ((deg - 90) * Math.PI) / 180;
+  return [120 + r * Math.cos(a), 150 + r * Math.sin(a)] as const;
+};
+const line = (deg: number, from: number, to: number) => {
+  const [x1, y1] = at(deg, from);
+  const [x2, y2] = at(deg, to);
+  return { x1, y1, x2, y2 };
+};
+const arc = (r: number) => {
+  const [x1, y1] = at(-HALF, r);
+  const [x2, y2] = at(HALF, r);
+  return `M${x1} ${y1}A${r} ${r} 0 0 1 ${x2} ${y2}`;
+};
+
+/** The panel meter. `claim` is what somebody says; it points at the full end of the scale, where the needle would have to be. */
+export function Meter({ value, of, label, claim }: { value: number; of: number; label: string; claim?: ReactNode }) {
+  const { t } = useLang();
+  const share = of > 0 ? Math.min(1, value / of) : 0;
+  const n = of > 0 ? of : 1;
+  const step = n > 6 ? 3 : 1;
+  const small = n > 6 ? n : n * (n > 2 ? 2 : 10);
+  const deg = (s: number) => -HALF + s * 2 * HALF;
+  return (
+    <div className="meter-wrap">
+      {claim}
+      <svg
+        className="meter"
+        viewBox="0 0 240 196"
+        role="meter"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={n}
+        aria-valuenow={value}
+        aria-valuetext={of > 0 ? t(`${value} of ${of}`, `${of} में से ${value}`) : t("Nothing to measure", "मापने को कुछ नहीं")}
+      >
+        <rect x="1.5" y="1.5" width="237" height="193" rx="3" fill="var(--face)" stroke="var(--ink)" strokeWidth="3" />
+        <path d={arc(104)} fill="none" stroke="var(--ink)" strokeWidth="1.5" />
+        <path className="meter-flow" d={arc(98.5)} pathLength={1} strokeDasharray={`${share} 2`} fill="none" stroke="var(--flow)" strokeWidth="9" opacity={share > 0 ? 1 : 0} />
+        {Array.from({ length: small + 1 }, (_, i) => (
+          <line key={i} {...line(deg(i / small), 104, 95)} stroke="var(--ink)" strokeWidth="1.2" />
+        ))}
+        {Array.from({ length: Math.floor(n / step) + 1 }, (_, i) => {
+          const [x, y] = at(deg((i * step) / n), 118);
+          return (
+            <g key={i}>
+              <line {...line(deg((i * step) / n), 107, 88)} stroke="var(--ink)" strokeWidth="2.6" />
+              <text x={x} y={y + 6} textAnchor="middle" fontSize="17" fontWeight="600" fill="var(--ink)">
+                {i * step}
+              </text>
+            </g>
+          );
+        })}
+        <g className="needle" style={{ transform: `rotate(${deg(share)}deg)` }}>
+          <path d="M118.4 150 119.5 50h1L121.6 150Z" fill="var(--ink)" />
+        </g>
+        <path d="M1.5 150H238.5V191.5a3 3 0 0 1-3 3H4.5a3 3 0 0 1-3-3Z" fill="var(--ink)" />
+        <circle cx="120" cy="150" r="11" fill="var(--ink)" stroke="var(--face)" strokeWidth="1.5" />
+        <path d="M113 146.500 127 153.500" stroke="var(--face)" strokeWidth="2" />
+        <text x="16" y="183" fontSize="27" fontWeight="800" fill="var(--face)" className="wide">
+          {of > 0 ? value : "–"}
+        </text>
+        <text x="224" y="183" fontSize="17" fontWeight="600" textAnchor="end" fill="var(--face)">
+          {of > 0 ? t(`of ${of}`, `${of} में से`) : t("nothing to measure", "मापने को कुछ नहीं")}
+        </text>
+      </svg>
+    </div>
+  );
+}
+
+export function Claim({ side = "down", children }: { side?: "down" | "left"; children?: ReactNode }) {
+  return (
+    <div className={`claim claim-${side}`}>
+      <strong lang="hi">ठीक है</strong>
+      {children}
+    </div>
+  );
+}
