@@ -8,7 +8,7 @@ from world import Robot
 
 from .arms import checklist, primary, product, technician
 from .score import ARMS, ERRORS, MIXES, SIDE_ERROR
-from .shop import ID, TECHNICIAN, Healthy, Shop, is_sealed, right, until_open
+from .shop import ID, MOVED_EVERY, TECHNICIAN, Healthy, Shop, is_sealed, right, until_open
 
 SETTINGS = tuple(TECHNICIAN)
 LARGE = (5, 8)
@@ -32,13 +32,17 @@ def seed_rows(
     shape: tuple[int, int] = (3, 4),
     errors: Sequence[float] = ERRORS,
     use: Sequence[str] = ARMS,
+    moved_every: int = MOVED_EVERY,
 ) -> list[dict]:
     """The cases of one seed, one for each mix, in every arm. Only "word" and "current" run at every partner error."""
     healthy = Healthy(seed, *shape)
-    return [row for mix in mixes for row in _case(healthy, mix, errors, use)]
+    settings = SETTINGS if moved_every and seed % moved_every == 0 else SETTINGS[:1]
+    return [row for mix in mixes for row in _case(healthy, mix, errors, use, settings)]
 
 
-def _case(healthy: Healthy, mix: str, errors: Sequence[float], use: Sequence[str]) -> list[dict]:
+def _case(
+    healthy: Healthy, mix: str, errors: Sequence[float], use: Sequence[str], settings: Sequence[str]
+) -> list[dict]:
     shop = healthy.broken(mix)
     truth, broken = shop.truth, pickle.dumps(shop)
     opened = until_open(shop)
@@ -62,13 +66,13 @@ def _case(healthy: Healthy, mix: str, errors: Sequence[float], use: Sequence[str
             {"checklist": checklist, "technician": technician}.get(arm, lambda x: primary(x, arm))(case)
             wrong = max((x for x in chance.drawn if x < error), default=-1.0)
             same = [e for e in errors if wrong < e <= error]
-            rows = case.outcomes(SETTINGS if SIDE_ERROR in same else SETTINGS[:1])
+            rows = case.outcomes(settings if SIDE_ERROR in same else SETTINGS[:1])
             found |= {e: [dict(x) for x in (rows if e == SIDE_ERROR else rows[:1])] for e in same}
         return found
 
     def engine() -> list[dict]:
         found = []
-        for setting in SETTINGS:  # it sends its technician while the case goes on, so the whole case runs again
+        for setting in settings:  # it sends its technician while the case goes on, so the whole case runs again
             case = fresh(broken, SIDE_ERROR, setting)
             case.opened, case.limit = times
             began = time.process_time()
@@ -107,7 +111,7 @@ def large_rows(seed: int) -> list[dict]:
 
     engine.choose = timed
     try:
-        rows = seed_rows(seed, ("mixed",), LARGE, (SIDE_ERROR,), ("word", "current", "product"))
+        rows = seed_rows(seed, ("mixed",), LARGE, (SIDE_ERROR,), ("word", "current", "product"), moved_every=0)
     finally:
         engine.choose = choose
     rows[-1]["choice_ms"] = " ".join(times)

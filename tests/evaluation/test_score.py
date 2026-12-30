@@ -129,3 +129,4 @@ def test_other_technicians_move_the_table():
     base, half, double = score.sensitivity(rows, "mixed", score.ARMS)
     assert [x["socket_minutes_lost"][-1] for x in (base, half, double)] == [10.0, 5.0, 20.0]
     assert half["socket_minutes_lost"][0] == 10.0  # nobody was sent: nothing changes
+    assert base["opened"] == half["opened"] == 3  # seeds 0, 4 and 8, also in the line with the plain numbers

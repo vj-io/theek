@@ -23,7 +23,8 @@ Where the rule is silent this program reads it as follows. Written before the fi
     comes again 90 minutes later. He cannot bring back the power of the area.
  9. The brief names the true fault when its cause passes the test of the primary measure. A sealed fault has no name.
     The arm "technician" sends no cause. His luck is one number for each case and visit, the same in every arm.
-10. Halved and doubled: his time and both chances of failure together.
+10. Halved and doubled: his time and both chances of failure together, on every fourth seed. The line with the plain
+    numbers beside them is made of the same seeds.
 11. A socket is dead when a battery with room gets, or would get, less than 60 percent of its current there.
     Socket-minutes are counted from the fault to eight hours after the opening, in every arm, however early it ended.
 12. "Closed while a socket was still dead" counts a case if this was so at any of its closings, also if it opened again.

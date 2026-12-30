@@ -6,7 +6,7 @@ import numpy as np
 
 from world import FAULTS
 
-from .shop import TECHNICIAN
+from .shop import MOVED_EVERY, TECHNICIAN
 
 DRAWS = 10_000
 SEED = 20261230  # of the bootstrap
@@ -103,14 +103,14 @@ def table(rows: list[dict], mix: str, arms: Sequence[str]) -> dict:
 
 
 def sensitivity(rows: list[dict], mix: str, arms: Sequence[str]) -> list[dict]:
-    """The same table where the technician's numbers count, with these numbers halved and doubled."""
-    out = []
+    """What depends on the technician, with his numbers halved and doubled. Every fourth seed, in all three lines."""
+    rows, out = [r for r in rows if r["seed"] % MOVED_EVERY == 0], []
     for setting, (minutes, fails_named, fails) in TECHNICIAN.items():
         tail = "" if setting == "base" else f"_{setting}"  # missing where nobody was sent: nothing changes
         by_arm = [pick(rows, mix=mix, error=SIDE_ERROR, arm=arm) for arm in arms]
         out.append({
             "mix": mix, "technician": setting, "minutes": minutes, "fails_if_named": fails_named, "fails_if_not": fails,
-            "arms": list(arms),
+            "arms": list(arms), "opened": len(by_arm[0]),
             "socket_minutes_lost": [mean(x, "lost", 1, tail=tail) for x in by_arm],
             "visits": [mean(x, "visits", 2, tail=tail) for x in by_arm],
             "right_cause_percent": [mean(x, "right", scale=100, tail=tail) for x in by_arm],

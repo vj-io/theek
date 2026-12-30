@@ -27,6 +27,7 @@ LOW = (Status.WEAK, Status.NONE)
 HOT_C = 55
 # minutes to arrive, chance that he fails when the brief names the fault, and when it does not
 TECHNICIAN = {"base": (90, 0.1, 0.3), "half": (45, 0.05, 0.15), "double": (180, 0.2, 0.6)}
+MOVED_EVERY = 4  # halved and doubled on every fourth seed: the engine has to run again for each of them
 PROBE = Battery("probe", 0.5, 0.0)
 
 
