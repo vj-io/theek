@@ -3,7 +3,7 @@
 say:
   # The reply when somebody says "theek hai" and no current flows. It blames nobody.
   still_no_current:   {hi: "जी, शुक्रिया। पर अभी करंट नहीं आ रहा, एक बार और देखते हैं।", en: "Thank you. The current is not flowing yet, let's check again."}
-  danger_stop:        {hi: "रुक जाइए! आप अभी किसी भी चीज़ को मत छुइए।", en: "Stop now! Please do not touch anything at all."}
+  danger_stop:        {hi: "रुक जाइए! अभी किसी भी चीज़ को हाथ मत लगाइए।", en: "Stop now! Please do not touch anything at all."}
   danger_away:        {hi: "सबको दूर रखिए, आग दिखे तो एक सौ एक पर फ़ोन कीजिए।", en: "Keep everyone away. If you see fire, call one-zero-one."}
   danger_told:        {hi: "कंट्रोल रूम को बता दिया है, उनके फ़ोन का इंतज़ार कीजिए।", en: "The control room knows. Please wait for their call."}
   not_understood:     {hi: "माफ़ कीजिए, समझ नहीं आया। नीचे वाला बटन दबाइए।", en: "Sorry, I did not get that. Please tap a button."}

@@ -5,7 +5,7 @@
 # say_hi, say_en and tap are filled in by the owner of words.py.
 steps:
   SMELL_HEAT:     {who: partner, minutes: 0.5, max_times: 1, touches: false, needs: [], forbidden_when: [], evidence: word,
-                    say_hi: "क्या धुआँ, बदबू, ज़्यादा गरमी, पानी या फूली बैटरी है?",
+                    say_hi: "क्या धुआं, बदबू, ज़्यादा गरमी, पानी या फूली बैटरी है?",
                     say_en: "Is there smoke, smell, heat, water or a swollen battery?",
                     tap: [{id: no, hi: "नहीं, सब ठीक", en: "No, all fine"}, {id: yes, hi: "हाँ, कुछ है", en: "Yes, something"}]}
   LOOK_LIGHTS:    {who: partner, minutes: 0.3, max_times: 1, touches: false, needs: [], forbidden_when: [], evidence: word,
