@@ -198,6 +198,7 @@ def station_truth(world: World, st: Station) -> dict:
                 "plug": "out" if not s.plug_in else "loose" if s.loose else "in",
                 "charger": charger(s),
                 "air_blocked": s.blocked,
+                "closed": s.closed,
                 "lamp": world.look(st.id, "LOOK_LAMP", (s.n,)),
                 "charges": world.look(st.id, "CHARGES", (s.n,)),
             }
