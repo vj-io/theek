@@ -3,7 +3,7 @@
  "batteries": 300000,
  "stations": 10000,
  "report_every_s": 60,
- "reports_per_s": 5001,
+ "reports_per_s": 5000,
  "seconds": 300,
  "sent": 1500000,
  "accepted": 1500000,
@@ -11,33 +11,32 @@
  "cases_seen": 60,
  "cases_without_fault": 0,
  "third_reading_to_open_case_s": {
-  "p50": 0.383,
-  "p95": 0.508,
-  "max": 0.657
+  "p50": 0.346,
+  "p95": 0.54,
+  "max": 0.729
  },
  "post_ms": {
-  "p50": 9,
-  "p95": 62,
-  "max": 525
+  "p50": 10,
+  "p95": 69,
+  "max": 197
  },
  "feeder_behind_s_max": {
-  "first_round": 0.16,
-  "later": 0.43
+  "first_round": 0.1,
+  "later": 0.1
  },
- "server_cpu_share_of_one_core": 0.28,
- "server_mb": 354,
+ "server_cpu_share_of_one_core": 0.39,
+ "server_mb": 559,
  "server_processes": 1,
  "load_average_of_the_machine": {
-  "start": 6.2,
-  "max": 12.1
+  "start": 3.9,
+  "max": 9.3
  },
- "brain": "stand-in",
  "machine": "Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz, 16 threads, Darwin 25.6.0",
  "python": "3.12.13",
- "commit": "5438200de41f9443b1e90edd6f804d45972cfe3b",
+ "commit": "a81780c8d3978ae3ca4b9ac31210712ca1f61880",
  "uncommitted_changes": false,
  "command": "uv run python tests/app/load.py --out results/load.json",
- "measured": "2026-12-30T03:12:14+00:00",
+ "measured": "2026-12-30T06:12:53+00:00",
  "earlier_runs": [
   {
    "what": "Simulated batteries, real HTTP, one server process on this machine",
@@ -159,6 +158,167 @@
    "uncommitted_changes": false,
    "command": "uv run python tests/app/load.py --out results/load.json",
    "measured": "2026-12-30T02:58:57+00:00"
+  },
+  {
+   "what": "Simulated batteries, real HTTP, one server process on this machine",
+   "batteries": 300000,
+   "stations": 10000,
+   "report_every_s": 60,
+   "reports_per_s": 5001,
+   "seconds": 300,
+   "sent": 1500000,
+   "accepted": 1500000,
+   "faults": 60,
+   "cases_seen": 60,
+   "cases_without_fault": 0,
+   "third_reading_to_open_case_s": {
+    "p50": 0.383,
+    "p95": 0.508,
+    "max": 0.657
+   },
+   "post_ms": {
+    "p50": 9,
+    "p95": 62,
+    "max": 525
+   },
+   "feeder_behind_s_max": {
+    "first_round": 0.16,
+    "later": 0.43
+   },
+   "server_cpu_share_of_one_core": 0.28,
+   "server_mb": 354,
+   "server_processes": 1,
+   "load_average_of_the_machine": {
+    "start": 6.2,
+    "max": 12.1
+   },
+   "brain": "stand-in",
+   "machine": "Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz, 16 threads, Darwin 25.6.0",
+   "python": "3.12.13",
+   "commit": "5438200de41f9443b1e90edd6f804d45972cfe3b",
+   "uncommitted_changes": false,
+   "command": "uv run python tests/app/load.py --out results/load.json",
+   "measured": "2026-12-30T03:12:14+00:00"
+  },
+  {
+   "what": "Simulated batteries, real HTTP, one server process on this machine",
+   "batteries": 300000,
+   "stations": 10000,
+   "report_every_s": 60,
+   "reports_per_s": 5000,
+   "seconds": 300,
+   "sent": 1500000,
+   "accepted": 1500000,
+   "faults": 60,
+   "cases_seen": 60,
+   "cases_without_fault": 0,
+   "third_reading_to_open_case_s": {
+    "p50": 0.604,
+    "p95": 1.893,
+    "max": 2.688
+   },
+   "post_ms": {
+    "p50": 24,
+    "p95": 84,
+    "max": 995
+   },
+   "feeder_behind_s_max": {
+    "first_round": 0.17,
+    "later": 0.9
+   },
+   "server_cpu_share_of_one_core": 0.57,
+   "server_mb": 565,
+   "server_processes": 1,
+   "load_average_of_the_machine": {
+    "start": 4.6,
+    "max": 13.9
+   },
+   "machine": "Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz, 16 threads, Darwin 25.6.0",
+   "python": "3.12.13",
+   "commit": "90f236e9aef82badc4eed08b199d1b91ace0fa05",
+   "uncommitted_changes": false,
+   "command": "uv run python tests/app/load.py --out results/load.json",
+   "measured": "2026-12-30T05:35:48+00:00"
+  },
+  {
+   "what": "Simulated batteries, real HTTP, one server process on this machine",
+   "batteries": 300000,
+   "stations": 10000,
+   "report_every_s": 60,
+   "reports_per_s": 5001,
+   "seconds": 300,
+   "sent": 1500000,
+   "accepted": 1500000,
+   "faults": 60,
+   "cases_seen": 60,
+   "cases_without_fault": 0,
+   "third_reading_to_open_case_s": {
+    "p50": 0.53,
+    "p95": 1.806,
+    "max": 2.407
+   },
+   "post_ms": {
+    "p50": 65,
+    "p95": 87,
+    "max": 1070
+   },
+   "feeder_behind_s_max": {
+    "first_round": 0.29,
+    "later": 0.98
+   },
+   "server_cpu_share_of_one_core": 0.67,
+   "server_mb": 553,
+   "server_processes": 1,
+   "load_average_of_the_machine": {
+    "start": 15.1,
+    "max": 24.8
+   },
+   "machine": "Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz, 16 threads, Darwin 25.6.0",
+   "python": "3.12.13",
+   "commit": "fb995dc8bd4f932387676b025bf58508dd835ee7",
+   "uncommitted_changes": false,
+   "command": "uv run python tests/app/load.py --out results/load.json",
+   "measured": "2026-12-30T05:43:32+00:00"
+  },
+  {
+   "what": "Simulated batteries, real HTTP, one server process on this machine",
+   "batteries": 300000,
+   "stations": 10000,
+   "report_every_s": 60,
+   "reports_per_s": 5000,
+   "seconds": 300,
+   "sent": 1500000,
+   "accepted": 1500000,
+   "faults": 60,
+   "cases_seen": 60,
+   "cases_without_fault": 0,
+   "third_reading_to_open_case_s": {
+    "p50": 0.497,
+    "p95": 1.899,
+    "max": 2.254
+   },
+   "post_ms": {
+    "p50": 72,
+    "p95": 89,
+    "max": 236
+   },
+   "feeder_behind_s_max": {
+    "first_round": 0.29,
+    "later": 0.14
+   },
+   "server_cpu_share_of_one_core": 0.78,
+   "server_mb": 555,
+   "server_processes": 1,
+   "load_average_of_the_machine": {
+    "start": 19.7,
+    "max": 28.3
+   },
+   "machine": "Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz, 16 threads, Darwin 25.6.0",
+   "python": "3.12.13",
+   "commit": "fd4ea4bfa85bace8e59356090cebb885bdb28518",
+   "uncommitted_changes": false,
+   "command": "uv run python tests/app/load.py --out results/load.json",
+   "measured": "2026-12-30T06:03:19+00:00"
   }
  ]
 }
