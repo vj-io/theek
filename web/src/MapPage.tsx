@@ -172,7 +172,7 @@ function City({ room, own }: { room: Room; own: ReturnType<typeof useRoom> }) {
                 <div>
                   <h2 aria-live="polite">{d.id}: {verdict(d, name, t)}</h2>
                   <p>{d.decision && t(d.decision.reason_en, d.decision.reason_hi)}</p>
-                  <p className="second">{d.heading && t(`Was on the way to ${name(d.heading)}, ${some(Math.round(d.eta_min), "minute")}. Needs ${d.needs}.`, `${name(d.heading)} जा रहे थे, ${Math.round(d.eta_min)} मिनट। ${d.needs} बैटरी चाहिए।`)}</p>
+                  <p className="second">{d.heading && t(`On the way to ${name(d.heading)}, ${some(Math.round(d.eta_min), "minute")}. Needs ${d.needs}.`, `${name(d.heading)} जा रहे हैं, ${Math.round(d.eta_min)} मिनट। ${d.needs} बैटरी चाहिए।`)}</p>
                   {his ? (
                     <label className="range">
                       {t("Range left", "बची रेंज")} <b>{km.toFixed(1)} {t("km", "किमी")}</b>
