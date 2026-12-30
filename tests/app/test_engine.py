@@ -1,0 +1,320 @@
+import pytest
+from feeder import T0, Shop
+
+from theek import engine as engine_module
+from theek.texts import Refused
+from theek.types import Choice, Claim, Option, Report, Step
+
+YES, NO, DONE, FIXED = Claim("answer", "yes"), Claim("answer", "no"), Claim("done"), Claim("fixed")
+
+
+def broken_socket():
+    """A table with a dead socket 2: the case is open and the smell question has been asked."""
+    shop = Shop().run(4)
+    shop.dead.add(("T1", 2))
+    shop.run(3)
+    return shop
+
+
+def script(monkeypatch, *steps):
+    """The brain wants exactly these steps, one after the other; the last one for ever."""
+    left = [Step(s.split(":")[0], tuple(s.split(":")[1:])) for s in steps]
+
+    def choose(belief, line, history, catalogue, costs):
+        step = left.pop(0) if len(left) > 1 else left[0]
+        return Choice(step, (Option(step, 1.0),), "scripted", "scripted")
+
+    monkeypatch.setattr(engine_module, "choose", choose)
+
+
+# Opening -------------------------------------------------------------------------------------------------------
+
+
+def test_a_healthy_station_has_no_case():
+    assert Shop().run(60).case is None
+
+
+def test_way_a_opens_at_the_third_report_and_not_before():
+    shop = Shop().run(4)
+    shop.dead.add(("T1", 2))
+    assert shop.run(2).case is None
+    assert shop.run(1).case.opened_by == "batteries"
+
+
+def test_way_b_opens_after_ten_idle_minutes():
+    shop = Shop()
+    shop.dead.add(("T1", 2))  # never charged, so nothing "stopped"
+    shop.run(20)
+    assert shop.case is None
+    shop.run(1)
+    assert shop.case is not None
+
+
+def test_a_battery_that_leaves_or_is_full_is_no_fault():
+    shop = Shop().run(4)
+    shop.extra["B-0002"] = {"station": None, "current_a": 0.0}
+    shop.extra["B-0003"] = {"soc": 0.97, "current_a": 0.0}
+    assert shop.run(30).case is None
+
+
+# Late, missing and impossible reports ----------------------------------------------------------------------------
+
+
+def test_late_reports_are_dropped_and_counted():
+    shop = Shop().run(4)
+    old = Report("B-0001", "T1", T0 + 30, 0.4, 0.0)
+    assert shop.engine.take([old]) == 0
+    assert shop.engine.dropped["late"] == 1
+
+
+def test_one_report_from_the_future_is_dropped_but_a_new_time_is_believed_in_the_end():
+    shop = Shop().run(4)
+    assert shop.engine.take([Report("B-0001", "T1", shop.t + 7200, 0.4, 10.0)]) == 0
+    assert shop.engine.clock == shop.t
+    shop.t += 7200
+    shop.run(4)
+    assert shop.engine.clock == shop.t
+
+
+def test_when_reports_stop_nothing_is_decided():
+    shop = broken_socket()
+    before = (shop.case.state, shop.step.id, len(shop.case.trace))
+    for _ in range(5000):
+        shop.engine.tick()
+    assert (shop.case.state, shop.step.id, len(shop.case.trace)) == before
+
+
+def test_silent_batteries_are_unknown_not_broken():
+    shop = Shop("city").run(4)
+    quiet = shop.engine.sites["S05"]
+    shop.place = {k: b for k, b in shop.place.items() if k[0] != "S05"}
+    shop.run(30)
+    assert quiet.line.silent == 12
+    assert quiet.case is None
+
+
+def test_an_outage_of_the_feed_does_not_count_as_idle_time():
+    shop = Shop().run(4)
+    shop.dead.add(("T1", 2))
+    shop.extra["B-0002"] = {"station": None}
+    shop.shelf["B-0099"] = "T1"
+    shop.soc["B-0099"] = 0.2
+    shop.run(2)
+    shop.t += 1800
+    assert shop.run(1).case is None
+
+
+# His word against the current ----------------------------------------------------------------------------------
+
+
+def test_theek_hai_without_current_keeps_the_case_open_and_with_current_closes_it():
+    shop = broken_socket()
+    for _ in range(40):
+        shop.say(FIXED)
+        shop.run(1)
+        assert shop.case.state not in ("watching", "closed")
+    shop.dead.clear()
+    shop.run(3)
+    assert shop.case.state == "watching"
+
+
+def test_moving_a_charging_battery_in_words_only_proves_nothing(monkeypatch):
+    script(monkeypatch, "SMELL_HEAT", "WHERE:B-0002", "MOVE:B-0001:2", "VERIFY")
+    shop = broken_socket()
+    shop.say(NO)
+    shop.say(Claim("where", socket=2, battery="B-0002"))
+    # Three batteries want, three draw: only the place of B-0001 is his word.
+    shop.extra["B-0002"] = {"station": None}
+    assert shop.step.step == Step("MOVE", ("B-0001", "2"))
+    shop.say(DONE)
+    shop.run(10)
+    assert shop.case.state != "watching"
+    assert [p.ok for p in shop.case.proof] == [False]
+
+
+def test_current_that_returns_before_he_presses_done_counts_as_done(monkeypatch):
+    script(monkeypatch, "SMELL_HEAT", "REPLUG:2", "VERIFY")
+    shop = broken_socket()
+    shop.say(NO)
+    shop.dead.clear()
+    shop.run(6)
+    assert shop.case.state == "watching"
+    assert shop.engine.mix == {"PLUG_LOOSE": 1}
+
+
+def test_a_step_without_current_in_three_reports_has_failed(monkeypatch):
+    script(monkeypatch, "SMELL_HEAT", "REPLUG:2", "POWER_CYCLE:2")
+    shop = broken_socket()
+    shop.say(NO)
+    shop.say(DONE)
+    shop.run(2)
+    assert shop.case.history.failed == []
+    shop.run(1)
+    assert shop.case.history.failed == [Step("REPLUG", ("2",))]
+
+
+def test_a_partner_report_closes_by_current_only():
+    shop = Shop().run(4)
+    shop.engine.report("T1")
+    shop.engine.tick()
+    assert shop.case.state != "watching"
+    shop.run(2)
+    assert shop.case.state != "watching"
+    shop.run(1)
+    assert shop.case.state == "watching"
+
+
+# Two people, no people -------------------------------------------------------------------------------------------
+
+
+def test_the_second_answer_to_one_step_is_refused():
+    shop = broken_socket()
+    first = shop.step.id
+    shop.say(NO, step=first)
+    n = len(shop.case.trace)
+    with pytest.raises(Refused) as e:
+        shop.say(NO, step=first)
+    assert e.value.status == 409
+    assert len(shop.case.trace) == n
+
+
+def test_a_late_yes_to_the_smell_question_still_stops_everything():
+    shop = broken_socket()
+    first = shop.step.id
+    shop.say(NO, step=first)
+    assert shop.say(YES, step=first) == "danger"
+    assert shop.case.state == "hazard"
+
+
+def test_no_reaction_asks_once_more_and_then_calls_a_person():
+    shop = broken_socket()
+    shop.run(10)
+    assert shop.step.again and shop.case.state == "working"
+    shop.run(10)
+    assert shop.case.state == "human" and shop.case.step is None
+
+
+# Watching, reopening, closing --------------------------------------------------------------------------------------
+
+
+def repaired():
+    shop = broken_socket()
+    shop.dead.clear()
+    shop.run(3)
+    assert shop.case.state == "watching"
+    return shop
+
+
+def test_it_reopens_by_itself():
+    shop = repaired()
+    same = shop.case
+    shop.dead.add(("T1", 2))
+    shop.run(3)
+    assert shop.case is same and shop.case.state == "working"
+
+
+def test_it_closes_after_48_hours_of_station_time():
+    shop = repaired()
+    case = shop.case
+    shop.run(48 * 120 - 1)
+    assert case.state == "watching"
+    shop.run(2)
+    assert case.state == "closed" and shop.case is None
+
+
+def test_a_breaker_that_trips_again_is_not_reset_again(monkeypatch):
+    script(monkeypatch, "SMELL_HEAT", "RESET:main")
+    shop = Shop().run(4)
+    shop.dark.add("T1")
+    shop.run(3)
+    shop.say(NO)
+    assert shop.step.step == Step("RESET", ("main",))
+    shop.dark.clear()
+    shop.say(DONE)
+    shop.run(4)
+    assert shop.case.state == "watching" and shop.engine.mix == {"MAIN_TRIP": 1}
+    script(monkeypatch, "SMELL_HEAT", "RESET:main")
+    shop.dark.add("T1")
+    shop.run(3)
+    shop.say(NO)
+    assert shop.case.step is None and shop.case.state == "human"
+    assert [r["text_en"] for r in shop.case.trace if r["kind"] == "refused"] == ["Not allowed: RESET:main (tripped_again)."]
+
+
+def test_a_dark_feeder_waits_for_power_and_sends_nobody_to_the_breaker():
+    shop = Shop("city").run(4)
+    shop.dark = {"S01", "S02", "S03"}
+    shop.run(3)
+    for name in shop.dark:
+        assert shop.engine.sites[name].case.state == "waiting_power"
+    assert not any(r["kind"] == "asked" for c in shop.engine.cases for r in c.trace)
+    shop.dark = set()
+    shop.run(4)
+    assert {c.state for c in shop.engine.cases} == {"watching"}
+
+
+# Technician ----------------------------------------------------------------------------------------------------------
+
+
+def test_the_technician_is_cancelled_when_current_returns_first(monkeypatch):
+    script(monkeypatch, "DISPATCH:charger")
+    shop = broken_socket()
+    assert shop.case.state == "waiting_technician" and shop.case.technician["state"] == "sent"
+    shop.dead.clear()
+    shop.run(3)
+    assert shop.case.state == "watching" and shop.case.technician["state"] == "cancelled"
+
+
+def test_the_technicians_word_does_not_close_it_either(monkeypatch):
+    script(monkeypatch, "DISPATCH:charger")
+    shop = broken_socket()
+    shop.engine.technician(shop.case.id, "arrived")
+    shop.engine.technician(shop.case.id, "done")
+    shop.run(5)
+    assert shop.case.state == "waiting_technician" and shop.case.technician["state"] == "arrived"
+    shop.dead.clear()
+    shop.engine.technician(shop.case.id, "done")
+    shop.run(4)
+    assert shop.case.state == "watching"
+
+
+def test_a_retired_socket_makes_a_smaller_station_and_the_case_stays():
+    shop = broken_socket()
+    shop.engine.control(shop.case.id, "retire_socket", 2)
+    shop.run(5)
+    assert shop.site.line.sockets == 3
+    assert shop.case.state not in ("watching", "closed")
+    assert shop.case.technician["state"] == "sent"
+
+
+# Real devices ---------------------------------------------------------------------------------------------------------
+
+
+def test_a_real_laptop_is_read_by_mains():
+    """Read from a real laptop: plugged in, not charging, -176 mA."""
+    shop = Shop()
+    shop.place.clear()
+    laptop = {"soc": 0.8, "current_a": -0.176, "voltage_v": 12.3, "source": "laptop"}
+
+    def second(n, mains):
+        for _ in range(n):
+            second.t += 1
+            shop.engine.take([Report("LAP-1", "T1", second.t, mains=mains, **laptop)])
+            shop.engine.tick()
+
+    second.t = 1_700_000_000.0  # its clock may be wrong: only its order counts
+    second(5, True)
+    reading = shop.engine.batteries["LAP-1"].reading
+    assert (reading.status, reading.basis) == ("charging", "mains")
+    assert shop.case is None
+    second(3, False)
+    assert shop.case is not None
+    second(3, True)
+    assert shop.case.state == "watching"
+    assert shop.case.proof[0].basis == "mains"
+
+
+def test_a_laptop_does_not_move_the_clock_of_a_simulated_room():
+    shop = Shop().run(4)
+    shop.engine.take([Report("LAP-1", "T1", shop.t + 900, 0.5, source="laptop", mains=True)])
+    assert shop.engine.clock == shop.t

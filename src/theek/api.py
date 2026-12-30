@@ -1,0 +1,287 @@
+"""The HTTP side. A handler checks, then calls the engine once without `await`: that keeps it the only writer."""
+
+import asyncio
+import io
+import json
+import re
+import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import asdict
+from functools import cache
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException as HttpError
+
+from theek import views
+from theek.ingest import ingest
+from theek.rooms import ROLES, Room, Rooms
+from theek.store import Store
+from theek.texts import ERRORS, Refused, phrase
+from theek.types import Claim, Step
+from theek.words import understand
+
+MAX_BODY = 1_000_000
+MAX_STREAMS = 200  # per room
+MAX_AUDIO_S = 10.5
+HERE = Path(__file__).resolve().parent
+RESULTS = HERE.parents[1] / "results"
+CODES = {401: "bad_token", 403: "not_yours", 404: "not_found", 409: "not_now", 413: "too_large", 429: "too_fast"}
+
+
+class RoomIn(BaseModel):
+    kind: Literal["city", "table"]
+    speed: float = Field(1, ge=1, le=60)
+
+
+class AnswerIn(BaseModel):
+    step: str = Field(max_length=64)
+    tap: str = Field(max_length=32)
+
+
+class SayIn(BaseModel):
+    text: str = Field(min_length=1, max_length=300)
+    lang: Literal["hi", "en"] = "hi"
+    step: str | None = Field(None, max_length=64)  # the step he saw when he began to speak
+
+
+class TechnicianIn(BaseModel):
+    event: Literal["arrived", "done", "cannot"]
+
+
+class ControlIn(BaseModel):
+    event: Literal["take_over", "hand_back", "lift_hazard", "retire_socket"]
+    socket: int | None = Field(None, ge=1, le=100)
+
+
+class Guard:
+    """Body limit and security headers, for every answer including errors and static files."""
+
+    def __init__(self, app: Any):
+        self.app = app
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        headers = dict(scope["headers"])
+        size = 0
+
+        async def limited() -> Any:
+            nonlocal size
+            message = await receive()
+            size += len(message.get("body", b""))
+            if size > MAX_BODY:
+                raise HTTPException(413)
+            return message
+
+        async def guarded(message: Any) -> None:
+            if message["type"] == "http.response.start":
+                message["headers"] = [*message["headers"], *_security(headers.get(b"host", b"").decode("latin-1"))]
+            await send(message)
+
+        await self.app(scope, limited, guarded)
+
+
+def _security(host: str) -> list[tuple[bytes, bytes]]:
+    """The pages may talk to this server and to other programs on the same machine (the demo world), to nobody else."""
+    name = host.rpartition(":")[0] or host
+    same = f"http://{name}:*" if re.fullmatch(r"[A-Za-z0-9.-]{1,253}", name) else ""
+    policy = (
+        f"default-src 'self'; connect-src 'self' http://localhost:* http://127.0.0.1:* {same}; img-src 'self' data:; "
+        "media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    )
+    return [
+        (b"content-security-policy", policy.encode()), (b"x-content-type-options", b"nosniff"),
+        (b"referrer-policy", b"no-referrer"),
+    ]
+
+
+def error(status: int, code: str) -> JSONResponse:
+    en, hi = ERRORS[code]
+    return JSONResponse({"error": {"code": code, "message_en": en, "message_hi": hi}}, status)
+
+
+def tapped(step: Step | None, tap: str) -> Claim:
+    """A button as a claim. Which buttons a step has is in the catalogue."""
+    if tap in ("done", "cannot", "fixed", "hazard"):
+        return Claim(tap)
+    if step and step.action == "WHERE" and (tap == "shelf" or tap.isdecimal()):
+        return Claim("where", socket=None if tap == "shelf" else int(tap), battery=step.args[0])
+    if tap in ("yes", "no"):
+        return Claim("answer", tap)
+    raise Refused(400, "bad_request")
+
+
+def create_app(db: str | Path = "theek.db", world: str | None = None) -> FastAPI:
+    """`world` is only handed on to the pages by /api/health. Nothing here may use it."""
+    store = Store(db)
+    rooms = Rooms(store)
+
+    @asynccontextmanager
+    async def life(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        for room in rooms.rooms.values():
+            if room.task:
+                room.task.cancel()
+        store.close()
+
+    app = FastAPI(lifespan=life, docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(Guard)
+    app.state.rooms = rooms
+
+    @app.exception_handler(Refused)
+    async def refused(_: Request, e: Refused) -> JSONResponse:
+        return error(e.status, e.code)
+
+    @app.exception_handler(HttpError)
+    async def http_error(_: Request, e: HttpError) -> JSONResponse:
+        return error(e.status_code, CODES.get(e.status_code, "bad_request"))
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(_: Request, e: RequestValidationError) -> JSONResponse:
+        return error(400, "bad_request")
+
+    @app.exception_handler(Exception)
+    async def failed(_: Request, e: Exception) -> JSONResponse:
+        return error(500, "failed")
+
+    def who(request: Request, roles: tuple[str, ...], code: str | None = None) -> tuple[Room, str]:
+        scheme, _, token = request.headers.get("authorization", "").partition(" ")
+        return rooms.check(token if scheme.lower() == "bearer" else "", roles, code)
+
+    @app.post("/api/rooms")
+    async def make_room(body: RoomIn, request: Request) -> dict[str, Any]:
+        room = rooms.create(body.kind, body.speed, request.client.host if request.client else "unknown")
+        room.task = asyncio.create_task(room.engine.run())
+        stations = [asdict(s.station) for s in room.engine.sites.values()]
+        return {
+            "code": room.code, "kind": room.kind, "speed": room.speed, "expires": views.iso(rooms.expires(room)),
+            "tokens": {role: rooms.token(room.code, role) for role in ROLES}, "layout": {"stations": stations},
+        }
+
+    @app.post("/ingest")
+    async def reports(request: Request) -> dict[str, int]:
+        room, role = who(request, ("ingest", "dock"))
+        return ingest(room.engine, await request.body(), dock=role == "dock")
+
+    @app.get("/api/rooms/{code}/live")
+    async def live(code: str, request: Request, station: str | None = None, driver: str | None = None) -> Any:
+        room, role = who(request, ROLES, code)
+        name = station if role == "partner" else driver if role == "driver" else None
+        if role == "partner" and name is None and len(room.engine.sites) > 1:
+            raise Refused(400, "bad_request")
+        if room.streams >= MAX_STREAMS:
+            raise Refused(429, "too_fast")
+        room.state(role, name)  # an unknown station or driver is an error now, not a broken stream
+
+        async def stream() -> AsyncIterator[str]:
+            room.streams += 1
+            try:
+                sent, at = -1, time.monotonic()
+                while rooms.rooms.get(code) is room:
+                    if room.engine.v != sent:
+                        try:
+                            text = room.state(role, name)
+                        except Refused:  # this driver is not on the road any more
+                            return
+                        sent, at = room.engine.v, time.monotonic()
+                        yield f"data: {text}\n\n"
+                    elif time.monotonic() - at > 10:
+                        at = time.monotonic()
+                        yield ": still here\n\n"
+                    await asyncio.sleep(0.25)
+            finally:
+                room.streams -= 1
+                room.used = time.time()
+
+        return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/rooms/{code}/partner/{station}/answer")
+    async def answer(code: str, station: str, body: AnswerIn, request: Request) -> dict[str, str]:
+        engine = who(request, ("partner",), code)[0].engine
+        case = engine.site(station).case
+        claim = tapped(case.step.step if case and case.step else None, body.tap)
+        en, hi = phrase(engine.claims(station, [claim], body.step))
+        return {"reply_hi": hi, "reply_en": en}
+
+    @app.post("/api/rooms/{code}/partner/{station}/say")
+    async def say(code: str, station: str, body: SayIn, request: Request) -> dict[str, Any]:
+        engine = who(request, ("partner",), code)[0].engine
+        case = engine.site(station).case
+        out = case.step if case else None
+        if body.step and (out is None or out.id != body.step):
+            out = None
+        # In a thread: words.py may ask a language model. The step he answered is fixed before that.
+        claims = await asyncio.to_thread(understand, body.text, body.lang, out.step if out else None)
+        en, hi = phrase(engine.claims(station, claims, body.step or (out.id if out else None)))
+        return {"understood": [asdict(c) for c in claims], "reply_hi": hi, "reply_en": en}
+
+    @app.post("/api/rooms/{code}/partner/{station}/report")
+    async def report(code: str, station: str, request: Request) -> dict[str, str]:
+        who(request, ("partner",), code)[0].engine.report(station)
+        en, hi = phrase("checking")
+        return {"reply_hi": hi, "reply_en": en}
+
+    @app.post("/api/rooms/{code}/technician/{case}")
+    async def technician(code: str, case: str, body: TechnicianIn, request: Request) -> dict[str, bool]:
+        who(request, ("technician",), code)[0].engine.technician(case, body.event)
+        return {"ok": True}
+
+    @app.post("/api/rooms/{code}/control/{case}")
+    async def control(code: str, case: str, body: ControlIn, request: Request) -> dict[str, bool]:
+        who(request, ("control",), code)[0].engine.control(case, body.event, body.socket)
+        return {"ok": True}
+
+    @app.post("/api/hear")
+    async def hear(request: Request) -> dict[str, str]:
+        who(request, ("partner",))
+        audio = await request.body()
+        async with listening:
+            return await asyncio.to_thread(recognise, audio)
+
+    listening = asyncio.Semaphore(1)
+
+    @app.get("/api/results")
+    async def results() -> dict[str, Any]:
+        return {f.name: json.loads(f.read_text("utf-8")) for f in sorted(RESULTS.glob("*.json"))}
+
+    @app.get("/api/health")
+    async def health() -> dict[str, Any]:
+        return {"ok": True, "world": world}
+
+    if (HERE / "static").is_dir():
+        app.mount("/", StaticFiles(directory=HERE / "static", html=True))
+    return app
+
+
+@cache
+def _recogniser() -> Any:
+    """The model is only loaded from this computer, never fetched."""
+    try:
+        from faster_whisper import WhisperModel
+
+        return WhisperModel("small", device="cpu", compute_type="int8", local_files_only=True)
+    except (ImportError, OSError, ValueError, RuntimeError):
+        return None
+
+
+def recognise(audio: bytes) -> dict[str, str]:
+    model = _recogniser()
+    if model is None:
+        raise Refused(501, "no_voice")
+    try:
+        parts, info = model.transcribe(io.BytesIO(audio))
+        if info.language not in ("hi", "en"):
+            parts, info = model.transcribe(io.BytesIO(audio), language="hi")
+    except Exception as e:  # whatever the decoder says about a broken file
+        raise Refused(400, "bad_request") from e
+    if info.duration > MAX_AUDIO_S:
+        raise Refused(413, "too_large")
+    return {"text": " ".join(p.text.strip() for p in parts), "lang": info.language}
