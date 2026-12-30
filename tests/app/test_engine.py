@@ -612,6 +612,55 @@ def test_a_fault_that_returns_after_the_technician_was_there_brings_a_new_one():
     assert sum(r["text_en"].startswith("Technician sent") for r in shop.case.trace) == 2
 
 
+def steps_out(shop, n):
+    """What the partner is asked in the next n rounds. He answers every question honestly and does nothing with his hands."""
+    seen = []
+    for _ in range(n):
+        shop.run(1)
+        while shop.case.step and shop.step.done is None and shop.step.id not in [x for x, _ in seen]:
+            seen.append((shop.step.id, shop.step.step.action))
+            if shop.step.waits_for == "word":
+                shop.say(honest(shop.step.step))
+    return [action for _, action in seen]
+
+
+@pytest.mark.parametrize("event", ["done", "hand_back"])
+def test_after_somebody_else_had_the_case_he_is_asked_about_smoke_again(event):
+    """Found by the published evaluation: hours after a visit he was sent to a socket on his old "no smoke"."""
+    shop = broken_socket()
+    assert "SMELL_HEAT" in steps_out(shop, 1) and shop.case.smell_clear
+    if event == "done":
+        shop.case.technician = {"state": "sent", "part": "plug", "sent": shop.engine.clock}
+        shop.engine.technician(shop.case.id, "arrived")
+        shop.engine.technician(shop.case.id, "done")
+    else:
+        shop.engine.control(shop.case.id, "take_over")
+        shop.engine.control(shop.case.id, "hand_back")
+    assert not shop.case.smell_clear and not shop.case.belief.smell_clear
+    asked = steps_out(shop, 30)
+    hands = [shop.engine.catalogue[x]["touches"] for x in asked]
+    assert True in hands and "SMELL_HEAT" in asked[: hands.index(True)]
+
+
+def test_an_old_no_about_smoke_does_not_count():
+    shop = broken_socket()
+    steps_out(shop, 1)
+    assert shop.case.smell_clear
+    shop.case.step, shop.case.wake = None, True
+    shop.case.smell_at -= engine_module.SMELL_S
+    assert steps_out(shop, 1)[0] == "SMELL_HEAT"
+
+
+def test_after_two_repairs_that_did_not_last_he_is_left_in_peace():
+    """Found by the published evaluation: he was asked for the same repair up to 55 times while the technician drove."""
+    shop = flickers(2)
+    shop.dead.add(("T1", 2))
+    assert steps_out(shop, 40) == [] and shop.case.state == "waiting_technician"
+    shop.dead.clear()
+    shop.run(5)
+    assert shop.case.state == "watching"  # the current still closes it
+
+
 def test_the_technicians_word_does_not_close_it_either(monkeypatch):
     script(monkeypatch, "DISPATCH:charger", "VERIFY")
     shop = broken_socket()

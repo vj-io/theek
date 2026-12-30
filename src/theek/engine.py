@@ -61,6 +61,7 @@ AGAIN_S = 600  # a waiting case is thought about again this often
 CALM_S = 60  # stations on one power line go dark and come back a little apart: wait this long after the last change
 COOL_S = 600
 LAPSES = 2  # so many proven repairs that did not last: somebody with tools must look, and he is not called off
+SMELL_S = 1800  # an answer about smoke and smell is good for this long
 SILENT_S = 120  # after a step: do not wait longer than this for batteries that say nothing
 WATCH_S = 48 * 3600
 AHEAD_S = 60  # the clock of the room is at most this far ahead of the second newest battery, and no report further
@@ -136,6 +137,7 @@ class Case:
     reset: set[str] = field(default_factory=set)  # breakers he was asked to lift: once per case, never again
     lapses: int = 0  # how often a proven repair did not last
     smell_clear: bool = False
+    smell_at: float = 0.0  # when he said so
     stop_id: str = ""  # of the stop script, new for each danger
     stop_at: float | None = None
     smell_asked: set[str] = field(default_factory=set)  # ids of the steps that asked for smoke and smell
@@ -702,12 +704,17 @@ class Engine:
 
     def _decide(self, site: Site, case: Case, best: Line, darkness: tuple) -> None:
         case.wake, case.think_at, case.thought = False, self.clock + AGAIN_S, darkness
+        if case.smell_clear and self.clock - case.smell_at >= SMELL_S:
+            self._smoke_again(case)
         look = Step("DISPATCH", (part_for(case.belief),))
         if case.lapses >= LAPSES and not case.history.dispatched and not refusal(
                 look, self.catalogue, self._facts(site, case)):
             self._trace(case, "decided", "lapses", n=case.lapses)
             case.asked["DISPATCH"] += 1
             self._dispatch(case, look)
+        if case.lapses >= LAPSES and case.technician and case.technician["state"] == "sent":
+            case.state = "waiting_technician"  # the partner has repaired it often enough
+            return
         for _ in range(6):  # a comparison and a dispatch may come before the next question
             choice = self._choose(site, case, self._in_service(site, best))
             step = choice.step
@@ -934,7 +941,7 @@ class Engine:
             return None
         case.history.steps.append(out.step)
         if out.step.action == "SMELL_HEAT":
-            case.smell_clear = True
+            case.smell_clear, case.smell_at = True, self.clock
         elif kind == "answer":
             case.answers.append((out.step, claim.value))
         case.belief = hear(case.belief, claim, site.reliability, out.step)
@@ -987,9 +994,15 @@ class Engine:
         self.changed = True
         self.store.commit()
 
+    def _smoke_again(self, case: Case) -> None:
+        """His "no" was about another time. Before the next touch he is asked again."""
+        case.smell_clear, case.belief = False, replace(case.belief, smell_clear=False)
+        case.asked["SMELL_HEAT"] = 0
+        case.history.steps = [s for s in case.history.steps if s.action != "SMELL_HEAT"]
+
     def _no_danger(self, case: Case) -> None:
         question, no = case.alarm.step, Claim("answer", "no")
-        case.alarm, case.smell_clear, case.wake = None, True, True
+        case.alarm, case.smell_clear, case.smell_at, case.wake = None, True, self.clock, True
         case.history.steps.append(question)
         case.belief = hear(case.belief, no, self.sites[case.station].reliability, question)
         if case.step and case.step.step.action == "SMELL_HEAT":
@@ -1029,6 +1042,7 @@ class Engine:
         case.technician["state"] = event
         case.step = None  # while he works, nobody else gets instructions
         case.belief = transition(case.belief, Step("VERIFY"))  # from now on his hands change things, not the partner's
+        self._smoke_again(case)
         self._trace(case, "heard", f"tech_{event}")
         if event != "arrived":
             case.history.dispatched = False  # he was here
@@ -1049,14 +1063,14 @@ class Engine:
         if event == "lift_hazard" and case.state == "hazard":
             case.state, case.wake = "working", True
             case.belief = replace(case.belief, hazard=False)
-            case.asked["SMELL_HEAT"] = 0  # ask again before anybody touches anything
-            case.history.steps = [s for s in case.history.steps if s.action != "SMELL_HEAT"]
+            self._smoke_again(case)
             self._trace(case, "decided", "lifted")
         elif event == "take_over" and case.state in OPEN and case.state != "human":
             case.state, case.step = "human", None
             self._trace(case, "decided", "take_over")
         elif event == "hand_back" and case.state == "human":
             case.state, case.wake = "working", True
+            self._smoke_again(case)
             self._trace(case, "decided", "hand_back")
         elif event == "retire_socket" and case.state in OPEN and socket and socket <= site.station.sockets:
             if socket in site.retired:

@@ -93,6 +93,7 @@ For each allowed step the agent adds up, in minutes of one socket not charging: 
 | Danger stops all | A pressed danger or a hot battery locks the case. Only the control room lifts it |
 | A danger that was only heard | Everything stops, and it is asked back once by tap |
 | Speech cannot clear a danger | The answer to the smoke question must be a tap |
+| An old "no smoke" does not count | It ends after 30 minutes, when a case opens again, and when somebody else had the case |
 | One breaker reset per case | A second trip means a technician |
 | No breaker in the dark | While the area has no power, no breaker is touched. The choice asks for no other repair either, because none could show a current |
 

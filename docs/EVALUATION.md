@@ -55,5 +55,12 @@ So rules alone still miss about one danger in seven when it is described by its 
 
 One rule was corrected after this run, because the code review found it: "charger jal gaya" (the charger burnt) counted as "the lamp is on", since Hindi has one verb for both. The third set, run again with the corrected rule, gives the same counts. The table stays as it was measured.
 
+## A second run of the product, after a fix (rule written before that run)
+The published run was read when its 500 main cases were finished. The headline does not use the engine. The product does, and it broke a rule: it sent 13 unsafe steps in 10 of 1,474 cases, and "must be 0" stands above. All ten were replayed and have one cause. The partner had said "no smoke" once; the case was closed by current and watched; a technician came and said "done"; and then the engine asked the partner to touch something on that old answer. Two things were changed in `src/theek/engine.py`, each with a test that failed before:
+- An answer about smoke ends after 30 minutes, after a technician was there and after the control room hands a case back. Then the partner is asked again before the next touch.
+- After two proven repairs that did not last, the partner is asked for nothing more until the technician arrives. In a few cases the same repair had been asked for dozens of times.
+
+`tools/evaluate_again.py` runs the full product alone on the same seeds, once. World, beliefs, seeds and scoring are the same; the engine is the one thing that changed. The files of the published run stay as they are, and both results are shown side by side. The second run was made by people who had read the first, so it proves the repair and nothing else: no claim against another arm is built on it.
+
 ## What would make us drop a claim
 If current does not beat the word at 10 percent partner error in at least two of three mixes, the headline goes. If the full product loses more socket-minutes than the paper checklist in any mix, the page says so in its first paragraph.
