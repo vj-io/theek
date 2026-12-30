@@ -75,6 +75,14 @@ def test_nobody_comes_to_a_case_that_the_engine_has_closed(healthy, monkeypatch,
     assert shop.sent == calls and shop.visits == calls - 1
 
 
+def test_a_fault_that_comes_and_goes_ends_with_his_visit(healthy):
+    """Two proven repairs did not last, so the engine keeps him, and he comes although the case may be closed."""
+    shop = run(healthy, "SEALED_THREE_MINUTES")
+    steps = [s.split()[1] for s in shop.steps]
+    assert steps.count("REOPEN") >= 2 and "CANCEL_DISPATCH" not in steps[steps.index("DISPATCH"):]
+    assert shop.sent == shop.visits == 1 and not shop.world.truth(ID) and not shop.dead()
+
+
 def test_a_mistake_inside_the_engine_stops_the_run(healthy, monkeypatch):
     """It would hand the case to a person and go on. That must not look like a wrong answer."""
 

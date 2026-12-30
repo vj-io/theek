@@ -1,6 +1,6 @@
 """Every known cause once, over the real parts: the world on 8020 drives the service on 8000, over HTTP only.
 
-    uv run python web/tests/serve.py --no-open      (or `uv run theek`: ten rooms an hour, so one run)
+    uv run python web/tests/serve.py --no-open      (or `uv run theek`: sixty rooms an hour, so a few runs)
     uv run python tests/app/causes.py [--seed 1] [--only PLUG_LOOSE] [--say]
 
 One city room per cause, all at the same time. The partner is the world's own, honest and obedient. A technician comes

@@ -26,7 +26,7 @@ ERRORS = {
     "not_now": ("This is not possible in the present state of the case.", "इस समय यह नहीं हो सकता।"),
     "too_large": ("This is too large.", "यह बहुत बड़ा है।"),
     "too_fast": ("Too many calls. Please wait a moment.", "बहुत सारे अनुरोध। कृपया थोड़ा रुकें।"),
-    "too_many_rooms": ("Ten rooms an hour are the limit. Please try later.", "एक घंटे में दस कमरे ही बन सकते हैं।"),
+    "too_many_rooms": ("Sixty rooms an hour are the limit. Please try later.", "एक घंटे में साठ कमरे ही बन सकते हैं।"),
     "rooms_full": ("All demo rooms are in use. Please try later.", "सभी कमरे भरे हैं। कृपया बाद में आएँ।"),
     "no_voice": ("No speech recogniser is installed here.", "यहाँ आवाज़ पहचानने की सुविधा नहीं है।"),
     "failed": ("Something went wrong on our side.", "हमारी तरफ़ कुछ गड़बड़ हुई।"),
