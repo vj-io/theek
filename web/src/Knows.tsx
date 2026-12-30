@@ -4,7 +4,7 @@ import { actionName, causeName, clock, useLang } from "./lang";
 
 export function Causes({ c }: { c: Case }) {
   const { t } = useLang();
-  const list = [...c.belief.filter((b) => b.cause !== "UNKNOWN" && b.p >= 0.005).sort((a, b) => b.p - a.p).slice(0, 5), { cause: "UNKNOWN", p: c.unknown_p }];
+  const list = [...c.belief.filter((b) => b.cause !== "UNKNOWN" && b.p >= 0.005).sort((a, b) => b.p - a.p).slice(0, 5), { cause: "UNKNOWN", p: c.unknown_p ?? 0 }];
   return (
     <ul className="causes">
       {list.map((b) => (
@@ -88,6 +88,12 @@ export function ProofTable({ c }: { c: Case }) {
             </td>
           </tr>
         ))}
+        {c.retired.map((n) => (
+          <tr key={`retired ${n}`}>
+            <th scope="row">{t("Socket", "सॉकेट")} {n}</th>
+            <td colSpan={2}>{t("out of service", "सेवा से बाहर")}</td>
+          </tr>
+        ))}
       </tbody>
     </table>
   );
@@ -101,7 +107,7 @@ export function TechnicianLine({ c }: { c: Case }) {
     <div className="technician-line">
       <h3>{t("Technician", "तकनीशियन")}{k.eta_min != null && `, ${k.eta_min} ${t("minutes away", "मिनट दूर")}`}</h3>
       <p>{t("Brings", "साथ में")}: {k.part}</p>
-      <p className="second">{k.brief}</p>
+      <p className="second">{t(k.brief, k.brief_hi)}</p>
     </div>
   );
 }

@@ -56,8 +56,13 @@ export function ControlPage({ args: [code, token] }: { args: string[] }) {
       setError(null);
       void world(`/rooms/${access.code}/hands`, { station: c!.station, act: "close_socket", args: { socket: n } }).catch(() => {});
     }, setError);
-  const retire = c?.affected.includes(socket ?? 0) ? socket : (c?.affected[0] ?? null);
+  const inUse = c?.affected.filter((n) => !c.retired.includes(n)) ?? [];
+  const retire = inUse.includes(socket ?? 0) ? socket : (inUse[0] ?? null);
   const now = c && needle(c.line, c);
+  const since = (x: Case) => {
+    const { value, of } = needle(x.line, x);
+    return t(`Since ${clock(x.opened)}, current at ${value} of ${of} sockets`, `${clock(x.opened)} से, ${of} में से ${value} सॉकेट में करंट`);
+  };
   return (
     <>
       <PageTop title={t("Control room", "कंट्रोल रूम")} stream={stream} />
@@ -72,7 +77,7 @@ export function ControlPage({ args: [code, token] }: { args: string[] }) {
                 <button aria-pressed={x === c} className={x.state} onClick={() => pick(x.id)}>
                   <strong>{name(x.station)}</strong>
                   <span>{stateName(x.state, t)}</span>
-                  <span className="small">{t(`Since ${clock(x.opened)}, ${x.affected.length} of ${x.line.sockets} sockets`, `${clock(x.opened)} से, ${x.line.sockets} में से ${x.affected.length} सॉकेट`)}</span>
+                  <span className="small">{since(x)}</span>
                 </button>
               </li>
             ))}
@@ -92,7 +97,7 @@ export function ControlPage({ args: [code, token] }: { args: string[] }) {
                   {retire !== null && !["watching", "closed"].includes(c.state) && (
                     <span className="retire">
                       <select aria-label={t("Socket", "सॉकेट")} value={retire} onChange={(e) => setSocket(Number(e.target.value))}>
-                        {c.affected.map((n) => <option key={n} value={n}>{t("Socket", "सॉकेट")} {n}</option>)}
+                        {inUse.map((n) => <option key={n} value={n}>{t("Socket", "सॉकेट")} {n}</option>)}
                       </select>
                       <button className="rocker" onClick={() => close(retire)}>{t("Take out of service", "सेवा से हटाइए")}</button>
                     </span>

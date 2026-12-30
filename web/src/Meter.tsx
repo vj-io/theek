@@ -5,20 +5,16 @@ import { useLang } from "./lang";
 export interface Needle {
   value: number;
   of: number;
-  sockets: number[] | null; // null: the whole station
+  sockets: number[] | null; // Those that have a number. null: the whole station
 }
 
 /**
- * What the needle shows. While a case is open: how many of its sockets carry current now. Otherwise: the whole station.
- * It reads the product's proof only. No word is an input.
+ * What the needle shows. While sockets are known to be down: how many of them carry current now. Otherwise, and while
+ * nobody knows which sockets are down: the whole station. It reads what batteries reported. No word is an input.
  */
 export function needle(line: Line, c?: Case | null): Needle {
-  if (c && c.affected.length > 0 && c.state !== "closed" && c.state !== "watching")
-    return {
-      value: c.proof.filter((p) => c.affected.includes(p.socket) && p.reports > 0).length,
-      of: c.affected.length,
-      sockets: c.affected,
-    };
+  const down = c && c.state !== "closed" && c.state !== "watching" ? c.proof.filter((p) => c.affected.includes(p.socket)) : [];
+  if (down.length > 0) return { value: down.filter((p) => p.reports > 0).length, of: down.length, sockets: down.map((p) => p.socket) };
   return { value: line.drawing, of: Math.min(line.sockets, line.wanting), sockets: null };
 }
 

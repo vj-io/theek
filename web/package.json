@@ -4,7 +4,6 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5180 --strictPort",
-    "mock": "node mock/server.mjs",
     "check": "tsc --noEmit && oxlint src tests",
     "build": "tsc --noEmit && vite build",
     "test": "playwright test"

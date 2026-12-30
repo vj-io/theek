@@ -16,7 +16,7 @@ export function TechnicianPage({ args: [code, token, id] }: { args: string[] }) 
   const k = c?.technician;
   const place = stream.data?.stations.find((s) => s.id === c?.station)?.name;
   const top = c?.belief.toSorted((a, b) => b.p - a.p)[0];
-  const known = !!top && top.p > c.unknown_p;
+  const known = !!top && top.p > (c.unknown_p ?? 0);
   const send = (event: string) => void product(`/rooms/${access.code}/technician/${c!.id}`, access.token, { event }).then(() => setError(null), setError);
   const tried = c?.trace.filter((x) => ["asked", "measured", "heard"].includes(x.kind)) ?? [];
   return (
@@ -32,7 +32,7 @@ export function TechnicianPage({ args: [code, token, id] }: { args: string[] }) 
               {known ? causeName(top.cause, t) : t("Cause not known", "कारण पता नहीं")}
               {known && <span>{t(`${Math.round(top.p * 100)} percent sure`, `${Math.round(top.p * 100)} प्रतिशत भरोसा`)}</span>}
             </h2>
-            <p className="note">{k.brief}</p>
+            <p className="note">{t(k.brief, k.brief_hi)}</p>
             <dl className="part">
               <dt>{t("Bring", "साथ लाइए")}</dt>
               <dd>{k.part}</dd>

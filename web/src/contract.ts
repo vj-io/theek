@@ -64,9 +64,9 @@ export interface Step {
   clips: string[]; // voice/{hi|en}/{name}.m4a, one after the other
   heard?: string | null; // A danger that was only heard: the words, asked back
   tap: Tap[];
-  asked_at: string;
+  asked_at: string | null; // null before any battery has reported
   waits_for: "word" | "current";
-  seconds_left: number;
+  seconds_left: number | null; // null for the stop script: it has no end
 }
 export interface Option {
   action: string;
@@ -91,6 +91,7 @@ export interface Trace {
   text_hi: string;
   belief: Belief[];
   options: Option[];
+  claim?: Claim; // Only on "heard"
 }
 export interface Proof {
   socket: number;
@@ -98,12 +99,13 @@ export interface Proof {
   reports: number;
   needed: number;
   ok: boolean;
-  basis?: "current" | "mains"; // In types.py, missing in the case JSON of section 6
+  basis: "current" | "mains";
 }
 export interface Technician {
   state: string;
   part: string;
   brief: string;
+  brief_hi: string;
   eta_min: number | null;
 }
 export interface Case {
@@ -112,15 +114,16 @@ export interface Case {
   opened: string;
   state: CaseState;
   opened_by: "batteries" | "partner" | "driver";
-  affected: number[];
+  affected: number[]; // Sockets known to be down. Empty while nobody knows which: then `proof` has all of them
   belief: Belief[];
-  unknown_p: number;
+  unknown_p: number | null;
   step: Step | null;
   trace: Trace[];
   proof: Proof[];
+  retired: number[]; // Out of service until a technician has been there
   technician: Technician | null;
   line: Line;
-  reliability: number;
+  reliability: number | null;
 }
 export interface Station {
   id: string;
@@ -148,7 +151,7 @@ export interface Score {
   stranded: number;
 }
 
-// Assumed: every role gets this one shape. The service leaves out of the lists what the role may not see.
+// Every role gets this one shape. What a role may not see is an empty list, null or "".
 export interface Live {
   v: number;
   room: string;
@@ -168,10 +171,12 @@ export interface Claim {
   battery?: string | null;
   confidence: number;
 }
-export interface Said {
-  understood: Claim[];
+export interface Reply {
   reply_hi: string;
   reply_en: string;
+}
+export interface Said extends Reply {
+  understood: Claim[];
 }
 export interface BatteryReport {
   battery: string;
@@ -262,7 +267,7 @@ export type Hand =
   | { act: "take_out"; args: { battery: string } }
   | { act: "close_socket"; args: { socket: number } };
 
-// ---- GET /results. Assumed: an object from file name to the content of that file in results/. ----
+// ---- GET /results: an object from file name to the content of that file in results/. ----
 
 export interface Share {
   share: number;
@@ -284,17 +289,19 @@ export interface SideEffects {
 export interface LoadTest {
   batteries: number;
   reports_per_s: number;
-  seconds_to_case: number;
+  third_reading_to_open_case_s: { p50: number; p95: number; max: number };
   machine: string;
 }
 export interface WordsTest {
-  forms: { form: string; right: number; unknown: number; wrong: number }[];
-  missed_danger: number;
-  voice?: { form: string; right: number; unknown: number; wrong: number }[];
+  sentences: number;
+  by_form: Record<"deva" | "latin" | "en" | "mix", { right: number; unknown?: number; wrong?: number }>;
+  danger: { sentences: number; missed: number };
+  false_alarm: { sentences: number; raised: number };
 }
 export type Results = {
   "comparison.json"?: Comparison & { sample?: boolean };
   "side.json"?: SideEffects;
   "load.json"?: LoadTest;
-  "words.json"?: WordsTest;
+  "words-third-rules.json"?: WordsTest;
+  "words-third-model.json"?: WordsTest;
 };
