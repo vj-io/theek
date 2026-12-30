@@ -12,7 +12,7 @@ from evaluation.score import ERRORS
 from evaluation.shop import ID, Eyes, Healthy, right, until_open
 
 from theek.brain import Place, proof
-from theek.types import Claim, Reading, Status
+from theek.types import Claim, Reading, Status, Step
 from world import Robot
 
 SEED = 100_004
@@ -73,6 +73,17 @@ def test_primary_arms_see_the_same_until_their_first_different_step(healthy, mon
         seen[arm] = shop.opened, shop.steps[: n + 1], [c for c in calls if c[0] <= first]
         assert shop.opened > shop.fault_at and n >= 2 and len(seen[arm][2]) >= 2
     assert seen["word"] == seen["current"]
+
+
+def test_nothing_is_closed_without_a_step_and_without_current(healthy, monkeypatch):
+    """Nobody was asked for anything yet, so there is no word to believe: both arms need the closing rule."""
+    monkeypatch.setattr(arms, "fixed", lambda *args: Step("VERIFY"))
+    saved = opened(healthy, "ROW_TRIP:2")
+    for arm in ("word", "current"):
+        shop = pickle.loads(saved)
+        shop.limit = shop.opened + 1800
+        primary(shop, arm)
+        assert shop.end == "time" and shop.closings == 0
 
 
 def test_no_report_from_after_a_step_reaches_the_word_arm(healthy, monkeypatch):
