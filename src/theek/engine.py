@@ -341,8 +341,11 @@ class Engine:
         for site in self.sites.values():
             case = site.case
             busy = case and (case.alarm or case.state != "watching")
-            if site.event or real or self.clock - site.looked >= LOOK_S or busy:
+            wake = case and case.wake or self.clock - site.looked >= (1 if busy else LOOK_S)  # the brain needs 4 ms
+            if site.event or real or wake:
                 self.look(site)
+                if site.case is not case:
+                    self.v += 1  # a new case is shown at once
                 yield
         if self.drivers.due(self.clock):
             self.drivers.decide(self.clock, self.sites, self.now)
