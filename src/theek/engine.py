@@ -87,7 +87,7 @@ class Case:
     started: set[str] = field(default_factory=set)  # their current was seen to start, so they can prove a place
     target: int = 1  # this many must draw at once before a place without a name counts as proven
     fresh: dict[str, deque[Reading]] = field(default_factory=dict)  # last three readings since the last step
-    told: dict[str, float] = field(default_factory=dict)  # newest reading the belief has already used
+    told: dict[str, float] = field(default_factory=dict)  # newest report the belief has already used
     history: History = field(default_factory=History)
     asked: Counter[str] = field(default_factory=Counter)
     reset: set[str] = field(default_factory=set)
@@ -234,12 +234,13 @@ class Engine:
             return
         if status is not before or b.bad == IN_A_ROW:
             site.event = True
+        if status is Status.CHARGING:
+            site.aside.discard(r.battery)  # it charges after all
         case = site.case
         if case is None:
             return
         if status is Status.CHARGING and before in BAD:
             case.started.add(r.battery)
-            site.aside.discard(r.battery)
         if r.ts > case.since or r.source != "sim":
             case.fresh.setdefault(r.battery, deque(maxlen=IN_A_ROW)).append(reading)
 
@@ -361,7 +362,7 @@ class Engine:
             self._outcome(site, case, out)
         self._new_places(site, case, readings, stopped, idle)
         self._judge_fixed(site, case, readings)
-        if self._proven(site, case, stopped):
+        if self._proven(site, case, readings, stopped):
             self._watch(site, case)
             return
         if case.state == "human" or (case.technician and case.technician["state"] == "arrived"):
@@ -438,10 +439,11 @@ class Engine:
         if battery:
             case.where[battery] = place
 
-    def _proven(self, site: Site, case: Case, stopped: set[str]) -> bool:
+    def _proven(self, site: Site, case: Case, readings: dict[str, Reading], stopped: set[str]) -> bool:
         """The closing rule. Its only inputs are readings; no word reaches it."""
         testers = {b: place for b, place in case.where.items() if b in case.started}
-        fresh = {b: list(rows) for b, rows in case.fresh.items() if b in site.batteries}
+        speaks = {b for b, r in readings.items() if r.status is not Status.SILENT}
+        fresh = {b: list(rows) for b, rows in case.fresh.items() if b in speaks}
         # Counting needs no map: when every socket draws at once, every socket works.
         drew = sum(len(r) == IN_A_ROW and all(x.status is Status.CHARGING for x in r) for r in fresh.values())
         rows = proof(sorted(case.places, reverse=True), fresh, testers) if case.places else []
@@ -449,11 +451,14 @@ class Engine:
             replace(p, ok=p.ok or drew >= (site.station.sockets if p.socket > 0 else case.target)) for p in rows
         ]
         named = proven(case.proof) if case.places else drew >= site.line.drawing
-        return bool(named) and drew > 0 and not stopped and site.line.shortfall == 0
+        # A socket out of service makes the station smaller, but it does not make this rule easier.
+        idle = min(site.station.sockets, site.line.wanting) - site.line.drawing
+        return bool(named) and drew > 0 and not stopped and idle <= 0
 
     def _watch(self, site: Site, case: Case) -> None:
         """The only way into `watching`. Called from one line, behind `_proven`."""
         case.state, case.watch_from, case.step, case.fixed_at = "watching", self.clock, None, None
+        site.retired.clear()  # each of them has just been proven
         cause = "+".join(sorted(set(case.causes))) or next(
             (c for c, _ in top(case.belief, 3) if c not in ("NONE", "UNKNOWN")), "UNKNOWN")
         self.prior = learn(self.prior, cause)
@@ -598,8 +603,9 @@ class Engine:
 
     def _believe(self, case: Case, readings: dict[str, Reading], stopped: set[str], near: list[Line] | None) -> None:
         """Every reading and every comparison is given to the belief once, never twice."""
-        new = [r for b, r in readings.items() if r.ts > case.told.get(b, float("-inf")) and r.status != Status.SILENT]
-        case.told.update({r.battery: r.ts for r in new})
+        sent = {b: self.batteries[b].own_ts for b, r in readings.items() if r.status is not Status.SILENT}
+        new = [readings[b] for b, ts in sent.items() if ts > case.told.get(b, float("-inf"))]
+        case.told.update(sent)
         case.belief = see(case.belief, new, stopped, near)
 
     def _facts(self, site: Site, case: Case) -> Facts:
@@ -737,7 +743,7 @@ class Engine:
             return ("all_well" if fine else "no_current") if kind == "fixed" else "noted"
         live = out is not None and case.step is out and out.done is None
         if live:
-            out.asked = self.clock  # he reacts: the five minutes start again
+            out.asked, out.again = self.clock, False  # he reacts: the five minutes start again
         if kind == "answer" and live and out.waits_for == "current" and claim.value == "yes":
             kind = "done"
         if kind == "unknown" or (kind in ("answer", "where") and not live):
@@ -853,15 +859,15 @@ class Engine:
         self._trace(case, "heard", f"tech_{event}")
         if event == "cannot":
             self._human(case, "human")
-        else:
+        elif case.state != "human":  # what a person took over stays with that person
             case.state = "waiting_technician" if event == "arrived" else "verifying"
-            if event == "done":
-                case.since, case.wake = self.clock, True
-                case.fresh.clear()
-                case.history.dispatched = False
-                site.retired -= case.places  # back in service, and to be proven like the others
-                if case.technician["part"] == "charger":
-                    case.causes += [f"CHARGER_DEAD:{p}" for p in case.places if p > 0]
+        if event == "done":
+            case.since, case.wake = self.clock, True
+            case.fresh.clear()
+            case.history.dispatched = False
+            site.retired -= case.places  # back in service, and to be proven like the others
+            if case.technician["part"] == "charger":
+                case.causes += [f"CHARGER_DEAD:{p}" for p in case.places if p > 0]
         self.changed = True
         self.store.commit()
 

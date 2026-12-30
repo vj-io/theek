@@ -1,9 +1,15 @@
 import json
+import os
+import signal
+import socket
+import subprocess
 import sys
 import threading
 import time
 from collections import Counter
+from pathlib import Path
 
+import httpx
 import pytest
 from feeder import T0, Shop
 from server import Table, running, states, until
@@ -281,3 +287,38 @@ def test_the_hazard_works_before_any_report():
     shop = Shop()
     assert shop.engine.claims("T1", [Claim("hazard")]) == "danger"
     assert shop.case.state == "hazard" and shop.t == T0
+
+
+@pytest.mark.parametrize("sign", [signal.SIGINT, signal.SIGTERM])
+def test_one_command_starts_both_and_a_stop_leaves_nothing_behind(tmp_path, sign):
+    """The world is a stand-in here: a program of the same name in the folder where the command runs."""
+    (tmp_path / "world").mkdir()
+    (tmp_path / "world/__init__.py").touch()
+    (tmp_path / "world/__main__.py").write_text(
+        "import os, pathlib, sys, time\npathlib.Path('pid').write_text(f'{os.getpid()} {sys.argv[1:]}')\ntime.sleep(60)")
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    run = "import conftest, theek.cli; theek.cli.main()"
+    main = subprocess.Popen([sys.executable, "-c", run, "--no-open", "--port", str(port)], cwd=tmp_path,
+                            env={**os.environ, "PYTHONPATH": str(Path(__file__).parent)})
+    try:
+        def health():
+            try:
+                return httpx.get(f"http://127.0.0.1:{port}/api/health").json()
+            except httpx.TransportError:
+                return None
+
+        until(health, 30)
+        assert health() == {"ok": True, "world": "http://localhost:8020"}
+        until(lambda: (tmp_path / "pid").exists() and (tmp_path / "pid").read_text())
+        pid, argument = (tmp_path / "pid").read_text().split(" ", 1)
+        assert argument == "['--port', '8020']"
+        os.kill(int(pid), 0)  # it is there
+        main.send_signal(sign)
+        main.wait(15)
+        with pytest.raises(ProcessLookupError):
+            os.kill(int(pid), 0)
+    finally:
+        main.kill()
+        main.wait()

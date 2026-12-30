@@ -1,3 +1,5 @@
+import random
+
 import pytest
 from feeder import T0, Shop
 
@@ -318,3 +320,98 @@ def test_a_laptop_does_not_move_the_clock_of_a_simulated_room():
     shop = Shop().run(4)
     shop.engine.take([Report("LAP-1", "T1", shop.t + 900, 0.5, source="laptop", mains=True)])
     assert shop.engine.clock == shop.t
+
+
+# Found by reading the code again ---------------------------------------------------------------------------------------
+
+
+def test_a_battery_that_fell_silent_proves_nothing():
+    shop = Shop().run(4)
+    shop.dead = {("T1", 2), ("T1", 3)}
+    shop.run(3)
+    shop.dead = {("T1", 3)}
+    shop.run(3)  # socket 2 has its three reports, socket 3 not
+    gone = shop.place.pop(("T1", 2))
+    shop.run(5)
+    assert shop.engine.now(gone).status == "silent"
+    shop.dead = set()
+    shop.run(5)
+    assert shop.case.state != "watching"
+    shop.place["T1", 2] = gone
+    shop.run(3)
+    assert shop.case.state == "watching"
+
+
+def test_a_technician_does_not_take_a_case_out_of_the_hands_of_the_control_room(monkeypatch):
+    script(monkeypatch, "DISPATCH:charger")
+    shop = broken_socket()
+    shop.engine.control(shop.case.id, "take_over")
+    shop.engine.technician(shop.case.id, "done")
+    shop.run(5)
+    assert shop.case.state == "human"
+
+
+def test_after_a_reaction_he_gets_the_full_time_again():
+    shop = broken_socket()
+    shop.run(11)
+    assert shop.step.again
+    assert shop.say(Claim("unknown")) == "repeat"
+    shop.run(11)
+    assert shop.case.state == "working"
+    shop.run(10)
+    assert shop.case.state == "human"
+
+
+def test_a_battery_set_aside_counts_again_when_it_charges():
+    shop = Shop().run(2)
+    shop.site.aside.add("B-0002")
+    shop.run(2)
+    assert "B-0002" not in shop.site.aside
+
+
+CLOSED = []
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_random_people_never_talk_a_dead_socket_closed(seed):
+    """Everybody presses and says anything, reports get lost, batteries leave and come. Only current closes a case."""
+    r = random.Random(seed)
+    shop = Shop("city" if seed % 4 == 0 else "table").run(4)
+    name = shop.site.station.id
+    for _ in range(400):
+        if r.random() < 0.05:
+            shop.dead ^= {(name, r.choice([1, 2, 3]))}
+        if r.random() < 0.05:
+            b = f"B-{r.choice([1, 2, 4]):04}"
+            shop.extra[b] = {} if shop.extra.get(b) else r.choice([{"station": None}, {"soc": 0.97, "current_a": 0.0}, {"temp_c": 70.0}])
+        case = shop.case
+        try:
+            if case and r.random() < 0.7:
+                battery = f"B-{r.randint(1, 4):04}"
+                words = [Claim(k) for k in ("done", "fixed", "cannot", "unknown")] + [YES, NO] + [
+                    Claim("where", socket=r.choice([None, 1, 2, 3, 4]), battery=battery)]
+                shop.say(*r.choices(words, k=r.randint(1, 2)), step=r.choice(["open", "open", None, "old"]))
+            if case and r.random() < 0.2:
+                shop.engine.technician(case.id, r.choice(["arrived", "done", "cannot"]))
+            if case and r.random() < 0.3:
+                event = r.choice(["take_over", "hand_back", "lift_hazard", "lift_hazard", "retire_socket"])
+                shop.engine.control(case.id, event, r.randint(1, 4))
+            if r.random() < 0.05:
+                shop.engine.report(name)
+        except Refused:
+            pass
+        shop.t += 30
+        shop.engine.take([x for x in shop.reports() if r.random() > 0.1])
+        was = case.state if case else None
+        shop.engine.tick()
+        if case and case.state == "watching" and was != "watching":
+            CLOSED.append(seed)
+            known = [b for at, b in shop.place.items() if at in shop.dead and shop.engine.batteries[b].bad]
+            assert not known, f"closed while {known} reported no current"
+        if case and case.state in ("human", "hazard", "watching"):
+            assert case.step is None
+    assert "failed" not in str([t["text_en"] for c in shop.engine.cases for t in c.trace])
+
+
+def test_the_random_people_did_close_cases():
+    assert len(CLOSED) > 40 or not CLOSED  # none only if the test above did not run

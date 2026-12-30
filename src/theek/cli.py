@@ -5,6 +5,7 @@ This is the only file that knows that a world exists. It starts it, stops it, an
 
 import argparse
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -39,6 +40,8 @@ def main() -> None:
     a = p.parse_args()
     address = f"http://localhost:{a.port}"
     app = create_app(world=None if a.no_world else f"http://localhost:{WORLD_PORT}")
+    # uvicorn passes SIGTERM on when it has stopped. By default that ends us before `finally`, and the world stays.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     world = None if a.no_world else start_world(a.port)
     print(f"Theek: {address}", flush=True)
     if not a.no_open:
