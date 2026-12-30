@@ -25,7 +25,7 @@ from theek.words import catalogue, say
 log = logging.getLogger("theek")
 
 IN_A_ROW = 3
-IDLE_S = 600  # way (b) of opening a case
+IDLE_S, IDLE_LARGE_S, LARGE = 600, 900, 24  # way (b) of opening a case; the longer time above 24 sockets
 LOOK_S = 15  # a quiet station is looked at this often
 BLIND_S = 180  # after a gap in the reports as long as this, idle time is counted from the start again
 ASK_S = 300  # no reaction: ask once more, then a person
@@ -336,7 +336,8 @@ class Engine:
             site.short_since = None
         elif site.short_since is None or unseen > BLIND_S:
             site.short_since = self.clock
-        idle = gap if gap and self.clock - site.short_since >= IDLE_S else 0
+        patience = IDLE_LARGE_S if site.station.sockets > LARGE else IDLE_S
+        idle = gap if gap and self.clock - site.short_since >= patience else 0
         stopped = {
             b for b, r in readings.items()
             if r.status in BAD and self.batteries[b].was and self.batteries[b].bad >= IN_A_ROW
@@ -458,8 +459,8 @@ class Engine:
         ]
         named = proven(case.proof) if case.places else drew >= site.line.drawing
         # A socket out of service makes the station smaller, but it does not make this rule easier.
-        idle = min(site.station.sockets, site.line.wanting) - site.line.drawing
-        return bool(named) and drew > 0 and not stopped and idle <= 0
+        whole = replace(site.line, sockets=site.station.sockets)
+        return bool(named) and drew > 0 and not stopped and whole.shortfall == 0
 
     def _watch(self, site: Site, case: Case) -> None:
         """The only way into `watching`. Called from one line, behind `_proven`."""

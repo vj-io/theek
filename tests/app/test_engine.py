@@ -5,7 +5,7 @@ from feeder import T0, Shop
 
 from theek import engine as engine_module
 from theek.texts import Refused
-from theek.types import Choice, Claim, Option, Report, Step
+from theek.types import Choice, Claim, Option, Report, Station, Step
 
 YES, NO, DONE, FIXED = Claim("answer", "yes"), Claim("answer", "no"), Claim("done"), Claim("fixed")
 
@@ -47,6 +47,16 @@ def test_way_b_opens_after_ten_idle_minutes():
     shop = Shop()
     shop.dead.add(("T1", 2))  # never charged, so nothing "stopped"
     shop.run(20)
+    assert shop.case is None
+    shop.run(1)
+    assert shop.case is not None
+
+
+def test_way_b_waits_fifteen_minutes_in_a_large_station():
+    rows = tuple(tuple(range(n, n + 8)) for n in range(1, 41, 8))
+    shop = Shop(stations=[Station("L1", "Large", 28.6, 77.2, 40, rows, None)])
+    shop.dead.add(("L1", 2))
+    shop.run(30)
     assert shop.case is None
     shop.run(1)
     assert shop.case is not None
@@ -319,6 +329,21 @@ def test_a_retired_socket_does_not_hide_the_next_fault(monkeypatch):
     assert [p.ok for p in shop.case.proof] == [True]
     assert shop.site.line.shortfall == 0  # three sockets in service and three draw
     assert shop.case.state != "watching"  # but a fourth battery wants current and gets none
+
+
+def test_a_silent_battery_elsewhere_does_not_keep_a_proven_case_open(monkeypatch):
+    """Silence is unknown, not a fault: socket 4 may well work. The affected socket still has to be proven."""
+    script(monkeypatch, "SMELL_HEAT", "WHERE:B-0002", "VERIFY")
+    shop = broken_socket()
+    shop.say(NO)
+    shop.say(Claim("where", socket=2))
+    shop.shelf["B-0099"], shop.soc["B-0099"] = "T1", 0.4  # waits for a free socket
+    del shop.place["T1", 4]
+    shop.run(10)
+    shop.dead.clear()
+    shop.run(4)
+    assert (shop.site.line.silent, shop.site.line.wanting, shop.site.line.drawing) == (1, 4, 3)
+    assert shop.case.state == "watching"
 
 
 # Real devices ---------------------------------------------------------------------------------------------------------
