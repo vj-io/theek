@@ -8,6 +8,9 @@ The world (faults, how they respond, sealed faults) and the diagnosis (beliefs) 
 ## Cases
 1,000 cases for each of three mixes (`mixed`, `power`, `hardware`), seeds 1 to 1,000, one station with its two feeder siblings. Seeds 100,001 and above are for development only. The station runs healthy for an hour first. A case ends when a person takes it over, after eight hours of station time, or two hours after the closing rule was met, if it was not reopened. A case that reopens within these two hours is the same case, in every arm. The truth is what was hidden at the start.
 Until 30 December 2026 this rule said 2,000 cases for each mix, seeds 1 to 2,000. It was changed that day to save time, after development seeds had been seen and before any published run. From the spread in the development run, 1,000 cases still give an interval of about plus or minus 2 points on the main difference. Nothing else in the rule changed.
+
+**Shortened while it ran (30 December 2026, 17:20):** the published run began with seeds 1 to 1,000. After 230 seeds it was stopped and continued with seeds 1 to 500, because it would have needed four more hours. Nobody had read a result; the only thing known was how many seeds were finished. So the commit named in the results still says 1,000 in this rule. The intervals become about 1.4 times as wide, which makes the claim harder to reach, not easier. Two things were added beside the rule on the same day, before the run, and decide nothing: an interval for cases closed while a socket was still dead, and driver plans that are always finished.
+
 A fault that stops no charging opens no case (a silent radio, for example). Such cases are counted and shown, and left out of the shares in every arm alike.
 
 ## Primary comparison: one difference only
