@@ -265,15 +265,39 @@ def test_a_danger_that_was_heard_waits_for_a_tap_in_every_state(monkeypatch):
     shop.say(SMOKE, heard="smoke")
     shop.dead.add(("T1", 2))
     shop.run(3)
-    assert shop.case.state == "watching" and shop.step.heard
+    assert shop.case.state == "working" and shop.step.heard  # the fault is seen, but the question stays
     shop.say(NO)
     shop.run(1)
-    assert shop.case.state == "working"  # and then the fault is seen
+    assert not shop.step.heard
     healthy = Shop().run(4)
     healthy.say(SMOKE, heard="smoke")
     assert healthy.case.opened_by == "partner" and healthy.step.heard
     early = Shop()  # no battery has reported, so there is no station time to wait for
     assert early.say(SMOKE, heard="smoke") == "danger"
+
+
+def test_what_stops_during_a_danger_stop_is_not_forgotten():
+    shop = repaired()
+    shop.say(SMOKE)
+    shop.dead.add(("T1", 3))
+    shop.run(3)
+    del shop.place["T1", 3]  # and then its radio is silent
+    shop.run(5)
+    shop.engine.control(shop.case.id, "lift_hazard")
+    shop.run(10)
+    assert shop.site.line.silent == 1 and shop.site.line.shortfall == 0
+    assert shop.case.state not in ("watching", "closed")
+
+
+def test_sockets_that_nobody_may_touch_do_not_count_as_idle():
+    shop = broken_socket()
+    shop.say(SMOKE)
+    shop.extra["B-0003"] = {"station": None}
+    shop.shelf["B-0099"], shop.soc["B-0099"] = "T1", 0.4
+    shop.run(60)
+    shop.engine.control(shop.case.id, "lift_hazard")
+    shop.run(1)
+    assert len(shop.case.places) == 1
 
 
 def test_a_spoken_battery_number_must_be_the_one_that_was_asked_for(monkeypatch):

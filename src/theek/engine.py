@@ -362,20 +362,18 @@ class Engine:
         self._work(site, case, readings, stopped, idle)
 
     def _work(self, site: Site, case: Case, readings: dict[str, Reading], stopped: set[str], idle: int) -> None:
-        if case.state == "hazard":  # only a person goes on from here
-            return
-        if case.alarm:
-            if self.clock - case.alarm.asked >= ALARM_S:
+        if case.state == "watching" and (stopped or idle):
+            self._reopen(site, case, "reopened")
+        if case.state == "hazard" or case.alarm:  # only a person goes on from here, but what stops is not forgotten
+            self._new_places(site, case, readings, stopped, 0)
+            site.short_since.clear()  # he was told to touch nothing, so no socket is idle by a fault
+            if case.alarm and self.clock - case.alarm.asked >= ALARM_S:
                 self._hazard(site, key="no_answer")
             return
         if case.state == "watching":
-            if stopped or idle:
-                self._reopen(site, case, "reopened")
-            elif self.clock - case.watch_from >= WATCH_S:
+            if self.clock - case.watch_from >= WATCH_S:
                 self._close(site, case)
-                return
-            else:
-                return
+            return
         out = case.step
         if out and out.done is None and out.waits_for == "current" and self._came(site, case, out):
             self._done(site, case, out, False)  # current is back before he told us
