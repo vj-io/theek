@@ -5,10 +5,10 @@ Version 1, 30 December 2026. Statement 3 of HackSmart 2.0, "Station Back in Serv
 ## 1. The problem
 A swap station is a shop with a rack of chargers, run by a partner who is paid per swap. When charging stops, drivers arrive to an empty shelf, the partner loses income and the network loses swaps. Today a person has to notice, call, describe the fault in words, try what he is told and say whether it worked. Every one of those steps rests on somebody's word.
 
-What is public about Battery Smart: about 1,310 stations in over 80 cities, more than 300,000 batteries, about 44 million swaps and 314.7 crore rupees of revenue in FY26. The prospectus names power cuts, voltage swings, equipment failure and partner-level inefficiency as risks to station uptime (risk factor 21), and the chief executive names station uptime as his third operating challenge. 49 partner relationship managers look after all stations. **No figure for downtime, fault types or repair time is public.** If swaps are lost in proportion to station time, one percent of station time is worth about 3.1 crore rupees of revenue a year; that proportion is our assumption.
+What is public about Battery Smart: on average 1,310 stations in April to June 2026 (1,408 in FY26) in over 80 cities, more than 300,000 batteries, 44 million swaps and 314.7 crore rupees of revenue in FY26. The prospectus names power cuts, voltage swings, equipment failure and partner-level inefficiency as risks to station uptime (risk factor 21), and the chief executive names station uptime as his third operating challenge. 49 partner relationship managers look after all stations. **No figure for downtime, fault types or repair time is public.** If swaps are lost in proportion to station time, one percent of station time is worth about 3.1 crore rupees of revenue a year; that proportion is our assumption.
 
 ## 2. The idea
-A partner has no meter, but he has thirty batteries, and every battery reports its own current. So:
+A partner has no meter, but he has dozens of batteries, and every battery reports its own current. So:
 - **The batteries report the fault.** Batteries that should be charging and are not open the case. Nobody has to call.
 - **The station answers, not the person.** The agent asks for one safe action at a time (press the plug in, move this battery there, reset the breaker once) and reads the result from the battery's current.
 - **Nobody can close a case by saying so.** It closes when current has flowed, at every affected socket, in a battery with room to charge. Then it is watched, and it reopens by itself.
@@ -45,6 +45,7 @@ Measured on a hidden world that the product cannot read, written by a different 
 - **Size:** 300,000 batteries reporting once a minute, on one laptop.
 
 ## 7. Limits we state ourselves
+Our simulated station is small: 12 sockets and about 22 batteries, so that it fits on a screen. The public numbers point to larger ones: 300,000 batteries, less two for each of 100,271 monthly active drivers, leave about 76 per station, and 10.2 million swaps in a quarter are about 86 a day per station. Both are our arithmetic, not company figures. The diagnosis is therefore also timed on a station of 40 sockets.
 The station, the drivers and the fault mix are invented. A browser tells whether mains power is present, not how many amperes; such a proof is labelled "power measured". A battery whose radio is silent is unknown, not broken. If a fault leaves charging current normal, we do not see it. Whether batteries report often enough for a two-minute answer is an assumption about the company's telemetry.
 
 ## 8. First step of a pilot

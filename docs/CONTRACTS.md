@@ -43,8 +43,8 @@ A report never says which socket the battery is in. A swap battery reports every
 Expected current by charge level: full rate up to 0.80, then falling in a straight line to 10 percent of the rate at 0.95.
 **Basis.** Every reading says what it rests on: `current` or `mains`. A swap battery is always `current`. A real laptop or phone (`source` laptop or browser) is read by `mains`: true means `charging`, false means `none`, at every charge level, because mains present proves the whole path from the wall to the device. If it also reports a positive current, the basis is `current`. Screens name the basis: "power measured" is not "current measured".
 
-**Station line:** `{working, sockets, wanting, drawing, full, held, silent}`. `wanting` counts batteries that report and have room to charge; `drawing` those that charge. **Shortfall** = min(sockets, wanting) minus drawing.
-**Two ways to open a case.** (a) *Stopped*: a battery that was charging, is below full and has not left the station shows `none` or `weak` in three reports in a row. (b) *Idle*: the shortfall is above zero for ten minutes. Way (b) is slow on purpose: a partner needs a minute or two to put the next battery in, and a free socket is not a fault. A battery with `none` may simply be waiting on the shelf, so a single `none` is never proof of a broken socket.
+**Station line:** `{working, sockets, wanting, drawing, full, held, silent}`. `wanting` counts batteries that report and have room to charge; `drawing` those that charge. **Shortfall** = min(sockets minus silent, wanting) minus drawing: silence is unknown, never a fault.
+**Two ways to open a case.** (a) *Stopped*: a battery that was charging, is below full and has not left the station shows `none` or `weak` in three reports in a row. (b) *Idle*: the shortfall is above zero for ten minutes (fifteen in a station of more than 24 sockets, where filling takes longer). Way (b) is slow on purpose: a partner needs a minute or two to put the next battery in, and a free socket is not a fault. A battery with `none` may simply be waiting on the shelf, so a single `none` is never proof of a broken socket.
 
 ## 4. Causes the product knows
 `GRID_CUT`, `LOW_VOLTAGE`, `MAIN_TRIP`, `ROW_TRIP(row)`, `PLUG_LOOSE(socket)`, `CHARGER_STUCK(socket)`, `CHARGER_HOT(socket)`, `CHARGER_DEAD(socket)`, `BATTERY_LOCKED(battery)`, `SILENT` (radio only), `UNKNOWN`, `NONE`. Written as `"PLUG_LOOSE:4"`; two at once as `"PLUG_LOOSE:4+ROW_TRIP:2"`.
@@ -94,7 +94,7 @@ Trace: `{n, ts, kind: "saw"|"asked"|"heard"|"measured"|"decided"|"refused"|"sent
 | `POST /rooms/{code}/control/{case}` `{event: "take_over"|"hand_back"|"lift_hazard"|"retire_socket", socket?}` | control | |
 | `POST /hear` audio, at most 10 s, 1 MB | partner | `{text, lang}` or 501 when no recogniser is installed |
 | `GET /results` | anyone | The files in `results/` |
-| `GET /health` | anyone | |
+| `GET /health` | anyone | `{ok, world}`: `world` is the browser's address of the demo world, or null. Only the pages use it; no logic of the product does |
 
 State for control: `{v, room, clock, speed, stations: [{id, name, lat, lon, feeder, line, status: "ok"|"smaller"|"down"|"dark"|"hazard", case?}], cases: [Case], drivers: [{id, lat, lon, heading, range_km, eta_min, needs, decision: {kind, station, reason_hi, reason_en}}], learned: {mix: [{cause, n}], partners: [{station, right, asked}]}, score: {arrived_ok, wasted, stranded}}`.
 Partner sees his station, its line, his step and the short trace. Driver sees his own decision (`#token` plus `driver` in the path). Technician sees his briefs.
@@ -106,12 +106,15 @@ Errors: `{error: {code, message_en, message_hi}}` with 400, 401, 403, 404, 409 (
 | Call | Does |
 |---|---|
 | `POST /rooms` | Section 1. Body as given there |
-| `GET /rooms/{code}/truth` | Server-sent events for the stage page: every socket, plug, charger, breaker, lamp, light, battery, driver, and hidden faults with `hidden: true` |
-| `POST /rooms/{code}/hands` `{station, act, args}` | What a person does in the shop. `act`: `unplug`, `plug`, `move_battery {battery, socket|"shelf"}`, `lever {which, up}`, `charger_switch {socket, on}`, `clear_air {socket}`, `take_out {battery}` |
+| `GET /rooms/{code}/truth` | Server-sent events for the stage page: `{v, room, clock, speed, paused, ingest, score, stations, drivers, said}`. The first message is whole, later ones carry only stations and drivers that changed. Shapes: `station_truth` and `driver_truth` in `src/world/server.py` |
+| `POST /rooms/{code}/hands` `{station, act, args}` | What a person does in the shop. `act`: `unplug {socket}`, `plug {socket}`, `move_battery {battery, socket|"shelf"}` (onto a taken socket: the two change places), `lever {which: "main"|row, up}`, `charger_switch {socket, on}`, `clear_air {socket}`, `take_out {battery}`, `close_socket {socket}` (taped off until repaired). What cannot be done gets 409 with the error shape of section 7 |
 | `POST /rooms/{code}/sabotage` `{station, fault}` | `fault` from `GET /faults`: the known causes in section 4 plus "sealed" ones that the product was never told about |
 | `POST /rooms/{code}/repair` `{station, socket?}` | What a technician's visit repairs |
 | `POST /rooms/{code}/clock` `{speed, paused}` | |
-| `POST /rooms/{code}/robot` `{on, wrong_word: 0..1, obeys: 0..1}` | A simulated partner who does the steps, for films and tests. It receives the step from the browser, not from the product |
+| `POST /rooms/{code}/robot` `{on, wrong_word: 0..1, obeys: 0..1, station?, step?: {action, args}}` | A simulated partner who does the steps, for films and tests. He receives the step from the browser, not from the product; his answer comes in the truth stream as `said`, and the browser taps it into the product |
+| `POST /rooms/{code}/tell` `{driver, kind: "keep"|"hold"|"redirect", station}` | The stage page passes on what Theek told a driver; returns `{follows}` |
 | `GET /faults` | `[{id, title_en, title_hi, scope: "station"|"row"|"socket"|"battery"|"area", sealed}]` |
 
-`world` can also be used as a library by tests and by the evaluation: `World(layout, seed)`, `.step(seconds)`, `.reports()`, `.drivers()`, `.sabotage(station, fault)`, `.hands(station, act, args)`, `.look(station, what, args) -> bool` (what an honest eye sees), `.truth(station) -> set[str]`.
+`world` can also be used as a library by tests and by the evaluation: `World(layout, seed)`, `.step(seconds)`, `.reports()`, `.drivers()`, `.sabotage(station, fault)`, `.hands(station, act, args)`, `.look(station, what, args) -> bool` (what an honest eye sees), `.truth(station) -> set[str]`, `.where(station, battery)`, `.repair(station, socket)`, `.tell(...)`, `.score`, and `Robot`, `draw(mix, seed)`, `city(n, rows, per_row)`, `table()`, `FAULTS`.
+
+The world has no login: it is a game board, and whoever knows a room's code may look at its truth. Nothing in it is data of a real person or station.

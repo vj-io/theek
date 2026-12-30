@@ -3,17 +3,18 @@
 Everything here is simulated. The world, its fault mix and its partner are invented. The numbers say how the method behaves, not how Battery Smart's stations behave.
 
 ## Who wrote what
-The world (faults, how they respond, sealed faults) and the diagnosis (beliefs) were written by different authors; the author of the beliefs did not see the world's specification, tables or sealed list. The lead saw both and did not edit the beliefs. After the first complete run neither may change; if a bug forces a change, both results are shown.
+The world (faults, how they respond, sealed faults) and the diagnosis (beliefs) were written by different authors; the author of the beliefs did not see the world's specification, tables or sealed list. The lead saw both and did not edit the beliefs. The lead sent the author of the beliefs three messages after the world was finished or while it was written: stations can be larger than 12 sockets; the new wording of shortfall; and that a case can reopen after its proof, so a cure that did not last speaks against the simple cause. The third one touches a sealed fault without naming it, so results on sealed faults are also shown one by one. After the first complete run neither may change; if a bug forces a change, both results are shown.
 
 ## Cases
-2,000 cases for each of three mixes (`mixed`, `power`, `hardware`), seeds 1 to 2,000, one station with its two feeder siblings. Seeds 100,001 and above are for development only. A case ends when it is proven, handed to a person, or after eight hours of station time.
+2,000 cases for each of three mixes (`mixed`, `power`, `hardware`), seeds 1 to 2,000, one station with its two feeder siblings. Seeds 100,001 and above are for development only. The station runs healthy for an hour first. A case ends when a person takes it over, after eight hours of station time, or two hours after the closing rule was met, if it was not reopened. A case that reopens within these two hours is the same case, in every arm. The truth is what was hidden at the start.
+A fault that stops no charging opens no case (a silent radio, for example). Such cases are counted and shown, and left out of the shares in every arm alike.
 
 ## Primary comparison: one difference only
 Same detection, same inference, same fixed order of steps (`docs/spec/fixed_order.yaml`), same seeds.
 - **Word:** the outcome of a step is what the partner says.
 - **Current:** the outcome of a step is what the battery's current shows.
 
-Partner error 0, 10, 20 and 30 percent. Primary measure: share of cases whose top cause at the end is the true one. For doubles, both must be named. For sealed faults, "unknown" is the right answer. 95 percent intervals by bootstrap over seeds, paired. We claim a gain only where the interval of the difference excludes zero. At 0 percent we expect none.
+Partner error 0, 10, 20 and 30 percent. Primary measure: share of cases whose top cause at the end is the true one. For doubles, both must be named. For sealed faults, "unknown" is the right answer. 95 percent intervals by bootstrap over seeds, paired. We claim a gain only where the interval of the difference excludes zero. At 0 percent we expect little or none: an honest partner can still miss a second dead socket.
 
 ## Shown beside it, always
 Minutes to the last correct belief; cases closed while a socket was still dead; visits; socket-minutes lost until really repaired; unsafe steps sent (must be 0); share of sealed faults given a known cause with more than 0.8.
@@ -25,7 +26,10 @@ Minutes to the last correct belief; cases closed while a socket was still dead; 
 A technician needs 90 minutes to arrive in every arm, repairs the true fault with probability 0.9 when the brief names it and 0.7 when it does not. These numbers are assumptions; the page shows how the result moves when they are halved and doubled.
 
 ## Drivers
-Same outages, three policies: tell nobody, send everybody elsewhere, Theek. Measures: stranded, wasted visits, extra kilometres, swaps kept at the station.
+Outages of a whole feeder and of one station, three and six hours long (short ones cost drivers nothing, because the shelf lasts). Three policies: tell nobody, send everybody elsewhere, Theek. Measures: stranded, wasted visits, extra kilometres, swaps kept at the station.
+
+## Larger stations
+The same comparison at 10 percent partner error, 300 cases, on a station of 40 sockets in five rows, and the time of one choice there. It is a check, not a headline.
 
 ## What would make us drop a claim
 If current does not beat the word at 10 percent partner error in at least two of three mixes, the headline goes. If the full product loses more socket-minutes than the paper checklist in any mix, the page says so in its first paragraph.
