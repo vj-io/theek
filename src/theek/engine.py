@@ -13,6 +13,8 @@ import time
 from collections import Counter, deque
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass, field, replace
+from heapq import nlargest
+from operator import itemgetter
 from typing import Any
 
 from theek import drivers as dispatcher
@@ -58,13 +60,16 @@ CALM_S = 60  # stations on one power line go dark and come back a little apart: 
 COOL_S = 600
 SILENT_S = 120  # after a step: do not wait longer than this for batteries that say nothing
 WATCH_S = 48 * 3600
-JUMP_S = 3600
+AHEAD_S = 60  # the clock of the room is at most this far ahead of the second newest battery, and no report further
+JUMP_S = 3600  # in a room with one battery nobody can say that its clock is wrong, so such a jump must repeat itself
+JUMPS = 10
 STALE_S = 600
-JUMPS = 10  # this many reports in a row from another time are not a mistake any more
 RATE_A = 10.0  # until the batteries of this room have shown their full rate
+RATE_MIN_A = 7.0  # assumption, to be calibrated: where all draw less, all are weak, and that is not the full rate
 VISIT_MIN = 90  # assumption, docs/EVALUATION.md
-PER_SOCKET = 10  # known batteries per socket, a limit on memory
-MAX_DRIVERS = 2000
+PER_SOCKET = 10  # known batteries per socket in the whole room, a limit on memory
+AT_SOCKET = 2.5  # the same at one station, a limit on time: the worst mixture there costs a look of one second
+MAX_DRIVERS = 200  # one plan for so many takes half a second
 KEEP_CLOSED = 20
 
 BAD = (Status.NONE, Status.WEAK)
@@ -192,7 +197,7 @@ class Engine:
     def __init__(self, room: str, stations: list[Station], store: Store):
         self.room, self.store = room, store
         self.clock: float | None = None
-        self.sim = False  # swap batteries report here, so the clock is theirs and not a laptop's
+        self.newest: dict[str, float] = {}  # own time of the two newest swap batteries: they make the clock
         self.batteries: dict[str, Battery] = {}
         self.sites = {s.id: Site(s, Line(s.sockets, 0, 0, 0, 0, 0)) for s in stations}
         self.max_batteries = PER_SOCKET * sum(s.sockets for s in stations)
@@ -218,6 +223,9 @@ class Engine:
     def take(self, reports: list[Report], wall: float | None = None) -> int:
         """Keep what is new and possible, count the rest. Returns how many were accepted."""
         wall = time.monotonic() if wall is None else wall
+        before = self.clock if len(self.newest) > 1 else None  # of a long batch in order nothing is late
+        self._tell_time(reports)
+        shared = min(self.newest.values(), default=0.0)  # so late it is for two batteries, or for the only one
         if self.rate_at == float("-inf"):
             self._learn_rate([r.current_a or 0.0 for r in reports if r.source == "sim" and r.soc <= 0.8])
         accepted = 0
@@ -232,28 +240,50 @@ class Engine:
                 self.dropped["foreign"] += 1
                 continue
             real = r.source != "sim"
-            clock = b.own_ts if real and b else self.clock if self.sim and not real else None
-            if clock is not None and own_ts - clock > JUMP_S and self.odd < JUMPS:
-                self.odd += 1
+            if not real and own_ts - self.clock > AHEAD_S:
                 self.dropped["jump"] += 1
                 continue
-            if clock is not None and not real and clock - own_ts > STALE_S:
+            if not real and before is not None and before - own_ts > STALE_S:
                 self.dropped["late"] += 1
                 continue
-            if b is None and len(self.batteries) >= self.max_batteries:
+            site = self.sites.get(r.station)
+            full = site and len(site.batteries) >= AT_SOCKET * site.station.sockets and r.battery not in site.batteries
+            if full or b is None and len(self.batteries) >= self.max_batteries:
                 self.dropped["too_many"] += 1
                 continue
-            self.odd = 0
             if real:  # a real device runs on real time, the room perhaps not: it is measured now
-                r = replace(r, ts=self.clock if self.sim and self.clock is not None else time.time())
-                self.clock = r.ts
-            else:
-                self.clock = r.ts if not self.sim or self.clock is None else max(self.clock, r.ts)
-                self.sim = True
+                if not self.newest:
+                    self.clock = time.time()
+                r = replace(r, ts=self.clock)
+            elif own_ts > shared:  # beside a report from a minute ahead, the others at its station would look silent
+                r = replace(r, ts=shared)
             accepted += 1
             self._reading(r, b, own_ts, wall)
         self.changed = self.changed or accepted > 0
         return accepted
+
+    def _tell_time(self, reports: list[Report]) -> None:
+        """The newest swap battery tells the time, but never more than a minute ahead of the second newest.
+
+        So one wrong clock moves nothing. After a gap in the feed all of them jump together, and that is the time.
+        """
+        told: dict[str, float] = {}
+        for r in reports:
+            if r.source == "sim":
+                told[r.battery] = max(r.ts, told.get(r.battery, r.ts))
+        if not told:
+            return
+        known = len(self.newest)
+        self.newest = dict(nlargest(2, (self.newest | told).items(), key=itemgetter(1)))
+        first, *second = self.newest.values()
+        if second:
+            first = min(first, second[0] + AHEAD_S)
+        elif known and first - self.clock > JUMP_S and self.odd < JUMPS:
+            self.odd += 1
+            return
+        self.odd = 0
+        # The time before the first two batteries was that of a laptop or of one battery: it does not count.
+        self.clock = max(self.clock, first) if known == len(self.newest) else first
 
     def _reading(self, r: Report, b: Battery | None, own_ts: float, wall: float) -> None:
         reading = read(r, r.ts, self.rate)
@@ -263,7 +293,7 @@ class Engine:
         else:
             old, before, was_hot = b.report.station, b.reading.status, (b.report.temp_c or 0) >= HOT_C
             if before is reading.status is Status.CHARGING and r.source == "sim" and r.soc <= 0.8:
-                self.drivers.learn_speed((r.soc - b.report.soc) / (r.ts - b.report.ts) * 3600)
+                self.drivers.learn_speed((r.soc - b.report.soc) / (own_ts - b.own_ts) * 3600)
             b.report, b.reading, b.own_ts, b.wall = r, reading, own_ts, wall
         site = self.sites[r.station] if r.station is not None else None
         if old != r.station:
@@ -309,7 +339,7 @@ class Engine:
         """The full rate is not in the asset register: take the middle of what batteries below 0.8 have shown."""
         shown = [a for a in amps if a > 1.0]
         if len(shown) >= IN_A_ROW:
-            self.rate = statistics.median(shown)
+            self.rate = max(RATE_MIN_A, statistics.median(shown))
 
     # The loop --------------------------------------------------------------------------------------------------
 

@@ -1,12 +1,13 @@
 """What the independent review found, one part for each number of its list. Each test failed before its fix."""
 
+from dataclasses import replace
 from functools import partial
 
 import pytest
 from feeder import Shop
 from test_engine import NO, broken_socket, script
 
-from theek.types import Claim, Step
+from theek.types import Claim, Report, Step
 
 MAIN = Step("RESET", ("main",))
 
@@ -119,3 +120,142 @@ def test_7_five_silent_minutes_after_a_breaker_step_a_person_takes_over(monkeypa
     shop.run(1)
     assert shop.case.state == "human" and shop.step is None and asked(shop.case) == 1
     assert "only once" in shop.case.trace[-1]["text_en"]
+
+
+# 2 One battery cannot push the clock of the room ----------------------------------------------------------------------
+
+
+def one(shop, ahead, battery="B-0099", **kw):
+    return shop.engine.take([Report(battery, "T1", shop.t + ahead, 0.4, 0.0, 52.0, 30.0, **kw)])
+
+
+@pytest.mark.parametrize("ahead", [121, 1800, 7200, 10 * 365 * 86400])
+def test_2_a_report_from_the_future_is_dropped_and_delays_no_case(ahead):
+    shop = Shop().run(10)
+    shop.shelf["B-0099"], shop.soc["B-0099"] = "T1", 0.4
+    shop.run(1)
+    assert one(shop, ahead) == 0 and shop.engine.dropped == {"jump": 1}
+    shop.dead.add(("T1", 2))
+    shop.run(3)
+    assert shop.case is not None and shop.engine.dropped == {"jump": 1}  # its own next report was taken too
+
+
+def test_2_a_minute_ahead_is_taken_and_more_is_not():
+    shop = Shop().run(2)
+    assert one(shop, 120) == 1  # the clock follows for a minute, and the report may be a minute ahead of it
+    assert shop.engine.clock == shop.t + 60
+    assert one(shop, 121, "B-0098") == 1  # now two say that it is so late
+    assert shop.engine.clock == shop.t + 121
+
+
+@pytest.mark.parametrize("ahead", [30, 60, 90, 120, 700])
+def test_2_a_clock_that_is_always_fast_hides_no_fault(ahead):
+    shop = Shop()
+    shop.shelf["B-0099"], shop.soc["B-0099"] = "T1", 0.4
+    real = shop.reports
+    shop.reports = lambda: [replace(r, ts=r.ts + ahead * (r.battery == "B-0099")) for r in real()]
+    shop.run(10)
+    assert shop.case is None and shop.site.line.silent == 0
+    shop.dead = {("T1", n) for n in (1, 2, 3, 4)}
+    shop.run(3)
+    assert shop.case.opened_by == "batteries" and len(shop.case.stopped) == 4
+
+
+@pytest.mark.parametrize("ahead", [45, 60, 90, 120])
+def test_2_a_clock_that_is_a_little_fast_opens_no_false_case_and_does_not_hinder_the_proof(ahead):
+    """Beside its reports those of all others looked old, so eleven good sockets counted as idle."""
+    shop = Shop("city")
+    real = shop.reports
+    shop.reports = lambda: [replace(r, ts=r.ts + ahead * (r.battery == "B-0002")) for r in real()]
+    for n in range(8):
+        shop.shelf[f"W-{n}"], shop.soc[f"W-{n}"] = "S01", 0.4
+    shop.run(40)
+    assert shop.site.line.drawing == 12 and shop.case is None
+    shop.dark = {"S01"}
+    shop.run(8)
+    shop.dark = set()
+    shop.run(8)
+    assert shop.case.state == "watching"
+
+
+@pytest.mark.parametrize("alone", [True, False])
+def test_2_the_very_first_report_may_be_from_the_future(alone):
+    shop = Shop()
+    if alone:
+        one(shop, 10 * 365 * 86400)
+    else:
+        real = shop.reports
+        shop.reports = lambda: [Report("B-0099", "T1", shop.t + 10 * 365 * 86400, 0.4, 10.0), *real()]
+        shop.run(1)
+        shop.reports = real
+    shop.run(10)
+    shop.dead.add(("T1", 2))
+    shop.run(3)
+    assert shop.case is not None and shop.engine.dropped["late"] == 0
+
+
+def test_2_after_a_gap_all_batteries_jump_together_and_nothing_is_lost():
+    shop = Shop().run(4)
+    shop.t += 5 * 3600
+    shop.run(1)
+    assert shop.engine.clock == shop.t and not shop.engine.dropped
+    shop.t += 5 * 3600  # and if each one posts for itself, only the first of them has to say it twice
+    shop.t += 30
+    assert [shop.engine.take([r]) for r in shop.reports()] == [0, 1, 1, 1]
+    assert shop.engine.clock == shop.t
+
+
+def test_2_a_long_batch_in_order_is_old_news_but_not_late():
+    shop, batch = Shop().run(4), []
+    for _ in range(100):
+        shop.t += 30
+        batch += shop.reports()
+    assert shop.engine.take(batch) == 400 and shop.engine.clock == shop.t
+
+
+def test_2_no_battery_closes_a_watch_alone():
+    shop = broken_socket()
+    shop.dead.clear()
+    shop.run(3)
+    case, start = shop.case, shop.engine.clock
+    assert case.state == "watching"
+    for n in range(1, 100):
+        one(shop, n * 3590)
+        shop.engine.tick()
+    assert case.state == "watching" and shop.engine.clock <= start + 60
+
+
+def test_2_a_room_with_one_battery_goes_by_its_clock_and_a_jump_must_repeat_itself():
+    shop = Shop()
+    assert one(shop, 0) == one(shop, 3000) == 1 and shop.engine.clock == shop.t + 3000
+    assert [one(shop, 9000 + n) for n in range(12)] == [0] * 10 + [1, 1]
+    assert shop.engine.clock == shop.t + 9011
+
+
+# 3 One room cannot block the others -----------------------------------------------------------------------------------
+
+
+def test_3_a_station_knows_two_and_a_half_batteries_for_each_socket():
+    shop = Shop("city").run(2)
+    more = [Report(f"C-{n}", "S01", shop.t, 0.4, 4.0, 52.0, 30.0) for n in range(100)]
+    assert shop.engine.take(more) == 18 and len(shop.site.batteries) == 30
+    assert shop.engine.dropped["too_many"] == 82
+    guest = Report("B-0013", "S01", shop.t + 30, 0.4, 10.0, 52.0, 30.0)  # known at the next station
+    assert shop.engine.take([guest]) == 0
+    shop.extra["B-0001"] = {"station": None}  # one leaves
+    shop.run(1)
+    assert shop.engine.take([replace(guest, ts=shop.t + 1)]) == 1 and "B-0013" in shop.site.batteries
+
+
+# 14 The full rate -----------------------------------------------------------------------------------------------------
+
+
+def test_14_a_room_where_all_draw_little_does_not_take_that_for_the_full_rate():
+    shop = Shop()
+    shop.extra = {b: {"current_a": 3.0} for b in shop.place.values()}
+    shop.run(25)
+    assert shop.engine.rate == 7.0
+    assert shop.site.line.drawing == 0 and shop.case is not None  # all of them are weak
+    other = Shop()
+    other.extra = {b: {"current_a": 8.0} for b in other.place.values()}
+    assert other.run(1).engine.rate == 8.0  # but a slower charger is learned

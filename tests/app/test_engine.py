@@ -96,7 +96,7 @@ def test_late_reports_are_dropped_and_counted():
 def test_one_report_from_the_future_is_dropped_but_a_new_time_is_believed_in_the_end():
     shop = Shop().run(4)
     assert shop.engine.take([Report("B-0001", "T1", shop.t + 7200, 0.4, 10.0)]) == 0
-    assert shop.engine.clock == shop.t
+    assert shop.engine.clock == shop.t + 60  # as far as one battery can move it
     shop.t += 7200
     shop.run(4)
     assert shop.engine.clock == shop.t
