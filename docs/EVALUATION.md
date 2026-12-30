@@ -14,7 +14,9 @@ Same detection, same inference, same fixed order of steps (`docs/spec/fixed_orde
 - **Word:** the outcome of a step is what the partner says.
 - **Current:** the outcome of a step is what the battery's current shows.
 
-Partner error 0, 10, 20 and 30 percent. Primary measure: share of cases whose top cause at the end is the true one. For doubles, both must be named. For sealed faults, "unknown" is the right answer. 95 percent intervals by bootstrap over seeds, paired. We claim a gain only where the interval of the difference excludes zero. At 0 percent we expect little or none: an honest partner can still miss a second dead socket.
+- **Word, told:** the same as Word, but the inference is told how often this partner is really right (one minus his error, 0.99 at error 0). Nobody has this number in a real shop. It is the best that an agent can do with words alone, and it is shown beside the comparison so that nobody has to ask whether Word was only badly tuned: in Word and in Current the inference takes every partner to be right eight times in ten, also one who never errs. This arm was added on 30 December 2026, after shares of development seeds had been seen and before the published run. The claim is decided on Word against Current, as below; where the gain against "Word, told" is smaller, the smaller one is quoted beside it.
+
+Partner error 0, 10, 20 and 30 percent. Primary measure: share of cases whose top cause at the end is the true one. For doubles, both must be named. For sealed faults, "unknown" is the right answer. 95 percent intervals by bootstrap over seeds, paired. We claim a gain only where the interval of the difference excludes zero. At 0 percent we expect little: an honest partner can still miss a second dead socket, and Word does not know that he is honest.
 
 ## Shown beside it, always
 Minutes to the last correct belief; cases closed while a socket was still dead; visits; socket-minutes lost until really repaired; unsafe steps sent (must be 0); share of sealed faults given a known cause with more than 0.8.
