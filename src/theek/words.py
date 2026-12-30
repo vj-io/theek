@@ -88,9 +88,10 @@ def _labels() -> dict[str, tuple[str, str]]:
     """Clip name to (Hindi, English) for every label a sentence can start with."""
     out = {f"s{n:02}": (f"{HI_NUMBERS[n]} नंबर वाला सॉकेट", f"Socket {n}") for n in range(1, 13)}
     for n in range(100):
-        # Digit by digit, as people read out a code: "saintalis" and "saintis" sound alike, "chaar saat" does not.
-        tens, unit = divmod(n, 10)
-        out[f"b{n:02}"] = (f"बैटरी {HI_NUMBERS[tens]} {HI_NUMBERS[unit]}", f"Battery {_ONES[tens]} {_ONES[unit]}")
+        # A shop says "zero seven" for battery 07, not "seven". The whole number came back from speech
+        # recognition far more often than digit by digit ("chaar saat"): 60 of 100 against 31.
+        hi = HI_NUMBERS[n] if n > 9 else f"{HI_NUMBERS[0]} {HI_NUMBERS[n]}"
+        out[f"b{n:02}"] = (f"{hi} नंबर बैटरी", f"Battery {n}" if n > 9 else f"Battery zero {_ONES[n]}")
     out["main"] = ("मेन वाला स्विच", "Main switch")
     out["row"] = ("लाइन वाला स्विच", "Row switch")
     for n in (1, 2, 3):

@@ -39,8 +39,8 @@ def test_a_step_as_spoken_with_its_longest_labels_is_at_most_14_words(action):
 def test_say_joins_labels_and_sentence():
     said = words.say(Step("MOVE", ("B-0147", "4")))
     assert said.clips == ("b47", "s04", "move")
-    assert said.hi.startswith("बैटरी चार सात, चार नंबर वाला सॉकेट:")
-    assert said.en.startswith("Battery four seven, Socket 4:")
+    assert said.hi.startswith("सैंतालीस नंबर बैटरी, चार नंबर वाला सॉकेट:")
+    assert said.en.startswith("Battery 47, Socket 4:")
     assert words.say(Step("RESET", ("main",))).clips == ("main", "reset")
     assert words.say(Step("RESET", ("row", "2"))).clips == ("row2", "reset")
     assert words.say(Step("LOOK_BREAKER", ("row",))).clips == ("row", "look_breaker")
