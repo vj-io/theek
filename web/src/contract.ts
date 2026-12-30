@@ -276,7 +276,20 @@ export interface Share {
 }
 export interface Comparison {
   cases: number; // for each mix
-  mixes: { mix: string; points: { error: number; word: Share; current: Share; diff: Share }[] }[];
+  mixes: {
+    mix: string;
+    points: {
+      error: number;
+      word: Share;
+      current: Share;
+      diff: Share; // current less word
+      says: string;
+      told?: Share; // The same agent as "word", but it knows how often this partner is right
+      diff_told?: Share;
+      says_told?: string;
+      closed_dead?: { word: Share; current: Share; diff: Share; says: string }; // Closed while a socket was still dead. diff: word less current
+    }[];
+  }[];
 }
 export interface SideEffects {
   tables: {

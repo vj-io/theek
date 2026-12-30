@@ -27,6 +27,7 @@
   top: 0;
   right: 0;
   padding: 4px 24px;
+  animation: arrive 0.22s ease-out;
 }
 .hero .claim strong {
   font-size: 44px;
@@ -572,4 +573,10 @@ figure svg {
   font-weight: 400;
   font-stretch: 88%;
   color: var(--ink-2);
+}
+/* A projector or a large screen is seen from afar. */
+@media (min-width: 1800px) and (min-height: 950px) {
+  .start {
+    zoom: 1.25;
+  }
 }

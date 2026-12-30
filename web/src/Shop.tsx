@@ -41,9 +41,10 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
     }
   }, [truth]);
 
+  const zoom = () => root.current?.currentCSSZoom ?? 1; // The pointer counts in pixels of the window, styles in zoomed ones
   const here = (x: number, y: number) => {
     const box = root.current!.getBoundingClientRect();
-    spot.current = { x: x - box.left, y: y - box.top };
+    spot.current = { x: (x - box.left) / zoom(), y: (y - box.top) / zoom() };
   };
   const refuse = (at: string, text: string) => setNote((o) => ({ at, text, n: (o?.n ?? 0) + 1, ...spot.current }));
   useEffect(() => {
@@ -91,7 +92,7 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
       setHeld(battery);
       setNote(null);
     }
-    e.currentTarget.style.translate = `${dx}px ${dy}px`;
+    e.currentTarget.style.translate = `${dx / zoom()}px ${dy / zoom()}px`;
     setOver(placeOf(document.elementFromPoint(e.clientX, e.clientY)));
   };
   const up = (e: PointerEvent<HTMLElement>, battery: string) => {

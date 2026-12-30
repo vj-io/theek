@@ -3,7 +3,7 @@ import type { Case, Live, Reply, Said, Step } from "./contract";
 import { DangerSkull, RackPicture, StepPicture } from "./drawings";
 import { clock, type Lang, LangScope, some } from "./lang";
 import { liveUrl, product, Refused, type Stream, useAccess, useStream } from "./live";
-import { Claim, Meter, needle, unheard } from "./Meter";
+import { Claim, Meter, unheard, useNeedle } from "./Meter";
 
 type Words = [hi: string, en: string];
 
@@ -147,6 +147,10 @@ export function Phone({
     // oxlint-disable-next-line react/exhaustive-deps
   }, [hazard]);
 
+  const busy = c && ["working", "verifying"].includes(c.state);
+  const claim = !!busy && (said === c.id || claimed(c));
+  const now = useNeedle(station?.line, c, claim);
+
   const tell = (w: Words) => setReply({ on: moment, w });
   // The pressed button goes away. Without this the keyboard would start again at the top of the page.
   const stay = () => root.current?.focus({ preventScroll: true });
@@ -224,7 +228,7 @@ export function Phone({
     );
   }
   // A dead link: what stands here is old, and no button would reach anybody.
-  if (!station || stream.gone)
+  if (!station || !now || stream.gone)
     return (
       <section className="phone">
         <p className="phone-wait"><Two first={first} w={stream.gone ? [stream.gone.hi, stream.gone.en] : ["स्टेशन से जुड़ रहे हैं।", "Connecting to the station."]} /></p>
@@ -232,8 +236,6 @@ export function Phone({
     );
 
   const waiting = step && answered === step.id;
-  const now = needle(station.line, c);
-  const busy = c && ["working", "verifying"].includes(c.state);
   const view = step && !waiting ? { big: [step.say_hi, step.say_en] as Words, more: undefined } : situation(c, station.line);
   const measured = busy ? c.trace.findLast((x) => x.kind === "measured") : undefined;
   const heard: Words | null = step?.heard && !waiting && !step.say_hi.includes(step.heard) ? [`हमने सुना: “${step.heard}”`, `We heard: “${step.heard}”`] : null;
@@ -242,7 +244,6 @@ export function Phone({
   const numbers = step?.action === "WHERE" ? Array.from({ length: station.line.sockets }, (_, i) => String(i + 1)) : [];
   const taps = [...numbers.map((n) => ({ id: n, hi: n, en: n })), ...(step?.tap.filter((x) => x.id !== "cannot") ?? [])];
   const reported = !unheard(station.line);
-  const claim = !!busy && (said === c.id || claimed(c));
   return (
     <section className="phone" lang={first} ref={root} tabIndex={-1} aria-label={both([`पार्टनर का फ़ोन, ${station.name}`, `Partner's phone, ${station.name}`])[0]}>
       <header className="phone-top">
@@ -263,7 +264,7 @@ export function Phone({
         </p>
       )}
       <div className="phone-body">
-        <div className="phone-saw" aria-live="polite">{saw && <><strong lang={langs[0]}>{both(saw)[0]}</strong> {!heard && <span className="second small" lang={langs[1]}>{both(saw)[1]}</span>}</>}</div>
+        <div className="phone-saw" aria-live="polite">{saw && <><strong lang={langs[0]}>{both(saw)[0]}</strong> {!heard && <p className="second small" lang={langs[1]}>{both(saw)[1]}</p>}</>}</div>
         <div className="phone-picture">
           {step && !waiting ? <StepPicture step={step} /> : <RackPicture sockets={station.line.sockets} missing={busy ? c.affected : []} />}
           {step && !waiting && (

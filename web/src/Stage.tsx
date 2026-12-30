@@ -4,9 +4,9 @@ import type { Case, Fault, Live, Room, RobotSaid, Step } from "./contract";
 import { StreamLine } from "./Control";
 import { Rickshaw } from "./drawings";
 import { Causes, Options, ProofTable, TechnicianLine, TraceList } from "./Knows";
-import { clock, LangButton, short, useLang } from "./lang";
+import { causeName, clock, LangButton, short, useLang } from "./lang";
 import { liveUrl, product, type Refused, useRoom, useStream, useTell, useTruth, world } from "./live";
-import { Claim, Meter, needle, unheard } from "./Meter";
+import { Claim, Meter, unheard, useNeedle } from "./Meter";
 import { claimed, openCase, Phone } from "./Phone";
 import { Shop } from "./Shop";
 
@@ -131,6 +131,9 @@ function Table({ room, own }: { room: Room; own: ReturnType<typeof useRoom> }) {
   const busy = !!c && !["watching", "closed"].includes(c.state);
   const claim = busy && c.state !== "hazard" && (said === c.id || claimed(c));
 
+  const flow = useNeedle(line, c, claim);
+  const top = c?.belief.filter((b) => b.cause !== "UNKNOWN").sort((a, b) => b.p - a.p)[0];
+
   // The clock belongs to the room, so this page shows it and does not set it on its own, with one exception: while a
   // question waits for the judge, time runs at 1. Then the speed that was found comes back. It also runs on while the
   // batteries report what his hands did: a delay and three reports, or as long as a socket is on its way to its proof.
@@ -190,7 +193,6 @@ function Table({ room, own }: { room: Room; own: ReturnType<typeof useRoom> }) {
   const proven = (k?: Case | null) => k?.state === "watching" || k?.state === "closed";
   const hint = guide === "done" ? 0 : !guided ? (real?.faults.length ? 2 : 1) : proven(guided) ? 5 : mended || claimed(guided) || said === guided.id ? 4 : 3;
   const last = c ?? state?.cases.findLast((k) => k.station === id); // openCase leaves out the closed ones
-  const flow = line && needle(line, c);
   // The last messages first, then those who simply come.
   const told = useTell(code, !!base, state?.drivers).filter((x) => x.from === id && x.decision.kind !== "keep");
   const coming = state?.drivers.filter((d) => d.heading === id && d.decision?.kind === "keep" && !told.some((x) => x.driver === d.id)) ?? [];
@@ -276,7 +278,7 @@ function Table({ room, own }: { room: Room; own: ReturnType<typeof useRoom> }) {
             <div role="status">{proven(last) && <strong className="proven">{t("Closed by the current", "करंट ने बंद किया")}</strong>}</div>
           </div>
           {flow && <Meter {...flow} label={t("Current that flows, of the current that should", "जितना करंट चाहिए, उसमें से कितना है")} />}
-          {flow && (
+          {flow && line && (
             <p className="scope">
               <strong>
                 {!flow.sockets
@@ -285,23 +287,15 @@ function Table({ room, own }: { room: Room; own: ReturnType<typeof useRoom> }) {
                     ? t(`${flow.of} ${flow.of > 1 ? "sockets" : "socket"} with a fault`, `${flow.of} बिगड़े सॉकेट`)
                     : t(`${flow.of > 1 ? "Sockets" : "Socket"} ${flow.sockets.join(", ")}`, `सॉकेट ${flow.sockets.join(", ")}`)}
               </strong>
-              <span className="second">{unheard(line) ? t("Waiting for the batteries.", "बैटरियों की रिपोर्ट का इंतज़ार है।") : t(`Current in ${line.drawing} of ${Math.min(line.sockets, line.wanting)} sockets`, `${Math.min(line.sockets, line.wanting)} में से ${line.drawing} सॉकेट में करंट`)}</span>
+              <span className="second">{unheard(line) ? t("Waiting for the batteries.", "बैटरियों की रिपोर्ट का इंतज़ार है।") : flow.sockets && t(`Current in ${line.drawing} of ${Math.min(line.sockets, line.wanting)} sockets`, `${Math.min(line.sockets, line.wanting)} में से ${line.drawing} सॉकेट में करंट`)}</span>
             </p>
           )}
-          <div className="told">
-            <h3>{t("Drivers told", "ड्राइवरों को संदेश")}</h3>
-            {drivers.length === 0 && <p className="second small">{t("Nobody is on the way.", "कोई रास्ते में नहीं।")}</p>}
-            <ul>
-              {drivers.map((d) => (
-                <li key={d.key}>
-                  <svg viewBox="0 0 60 42" aria-hidden="true"><Rickshaw /></svg>
-                  <span>{d.driver}</span>
-                  <b>{d.decision.kind === "keep" ? t("come", "आइए") : d.decision.kind === "hold" ? t("a pair is held", "जोड़ी रखी है") : t(`go to ${state!.stations.find((s) => s.id === d.decision.station)?.name}`, `${state!.stations.find((s) => s.id === d.decision.station)?.name} जाइए`)}{!d.follows && t(", but does not listen", ", पर नहीं मान रहे")}</b>
-                </li>
-              ))}
-            </ul>
-            <a href={pageLink("map")}>{t("See them on the map", "नक्शे पर देखिए")}</a>
-          </div>
+          {top && (
+            <div className="thinks">
+              <h3>{t("Theek thinks", "Theek का अनुमान")}</h3>
+              <p>{top.p < 0.5 ? t("Theek is not sure yet", "Theek को अभी पक्का नहीं") : `${causeName(top.cause, t)}, ${Math.round(top.p * 100)}%`}</p>
+            </div>
+          )}
           {state && (
             <p className="time">
               {t("Station time", "स्टेशन का समय")} <b>{clock(state.clock)}</b>,{" "}
@@ -325,31 +319,47 @@ function Table({ room, own }: { room: Room; own: ReturnType<typeof useRoom> }) {
           <a href={pageLink("control", code, tokens.control)}>{t("Control room", "कंट्रोल रूम")}</a>
           {c?.technician && <a href={pageLink("technician", code, tokens.technician, c.id)}>{t("The technician's page", "तकनीशियन का पेज")}</a>}
         </div>
-        {!c ? (
-          <p className="second">{!line || unheard(line) ? t("Waiting for the batteries.", "बैटरियों की रिपोर्ट का इंतज़ार है।") : t("Every battery that has room draws current. There is no case.", "जिन बैटरियों में जगह है, सब में करंट है। कोई केस नहीं।")}</p>
-        ) : (
-          <div className="knows-grid">
-            <div>
-              <h3>{t("Likely causes", "संभावित कारण")}</h3>
-              <Causes c={c} />
-              <div className="gap"><ProofTable c={c} /></div>
-            </div>
-            <div>
-              <h3>{t("Every step and its reason", "हर काम और उसकी वजह")}</h3>
-              <TraceList trace={c.trace} />
-            </div>
-            <div>
-              <Options c={c} />
-              <TechnicianLine c={c} />
-              {c.technician && ["sent", "arrived"].includes(c.technician.state) && (
-                <button className="rocker" onClick={() => run(world(`/rooms/${code}/repair`, { station: id }).then(() => product(`/rooms/${code}/technician/${c.id}`, tokens.technician, { event: "done" })))}>
-                  {t("Let the technician repair it now", "तकनीशियन से अभी ठीक कराइए")}
-                </button>
-              )}
-              {c.state === "hazard" && <button className="rocker" onClick={() => run(product(`/rooms/${code}/control/${c.id}`, tokens.control, { event: "lift_hazard" }))}>{t("As the control room: lift the danger", "कंट्रोल रूम बनकर: ख़तरा हटाइए")}</button>}
+        <div className="knows-grid">
+          {!c ? (
+            <p className="second no-case">{!line || unheard(line) ? t("Waiting for the batteries.", "बैटरियों की रिपोर्ट का इंतज़ार है।") : t("Every battery that has room draws current. There is no case.", "जिन बैटरियों में जगह है, सब में करंट है। कोई केस नहीं।")}</p>
+          ) : (
+            <>
+              <div>
+                <h3>{t("Likely causes", "संभावित कारण")}</h3>
+                <Causes c={c} />
+                <div className="gap"><ProofTable c={c} /></div>
+              </div>
+              <div>
+                <h3>{t("Every step and its reason", "हर काम और उसकी वजह")}</h3>
+                <TraceList trace={c.trace} />
+              </div>
+            </>
+          )}
+          <div>
+            {c && <Options c={c} />}
+            {c && <TechnicianLine c={c} />}
+            {c?.technician && ["sent", "arrived"].includes(c.technician.state) && (
+              <button className="rocker" onClick={() => run(world(`/rooms/${code}/repair`, { station: id }).then(() => product(`/rooms/${code}/technician/${c.id}`, tokens.technician, { event: "done" })))}>
+                {t("Let the technician repair it now", "तकनीशियन से अभी ठीक कराइए")}
+              </button>
+            )}
+            {c?.state === "hazard" && <button className="rocker" onClick={() => run(product(`/rooms/${code}/control/${c.id}`, tokens.control, { event: "lift_hazard" }))}>{t("As the control room: lift the danger", "कंट्रोल रूम बनकर: ख़तरा हटाइए")}</button>}
+            <div className="told">
+              <h3>{t("Drivers told", "ड्राइवरों को संदेश")}</h3>
+              {drivers.length === 0 && <p className="second small">{t("Nobody is on the way.", "कोई रास्ते में नहीं।")}</p>}
+              <ul>
+                {drivers.map((d) => (
+                  <li key={d.key}>
+                    <svg viewBox="0 0 60 42" aria-hidden="true"><Rickshaw /></svg>
+                    <span>{d.driver}</span>
+                    <b>{d.decision.kind === "keep" ? t("come", "आइए") : d.decision.kind === "hold" ? t("a pair is held", "जोड़ी रखी है") : t(`go to ${state!.stations.find((s) => s.id === d.decision.station)?.name}`, `${state!.stations.find((s) => s.id === d.decision.station)?.name} जाइए`)}{!d.follows && t(", but does not listen", ", पर नहीं मान रहे")}</b>
+                  </li>
+                ))}
+              </ul>
+              <a href={pageLink("map")}>{t("See them on the map", "नक्शे पर देखिए")}</a>
             </div>
           </div>
-        )}
+        </div>
       </section>
     </div>
   );

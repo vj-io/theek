@@ -78,6 +78,8 @@ for (const [lang, [drop, lie, truth, end, closed, lever, hide]] of Object.entrie
     await expect(big).toHaveText(truth!);
     await expect(page.locator(".phone-saw")).not.toBeEmpty();
     await fits();
+    expect(await page.locator(".phone-say .say").evaluate((e) => getComputedStyle(e).fontSize)).toBe("30px");
+    await expect(page.locator(".thinks p")).toHaveText(lang === "en" ? /^Main breaker down, \d\d%$/ : /^मेन ब्रेकर गिरा, \d\d%$/);
     expect(Date.now() - start).toBeLessThan(60_000);
     await expect(page.getByRole("meter").filter({ visible: true })).toHaveCount(1); // One needle, and it did not move
     await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", "0");
@@ -92,6 +94,77 @@ for (const [lang, [drop, lie, truth, end, closed, lever, hide]] of Object.entrie
     await expect(page.getByRole("button", { name: hide })).toBeVisible();
     for (const x of await extra.all()) await expect(x).toBeVisible();
   });
+
+test("the scale of the needle does not jump while his word hangs over it", async ({ page, request }) => {
+  const room = await makeRoom(request);
+  await openStage(page, room);
+  const needle = page.getByRole("region", { name: "What the batteries measure" }).getByRole("meter");
+  await room.pull();
+  await expect(page.locator(".answers.rack")).toBeVisible();
+  await expect(page.locator(".thinks p")).toHaveText("Theek is not sure yet"); // One battery of nine
+  await page.getByRole("button", { name: FINE }).click();
+  await expect(page.locator(".middle .claim")).toBeVisible();
+  const scale = await needle.getAttribute("aria-valuemax");
+  expect(Number(scale)).toBeGreaterThan(1);
+  await answerHonestly(page, room, "smoke"); // Now the socket is known
+  await page.waitForTimeout(500);
+  await expect(needle).toHaveAttribute("aria-valuemax", scale!);
+  await page.reload(); // Without the memory of this page the needle shows the one socket
+  await expect(needle).toHaveAttribute("aria-valuetext", "0 of 1");
+});
+
+test("the stage makes a room in which every socket of the first shop charges", async ({ page }) => {
+  await page.goto("#/stage");
+  await expect(page.locator(".middle .meter")).toContainText("of 12 sockets", { timeout: 15_000 });
+  await expect(page.locator(".bay-empty")).toHaveCount(0);
+});
+
+test("on a projector everything is larger, and a battery stays under the finger", async ({ page, request }) => {
+  const room = await makeRoom(request);
+  await room.clock({ paused: true });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await openStage(page, room);
+  expect(await page.locator(".stage").evaluate((e) => e.currentCSSZoom)).toBe(1.25);
+  const box = page.locator(`[data-battery$="${room.busy[0]!.battery}"]`);
+  const mid = async (l: Locator) => l.boundingBox().then((b) => [b!.x + b!.width / 2, b!.y + b!.height / 2] as const);
+  const bay = await mid(page.locator(`[data-drop="${room.empty}"]`));
+  await page.mouse.move(...(await mid(box)));
+  await page.mouse.down();
+  await page.mouse.move(...bay, { steps: 5 });
+  const at = await mid(box);
+  expect(Math.hypot(at[0] - bay[0], at[1] - bay[1])).toBeLessThan(8);
+  await page.mouse.up();
+  await expect.poll(async () => (await room.look()).sockets[room.empty - 1]!.battery?.slice(-2)).toBe(room.busy[0]!.battery);
+  const left = page.locator(`[data-drop="${room.busy[0]!.n}"]`);
+  await expect(left.locator(".bay-empty")).toBeVisible();
+  const empty = await mid(left);
+  await page.mouse.click(...empty); // Refused: nothing is in the hand
+  const note = (await page.locator(".refusal").boundingBox())!;
+  expect(Math.abs(note.y - empty[1])).toBeLessThan(40);
+  expect(note.x).toBeLessThan(empty[0]);
+  expect(note.x + note.width).toBeGreaterThan(empty[0]);
+});
+
+test("the options say what the others would cost more, and only the first four are open", async ({ page, request }) => {
+  const room = await makeRoom(request);
+  await openStage(page, room);
+  await room.pull();
+  await answerHonestly(page, room, "smoke");
+  const rows = page.locator(".options > table tr");
+  await expect(rows).toHaveCount(4);
+  const costs = await rows.locator("td").allTextContents();
+  expect(costs[0]).toMatch(/^(best|chosen)$/);
+  for (const x of costs.slice(1)) expect(x).toMatch(costs[0] === "best" ? /^\+[\d.]+ min$/ : /^[+−][\d.]+ min$/);
+  if (costs[0] === "chosen") expect(costs.join()).toContain("−"); // Then a cheaper one stands beside it
+  const more = page.locator(".options details");
+  await expect(more.locator("tr").first()).toBeHidden();
+  await more.getByText("More").click();
+  await expect(more.locator("tr").first()).toBeVisible();
+  // The proof comes before the options, in the order in which they are read
+  expect(await page.locator(".knows-grid").evaluate((e) => !!(e.querySelector(".proof")!.compareDocumentPosition(e.querySelector(".options")!) & 4))).toBe(true);
+  await expect(page.locator(".proof")).toContainText("not proven yet");
+  await expect(page.locator(".proof")).not.toContainText("no battery");
+});
 
 test("the robot partner repairs a fault without a touch", async ({ page, request }) => {
   const room = await makeRoom(request);
@@ -275,7 +348,7 @@ test("a QR code only where another phone can follow it", async ({ page, request 
   const other = await chromium.launch({ args: ["--host-resolver-rules=MAP theek.test 127.0.0.1"] });
   try {
     const far = await other.newPage({ baseURL: base.replace("localhost", "theek.test") });
-    await far.addInitScript((r) => sessionStorage.setItem("theek-room-city", r), JSON.stringify(room));
+    await far.addInitScript((r) => (sessionStorage.setItem("theek-room-city", r), sessionStorage.setItem("theek-guide", "done")), JSON.stringify(room));
     await far.goto("#/stage");
     await far.getByText("Use your own phone for this").click();
     await expect(far.locator(".qr svg")).toBeVisible();

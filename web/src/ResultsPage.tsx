@@ -19,6 +19,12 @@ const ARM: Record<string, [string, string]> = {
   checklist: ["Paper checklist", "काग़ज़ी सूची"],
   technician: ["Always a technician", "हर बार तकनीशियन"],
 };
+/** The service's own words about an interval. */
+const SAYS: Record<string, [string, string]> = {
+  "no difference shown": ["no clear difference", "साफ़ फ़र्क़ नहीं"],
+  "current is better": ["current is better", "करंट बेहतर"],
+  "word is better": ["word is better", "बात बेहतर"],
+};
 const say = (names: Record<string, [string, string]>, key: string, t: T) => (names[key] ? t(...names[key]) : key);
 const File = ({ name }: { name: string }) => <span className="file">results/{name}</span>;
 
@@ -55,6 +61,16 @@ function Panel({ mix, points }: Comparison["mixes"][number]) {
           </g>
         ))}
         {at !== null && <line x1={X(at, n)} x2={X(at, n)} y1={Y(1)} y2={Y(0)} stroke="var(--edge)" />}
+        {p.told && (
+          <g>
+            <polyline points={points.map((q, i) => `${X(i, n)},${Y(q.told!.share)}`).join(" ")} fill="none" stroke="var(--ink)" strokeWidth="1" />
+            <path d={`M${X(n - 1, n) - 2} ${Y(points[n - 1]!.told!.share) + 5}V${Y(0.2)}`} stroke="var(--edge)" strokeWidth="1" />
+            <text textAnchor="end" fontSize="13" fill="var(--ink)">
+              <tspan x="290" y={Y(0.13)}>{t("his word, and we know", "उसकी बात, और पता है")}</tspan>
+              <tspan x="290" y={Y(0.04)}>{t("how reliable he is", "वह कितना सही है")}</tspan>
+            </text>
+          </g>
+        )}
         {series("word", "var(--ink)", "6 5")}
         {series("current", "var(--flow)")}
         {points.map((q, i) => (
@@ -64,13 +80,15 @@ function Panel({ mix, points }: Comparison["mixes"][number]) {
           </g>
         ))}
       </svg>
-      <p className="small">{t(`When the partner is wrong ${pct(p.error)} of the time`, `जब पार्टनर ${pct(p.error)} बार ग़लत हो`)}: <b>{t("current", "करंट")} {span(p.current)}</b>, {t("word", "बात")} {span(p.word)}</p>
+      <p className="small">{t(`When the partner is wrong ${pct(p.error)} of the time`, `जब पार्टनर ${pct(p.error)} बार ग़लत हो`)}: <b>{t("current", "करंट")} {span(p.current)}</b>, {t("word", "बात")} {span(p.word)}: {say(SAYS, p.says, t)}.</p>
+      {p.told && <p className="small">{t("His word, and we know how reliable he is", "उसकी बात, और पता है वह कितना सही है")}: {span(p.told)}: {say(SAYS, p.says_told!, t)}.</p>}
     </figure>
   );
 }
 
 function Main({ data }: { data: Comparison }) {
   const { t } = useLang();
+  const told = data.mixes[0]?.points[0]?.told;
   return (
     <section>
       <h2>{t("How often the right cause was found", "सही कारण कितनी बार मिला")}</h2>
@@ -84,18 +102,39 @@ function Main({ data }: { data: Comparison }) {
       <div className="wide-table" tabIndex={0} role="region" aria-label={t("Right cause, all numbers", "सही कारण, सब संख्याएँ")}>
         <table>
           <caption>{t("The same numbers", "यही संख्याएँ")} <File name="comparison.json" /></caption>
-          <thead><tr><th scope="col">{t("Fault mix", "ख़राबियों का मेल")}</th><th scope="col">{t("Partner wrong", "पार्टनर ग़लत")}</th><th scope="col">{say(ARM, "word", t)}</th><th scope="col">{say(ARM, "current", t)}</th><th scope="col">{t("Difference, points", "फ़र्क़, अंक")}</th></tr></thead>
+          <thead><tr><th scope="col">{t("Fault mix", "ख़राबियों का मेल")}</th><th scope="col">{t("Partner wrong", "पार्टनर ग़लत")}</th><th scope="col">{say(ARM, "word", t)}</th><th scope="col">{say(ARM, "current", t)}</th><th scope="col">{t("Difference, points", "फ़र्क़, अंक")}</th>{told && <><th scope="col">{t("Word, reliability known", "बात, भरोसा पता है")}</th><th scope="col">{t("Difference, points", "फ़र्क़, अंक")}</th></>}</tr></thead>
           <tbody>
             {data.mixes.flatMap((m) => m.points.map((p, i) => (
               <tr key={m.mix + p.error}>
                 <th scope="row">{i === 0 ? say(MIX, m.mix, t) : <span className="sr">{say(MIX, m.mix, t)}</span>}</th>
                 <td>{pct(p.error)}</td><td>{span(p.word)}</td><td>{span(p.current)}</td>
-                <td>{gain(p.diff)}{p.diff.lo <= 0 && p.diff.hi >= 0 && ` ${t("no clear difference", "साफ़ फ़र्क़ नहीं")}`}</td>
+                <td>{gain(p.diff)}, {say(SAYS, p.says, t)}</td>
+                {p.told && <><td>{span(p.told)}</td><td>{gain(p.diff_told!)}, {say(SAYS, p.says_told!, t)}</td></>}
               </tr>
             )))}
           </tbody>
         </table>
       </div>
+      {data.mixes[0]?.points[0]?.closed_dead && (
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        <div className="wide-table" tabIndex={0} role="region" aria-label={t("Closed while a socket was still dead", "सॉकेट बंद था, फिर भी केस बंद हुआ")}>
+          <h2>{t("Closed while a socket was still dead", "सॉकेट बंद था, फिर भी केस बंद हुआ")}</h2>
+          <p className="note">{t("Is the station really back? This is the share of cases that were closed too early. Lower is better.", "क्या स्टेशन सच में चल पड़ा? यह उन केसों का हिस्सा है जो समय से पहले बंद हुए। कम बेहतर है।")}</p>
+          <table>
+            <caption><File name="comparison.json" /></caption>
+            <thead><tr><th scope="col">{t("Fault mix", "ख़राबियों का मेल")}</th><th scope="col">{t("Partner wrong", "पार्टनर ग़लत")}</th><th scope="col">{say(ARM, "word", t)}</th><th scope="col">{say(ARM, "current", t)}</th><th scope="col">{t("Fewer, points", "कितने कम, अंक")}</th></tr></thead>
+            <tbody>
+              {data.mixes.flatMap((m) => m.points.map((p, i) => p.closed_dead && (
+                <tr key={m.mix + p.error}>
+                  <th scope="row">{i === 0 ? say(MIX, m.mix, t) : <span className="sr">{say(MIX, m.mix, t)}</span>}</th>
+                  <td>{pct(p.error)}</td><td>{span(p.closed_dead.word)}</td><td>{span(p.closed_dead.current)}</td>
+                  <td>{gain(p.closed_dead.diff)}, {say(SAYS, p.closed_dead.says, t)}</td>
+                </tr>
+              )))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }
@@ -164,6 +203,7 @@ export function ResultsPage() {
     const w = r?.[file as "words-third-rules.json"];
     return w ? [{ file, name, w }] : [];
   });
+  const some = !!load || words.length > 0;
   const sample = r?.["comparison.json"]?.sample;
   const FORM = { deva: t("Hindi", "हिन्दी"), latin: t("Hindi in Latin letters", "रोमन अक्षरों में हिन्दी"), en: t("English", "अंग्रेज़ी"), mix: t("Mixed", "मिली-जुली") };
   const forms = (file: string, name: string, w: WordsTest) => (
@@ -185,8 +225,8 @@ export function ResultsPage() {
         {error && <p role="alert">{t(error.en, error.hi)}</p>}
         {r && !v && (
           <section>
-            <h2 className="wide results-head">{load || words.length > 0 ? t("The main comparison has not been run yet", "मुख्य तुलना अभी नहीं हुई है") : t("No run has been stored yet", "अभी कोई नतीजा नहीं है")}</h2>
-            <p>{t("This page fills itself from the folder results/ after each evaluation run.", "हर जाँच के बाद यह पेज results/ फ़ोल्डर से ख़ुद भर जाता है।")}</p>
+            <h2 className="wide results-head">{some ? t("What we measured so far", "अब तक क्या मापा गया") : t("No run has been stored yet", "अभी कोई नतीजा नहीं है")}</h2>
+            {!some && <p>{t("This page fills itself from the folder results/ after each evaluation run.", "हर जाँच के बाद यह पेज results/ फ़ोल्डर से ख़ुद भर जाता है।")}</p>}
           </section>
         )}
         {v && (
@@ -220,6 +260,7 @@ export function ResultsPage() {
             </div>
           </section>
         )}
+        {!v && some && <p>{t("The main comparison has not been run yet.", "मुख्य तुलना अभी नहीं हुई है।")}</p>}
       </main>
     </>
   );

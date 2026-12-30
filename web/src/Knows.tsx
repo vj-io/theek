@@ -22,13 +22,20 @@ export function Options({ c }: { c: Case }) {
   const { t } = useLang();
   // The chosen one, then the others as they come: cheapest first
   const options = (c.trace.findLast((x) => x.options.length > 0)?.options ?? []).toSorted((a, b) => Number(b.chosen) - Number(a.chosen));
-  if (options.length === 0) return null;
+  const best = options[0];
+  if (!best) return null;
+  /** Against the chosen one. A cheaper one may stand here too: safety or a rule decided against it. */
+  const more = (o: Option) => {
+    const d = o.cost_min - best.cost_min;
+    return `${d < 0 ? "−" : "+"}${Math.abs(d).toFixed(Math.abs(d) < 1 && d !== 0 ? 1 : 0)} ${t("min", "मिनट")}`;
+  };
+  const cheapest = options.every((o) => o.cost_min >= best.cost_min);
   const rows = (list: Option[]) => (
     <tbody>
       {list.map((o) => (
         <tr key={o.action} className={o.chosen ? "chosen" : undefined}>
-          <th scope="row">{actionName(o.action, t)}{o.chosen && <span className="sr"> {t("(chosen)", "(चुना गया)")}</span>}</th>
-          <td>{o.cost_min.toFixed(1)} {t("min", "मिनट")}</td>
+          <th scope="row">{actionName(o.action, t)}</th>
+          <td>{o !== best ? more(o) : cheapest ? t("best", "सबसे अच्छा") : t("chosen", "चुना गया")}</td>
         </tr>
       ))}
     </tbody>
@@ -37,12 +44,12 @@ export function Options({ c }: { c: Case }) {
     <div className="options">
       <table>
         <caption>{t("Next step, by expected minutes lost", "अगला काम, अनुमानित मिनट के हिसाब से")}</caption>
-        {rows(options.slice(0, 5))}
+        {rows(options.slice(0, 4))}
       </table>
-      {options.length > 5 && (
+      {options.length > 4 && (
         <details>
-          <summary>{t(`${options.length - 5} more`, `${options.length - 5} और`)}</summary>
-          <table>{rows(options.slice(5))}</table>
+          <summary>{t("More", "और")}</summary>
+          <table>{rows(options.slice(4))}</table>
         </details>
       )}
     </div>

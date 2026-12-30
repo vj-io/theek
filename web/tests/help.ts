@@ -25,7 +25,7 @@ export async function makeRoom(request: APIRequestContext, kind: Room["kind"] = 
       for await (const part of res.body!.pipeThrough(new TextDecoderStream())) {
         const all = (text + part).split("\n\n");
         text = all.pop()!;
-        const found = all.map((x) => JSON.parse(x.slice(5)) as T).find(fits);
+        const found = all.filter((x) => x.startsWith("data:")).map((x) => JSON.parse(x.slice(5)) as T).find(fits);
         if (found) return found;
       }
       throw new Error(`${url} ended`);

@@ -19,9 +19,9 @@ export function TechnicianPage({ args: [code, token, id] }: { args: string[] }) 
   const known = !!top && top.p > (c.unknown_p ?? 0);
   const send = (event: string) => void product(`/rooms/${access.code}/technician/${c!.id}`, access.token, { event }).then(() => setError(null), setError);
   // Where the visit stands, and what he can still report: the service refuses everything else.
-  const working = !!c && !["hazard", "watching", "closed"].includes(c.state);
+  const visiting = !!c && !!k && !["hazard", "closed"].includes(c.state) && ["sent", "arrived"].includes(k.state);
   const visit = !c || !k ? "" : c.state === "hazard" ? t("Danger. Touch nothing until the control room lifts it.", "ख़तरा। कंट्रोल रूम के कहने तक कुछ मत छुइए।")
-    : !working ? t("Current is measured again. Nothing is left to do.", "करंट फिर मापा गया। अब कुछ नहीं करना है।")
+    : !visiting && ["watching", "closed"].includes(c.state) ? t("Current is measured again. Nothing is left to do.", "करंट फिर मापा गया। अब कुछ नहीं करना है।")
     : k.state === "sent" ? t(`On the way, about ${some(k.eta_min ?? 0, "minute")}`, `रास्ते में, करीब ${k.eta_min ?? 0} मिनट`)
     : k.state === "arrived" ? t("At the station", "स्टेशन पर")
     : k.state === "done" ? t("Repair reported. Now the current decides.", "मरम्मत बता दी गई। अब करंट बताएगा।")
@@ -64,12 +64,12 @@ export function TechnicianPage({ args: [code, token, id] }: { args: string[] }) 
               </div>
             </div>
             <div className="brief-do">
-              {working && k.state === "sent" && <button className="rocker main" onClick={() => send("arrived")}>{t("I have arrived", "मैं यहाँ हूँ")}</button>}
-              {working && k.state === "arrived" && <button className="rocker main" onClick={() => send("done")}>{t("Repair done", "मरम्मत हो गई")}</button>}
-              {working && ["sent", "arrived"].includes(k.state) && <button className="rocker" onClick={() => send("cannot")}>{t("I cannot repair it", "मरम्मत नहीं हो सकती")}</button>}
+              {visiting && k.state === "sent" && <button className="rocker main" onClick={() => send("arrived")}>{t("I have arrived", "मैं यहाँ हूँ")}</button>}
+              {visiting && k.state === "arrived" && <button className="rocker main" onClick={() => send("done")}>{t("Repair done", "मरम्मत हो गई")}</button>}
+              {visiting && <button className="rocker" onClick={() => send("cannot")}>{t("I cannot repair it", "मरम्मत नहीं हो सकती")}</button>}
               <button className="rocker" onClick={() => window.print()}>{t("Print", "प्रिंट कीजिए")}</button>
             </div>
-            <p className="second">{working && k.state === "arrived" && t("“Repair done” starts the measuring. The case closes when current flows.", "“मरम्मत हो गई” से माप शुरू होता है। केस करंट आने पर बंद होता है।")}</p>
+            <p className="second">{visiting && k.state === "arrived" && t("“Repair done” starts the measuring. The case closes when current flows.", "“मरम्मत हो गई” से माप शुरू होता है। केस करंट आने पर बंद होता है।")}</p>
             {error && <p role="alert">{t(error.en, error.hi)}</p>}
           </>
         )}

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Battery, Plug, Rickshaw, SocketPlate } from "./drawings";
 import { LangButton, useLang } from "./lang";
 import { Claim, Meter } from "./Meter";
@@ -14,6 +14,13 @@ const Line = ({ art, title, children }: { art: ReactNode; title: string; childre
 /** Page: #/ */
 export function StartPage() {
   const { t } = useLang();
+  // The idea, played once: the current stops, somebody says that all is well, the needle stays. Without motion: its end.
+  const [scene, setScene] = useState(() => (matchMedia("(prefers-reduced-motion: reduce)").matches ? 2 : 0));
+  useEffect(() => {
+    if (scene === 2) return;
+    const next = setTimeout(() => setScene(scene + 1), scene === 0 ? 700 : 1200);
+    return () => clearTimeout(next);
+  }, [scene]);
   return (
     <div className="start">
       <header className="top">
@@ -36,7 +43,7 @@ export function StartPage() {
             <a href="#/results">{t("How it was measured", "यह कैसे मापा गया")}</a>
           </div>
           <div>
-            <Meter value={0} of={12} label={t("Sockets with current at the dark station", "बंद स्टेशन के कितने सॉकेट में करंट है")} claim={<Claim />} />
+            <Meter value={scene === 0 ? 12 : 0} of={12} label={t("Sockets with current at the dark station", "बंद स्टेशन के कितने सॉकेट में करंट है")} claim={scene === 2 && <Claim />} />
             <p className="second small">{t("A simulated station: 12 sockets, no current.", "नकली स्टेशन: 12 सॉकेट, करंट कहीं नहीं।")}</p>
           </div>
         </section>

@@ -136,7 +136,7 @@ const SEED = 86;
 export async function makeRoom(kind: Room["kind"], speed: number): Promise<Room> {
   const room = await product<Room>("/rooms", undefined, { kind, speed });
   if (kind === "city" && (await worldAddress()))
-    await world("/rooms", { code: room.code, ingest_token: room.tokens.ingest, seed: SEED, speed, layout: room.layout });
+    await world("/rooms", { code: room.code, ingest_token: room.tokens.ingest, seed: SEED, speed, layout: room.layout, full: true });
   sessionStorage.setItem(KEY(kind), JSON.stringify(room));
   return room;
 }

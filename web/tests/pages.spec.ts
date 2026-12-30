@@ -13,6 +13,34 @@ const battery = (page: Page) =>
   });
 const partner = (r: TestRoom) => `#/partner/${r.code}/${r.id}/${r.tokens.partner}`;
 
+/** Text too small to read, Hindi that a screen reader would read as English, and controls too small for a finger. */
+const roughEdges = () => {
+  const bad = new Set<string>();
+  const hindi = /[\u0900-\u097f]/;
+  let seen = 0;
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const text = texts.currentNode.textContent!.trim();
+    const el = texts.currentNode.parentElement!;
+    if (!text || !el.checkVisibility()) continue;
+    seen++;
+    const drawn = el instanceof SVGGraphicsElement ? el.getScreenCTM()!.a : 1;
+    const px = parseFloat(getComputedStyle(el).fontSize) * drawn;
+    if (px < 11.9) bad.add(`${px.toFixed(1)} px: ${text}`);
+    if (hindi.test(text) && el.closest<HTMLElement>("[lang]")?.lang !== "hi") bad.add(`not marked as Hindi: ${text}`);
+  }
+  for (const el of document.querySelectorAll("[aria-label]"))
+    if (hindi.test(el.ariaLabel!) && el.closest<HTMLElement>("[lang]")?.lang !== "hi") bad.add(`label not marked as Hindi: ${el.ariaLabel}`);
+  for (const el of document.querySelectorAll<HTMLElement>(".rocker, .hit, .swap, .speaker, select")) {
+    if (!el.checkVisibility()) continue;
+    const box = el.getBoundingClientRect();
+    const area = getComputedStyle(el, "::after"); // The switch takes a finger beside its drawing
+    const [w, h] = [Math.max(box.width, parseFloat(area.width) || 0), Math.max(box.height, parseFloat(area.height) || 0)];
+    if (Math.min(w, h) < 43.9) bad.add(`${w.toFixed(0)} x ${h.toFixed(0)} px: ${el.className} ${el.ariaLabel ?? el.textContent}`);
+  }
+  return { seen, bad: [...bad] };
+};
+
 // Each state waits for its real content: an empty page would pass every check below.
 const STATES: Record<string, State> = {
   start: { route: "", open: async (p) => (await p.goto("#/"), p.getByRole("meter").waitFor()) },
@@ -22,7 +50,7 @@ const STATES: Record<string, State> = {
   },
   "stage with the fault drawer": {
     route: "stage",
-    open: async (p) => (await p.goto("#/stage"), await p.locator(".cell").nth(11).waitFor(), await p.locator("[popovertarget]").click(), await p.getByRole("radio").nth(4).check(), p.locator(".drawer select").waitFor()),
+    open: async (p) => (await p.goto("#/stage"), await p.locator(".cell").nth(11).waitFor(), await p.getByRole("button", { name: /Skip the guide|गाइड छोड़िए/ }).click(), await p.locator("[popovertarget]").click(), await p.getByRole("radio").nth(4).check(), p.locator(".drawer select").waitFor()),
   },
   "partner without a case": { route: "partner", open: async (p, r) => (await p.goto(partner(r)), p.getByRole("meter").waitFor()) },
   "partner with a step": { route: "partner", open: async (p, r) => (await r.pull(), await r.tap(String(r.n)), await p.goto(partner(r)), p.locator(".answers .main").nth(1).waitFor()) },
@@ -74,6 +102,9 @@ for (const [name, state] of Object.entries(STATES))
         const box = await page.evaluate(() => ({ needs: document.documentElement.scrollWidth, has: document.documentElement.clientWidth }));
         expect(box.needs, `at ${width} px`).toBeLessThanOrEqual(box.has);
         if (width === 640) continue;
+        const { seen, bad: rough } = await page.evaluate(roughEdges);
+        expect(seen).toBeGreaterThan(5);
+        expect(rough, `at ${width} px`).toEqual([]);
         const found = await new AxeBuilder({ page }).analyze();
         expect(found.passes.length).toBeGreaterThan(5);
         const bad = found.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
