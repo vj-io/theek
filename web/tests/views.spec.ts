@@ -48,7 +48,12 @@ test("the comparison shows the third line and the cases closed too early, and th
   await expect(panel.locator("svg text").filter({ hasText: "his word, and we know" })).toBeVisible();
   await expect(panel.locator("p").nth(1)).toHaveText(/^His word, and we know how reliable he is: 67% \(65–69\): current is better\.$/);
   const early = page.getByRole("region", { name: "Closed while a socket was still dead" });
-  await expect(early).toContainText("Lower is better.");
+  await expect(page.locator("main")).toContainText("Lower is better.");
+  const chart = page.locator("figure").nth(3); // The same panels on a scale of their own
+  await expect(chart.locator("polyline")).toHaveCount(2);
+  await expect(chart.locator("svg text").first()).toHaveText("0%");
+  await expect(chart.locator("svg text").nth(2)).toHaveText("30%");
+  await expect(chart.locator("p")).toHaveText("When the partner is wrong 30% of the time: current 3% (2–4), word 19% (18–21): current is better.");
   await expect(early.locator("tbody tr")).toHaveCount(12);
   await expect(early.locator("tbody tr").nth(3).locator("td")).toHaveText(["30%", "19% (18–21)", "3% (2–4)", "+16 (14 to 18), current is better"]);
   const head = page.locator(".results-head");
@@ -62,7 +67,7 @@ test("the comparison shows the third line and the cases closed too early, and th
   const old = structuredClone(sample) as unknown as { "comparison.json": { mixes: { points: Record<string, unknown>[] }[] } };
   for (const m of old["comparison.json"].mixes) for (const p of m.points) for (const k of ["told", "diff_told", "says_told", "closed_dead"]) delete p[k];
   await results(page, old);
-  await expect(page.locator("polyline")).toHaveCount(6);
+  await expect(page.locator("polyline")).toHaveCount(6); // Three panels with two lines, and no second chart
 });
 
 test("the technician's page shows where the visit stands and only the buttons that apply", async ({ page, request }) => {

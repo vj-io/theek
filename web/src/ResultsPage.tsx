@@ -29,10 +29,12 @@ const say = (names: Record<string, [string, string]>, key: string, t: T) => (nam
 const File = ({ name }: { name: string }) => <span className="file">results/{name}</span>;
 
 const X = (i: number, n: number) => 46 + (i * 236) / Math.max(1, n - 1);
-const Y = (share: number) => 14 + (1 - share) * 176;
+type Point = Omit<Comparison["mixes"][number]["points"][number], "diff" | "closed_dead">;
 
-function Panel({ mix, points }: Comparison["mixes"][number]) {
+/** Word against current in one fault mix. `top` is the share at the upper edge. */
+function Panel({ mix, points, what, top = 1 }: { mix: string; points: Point[]; what: string; top?: number }) {
   const { t } = useLang();
+  const Y = (share: number) => 14 + (1 - share / top) * 176;
   const [at, setAt] = useState<number | null>(null);
   const n = points.length;
   const p = points[at ?? n - 1]!;
@@ -53,21 +55,21 @@ function Panel({ mix, points }: Comparison["mixes"][number]) {
   return (
     <figure>
       <figcaption>{say(MIX, mix, t)}</figcaption>
-      <svg viewBox="0 0 300 226" role="img" aria-label={t(`${say(MIX, mix, t)}: right cause by partner error. The table below has the numbers.`, `${say(MIX, mix, t)}: पार्टनर की ग़लती के साथ सही कारण। संख्याएँ नीचे तालिका में हैं।`)} onPointerLeave={() => setAt(null)}>
-        {[0, 0.5, 1].map((s) => (
+      <svg viewBox="0 0 300 226" role="img" aria-label={t(`${what}, ${say(MIX, mix, t)}, by partner error. The table below has the numbers.`, `${what}, ${say(MIX, mix, t)}, पार्टनर की ग़लती के साथ। संख्याएँ नीचे तालिका में हैं।`)} onPointerLeave={() => setAt(null)}>
+        {[0, top / 2, top].map((s) => (
           <g key={s}>
             <line x1="40" x2="292" y1={Y(s)} y2={Y(s)} stroke={s === 0 ? "var(--ink)" : "var(--line)"} strokeWidth="1" />
             <text x="34" y={Y(s) + 5} textAnchor="end" fontSize="13" fill="var(--ink-2)">{pct(s)}</text>
           </g>
         ))}
-        {at !== null && <line x1={X(at, n)} x2={X(at, n)} y1={Y(1)} y2={Y(0)} stroke="var(--edge)" />}
+        {at !== null && <line x1={X(at, n)} x2={X(at, n)} y1={Y(top)} y2={Y(0)} stroke="var(--edge)" />}
         {p.told && (
           <g>
             <polyline points={points.map((q, i) => `${X(i, n)},${Y(q.told!.share)}`).join(" ")} fill="none" stroke="var(--ink)" strokeWidth="1" />
-            <path d={`M${X(n - 1, n) - 2} ${Y(points[n - 1]!.told!.share) + 5}V${Y(0.2)}`} stroke="var(--edge)" strokeWidth="1" />
+            <path d={`M${X(n - 1, n) - 2} ${Y(points[n - 1]!.told!.share) + 5}V${Y(0.2 * top)}`} stroke="var(--edge)" strokeWidth="1" />
             <text textAnchor="end" fontSize="13" fill="var(--ink)">
-              <tspan x="290" y={Y(0.13)}>{t("his word, and we know", "उसकी बात, और पता है")}</tspan>
-              <tspan x="290" y={Y(0.04)}>{t("how reliable he is", "वह कितना सही है")}</tspan>
+              <tspan x="290" y={Y(0.13 * top)}>{t("his word, and we know", "उसकी बात, और पता है")}</tspan>
+              <tspan x="290" y={Y(0.04 * top)}>{t("how reliable he is", "वह कितना सही है")}</tspan>
             </text>
           </g>
         )}
@@ -89,15 +91,23 @@ function Panel({ mix, points }: Comparison["mixes"][number]) {
 function Main({ data }: { data: Comparison }) {
   const { t } = useLang();
   const told = data.mixes[0]?.points[0]?.told;
+  const right = t("How often the right cause was found", "सही कारण कितनी बार मिला");
+  const early = t("Closed while a socket was still dead", "सॉकेट बंद था, फिर भी केस बंद हुआ");
+  const dead = data.mixes.map((m) => ({ mix: m.mix, points: m.points.flatMap(({ error, closed_dead }) => (closed_dead ? [{ error, ...closed_dead }] : [])) })).filter((m) => m.points.length > 0);
+  // One scale for the three panels, up to the next ten percent
+  const top = Math.max(0.1, Math.ceil(Math.max(...dead.flatMap((m) => m.points.flatMap((p) => [p.word.hi, p.current.hi]))) * 10) / 10);
+  const legend = (
+    <ul className="legend">
+      <li><svg viewBox="0 0 44 12" aria-hidden="true"><path d="M0 6h44" stroke="var(--flow)" strokeWidth="2" /><circle cx="22" cy="6" r="4.5" fill="var(--flow)" /></svg>{say(ARM, "current", t)}</li>
+      <li><svg viewBox="0 0 44 12" aria-hidden="true"><path d="M0 6h44" stroke="var(--ink)" strokeWidth="2" strokeDasharray="6 5" /><circle cx="22" cy="6" r="4.5" fill="var(--face)" stroke="var(--ink)" strokeWidth="2" /></svg>{say(ARM, "word", t)}</li>
+    </ul>
+  );
   return (
     <section>
-      <h2>{t("How often the right cause was found", "सही कारण कितनी बार मिला")}</h2>
+      <h2>{right}</h2>
       <p className="note">{t(`Same faults, same questions, same order. The only difference is what counts as the answer. ${data.cases.toLocaleString("en-IN")} simulated cases for each mix. Bars show 95 percent intervals. Across: how often the partner's word is wrong.`, `वही ख़राबियाँ, वही सवाल, वही क्रम। फ़र्क़ सिर्फ़ इतना कि जवाब किसे माना। हर मेल में ${data.cases.toLocaleString("en-IN")} नकली केस। लकीरें 95 प्रतिशत अंतराल हैं। नीचे: पार्टनर की बात कितनी बार ग़लत है।`)}</p>
-      <ul className="legend">
-        <li><svg viewBox="0 0 44 12" aria-hidden="true"><path d="M0 6h44" stroke="var(--flow)" strokeWidth="2" /><circle cx="22" cy="6" r="4.5" fill="var(--flow)" /></svg>{say(ARM, "current", t)}</li>
-        <li><svg viewBox="0 0 44 12" aria-hidden="true"><path d="M0 6h44" stroke="var(--ink)" strokeWidth="2" strokeDasharray="6 5" /><circle cx="22" cy="6" r="4.5" fill="var(--face)" stroke="var(--ink)" strokeWidth="2" /></svg>{say(ARM, "word", t)}</li>
-      </ul>
-      <div className="panels">{data.mixes.map((m) => <Panel key={m.mix} {...m} />)}</div>
+      {legend}
+      <div className="panels">{data.mixes.map((m) => <Panel key={m.mix} {...m} what={right} />)}</div>
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <div className="wide-table" tabIndex={0} role="region" aria-label={t("Right cause, all numbers", "सही कारण, सब संख्याएँ")}>
         <table>
@@ -115,25 +125,28 @@ function Main({ data }: { data: Comparison }) {
           </tbody>
         </table>
       </div>
-      {data.mixes[0]?.points[0]?.closed_dead && (
-        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-        <div className="wide-table" tabIndex={0} role="region" aria-label={t("Closed while a socket was still dead", "सॉकेट बंद था, फिर भी केस बंद हुआ")}>
-          <h2>{t("Closed while a socket was still dead", "सॉकेट बंद था, फिर भी केस बंद हुआ")}</h2>
+      {dead.length > 0 && (
+        <>
+          <h2 className="gap">{early}</h2>
           <p className="note">{t("Is the station really back? This is the share of cases that were closed too early. Lower is better.", "क्या स्टेशन सच में चल पड़ा? यह उन केसों का हिस्सा है जो समय से पहले बंद हुए। कम बेहतर है।")}</p>
-          <table>
-            <caption><File name="comparison.json" /></caption>
-            <thead><tr><th scope="col">{t("Fault mix", "ख़राबियों का मेल")}</th><th scope="col">{t("Partner wrong", "पार्टनर ग़लत")}</th><th scope="col">{say(ARM, "word", t)}</th><th scope="col">{say(ARM, "current", t)}</th><th scope="col">{t("Fewer, points", "कितने कम, अंक")}</th></tr></thead>
-            <tbody>
-              {data.mixes.flatMap((m) => m.points.map((p, i) => p.closed_dead && (
-                <tr key={m.mix + p.error}>
-                  <th scope="row">{i === 0 ? say(MIX, m.mix, t) : <span className="sr">{say(MIX, m.mix, t)}</span>}</th>
-                  <td>{pct(p.error)}</td><td>{span(p.closed_dead.word)}</td><td>{span(p.closed_dead.current)}</td>
-                  <td>{gain(p.closed_dead.diff)}, {say(SAYS, p.closed_dead.says, t)}</td>
-                </tr>
-              )))}
-            </tbody>
-          </table>
-        </div>
+          {legend}
+          <div className="panels">{dead.map((m) => <Panel key={m.mix} {...m} what={early} top={top} />)}</div>
+          {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+          <div className="wide-table" tabIndex={0} role="region" aria-label={early}>
+            <table>
+              <caption>{t("The same numbers", "यही संख्याएँ")} <File name="comparison.json" /></caption>
+              <thead><tr><th scope="col">{t("Fault mix", "ख़राबियों का मेल")}</th><th scope="col">{t("Partner wrong", "पार्टनर ग़लत")}</th><th scope="col">{say(ARM, "word", t)}</th><th scope="col">{say(ARM, "current", t)}</th><th scope="col">{t("Fewer, points", "कितने कम, अंक")}</th></tr></thead>
+              <tbody>
+                {dead.flatMap((m) => m.points.map((p, i) => (
+                  <tr key={m.mix + p.error}>
+                    <th scope="row">{i === 0 ? say(MIX, m.mix, t) : <span className="sr">{say(MIX, m.mix, t)}</span>}</th>
+                    <td>{pct(p.error)}</td><td>{span(p.word)}</td><td>{span(p.current)}</td><td>{gain(p.diff)}, {say(SAYS, p.says, t)}</td>
+                  </tr>
+                )))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </section>
   );
