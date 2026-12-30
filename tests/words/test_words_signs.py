@@ -9,24 +9,27 @@ def kinds(text, step):
     return [c.kind for c in understand(text, "hi", step)]
 
 
+# No open step here, so only the sign itself can make these a danger.
 @pytest.mark.parametrize(
     "text",
     [
-        "battery ka pet bahar aa gaya",  # shape
-        "charger ka rang udd gaya hai",  # colour
-        "charger seeti maar raha hai",  # sound
+        "yeh to tumbe jaisa lag raha hai",  # shape
+        "rang badal gaya hai uska",  # colour
+        "seeti jaisi aa rahi",  # sound
         "अंदर कुछ लाल लाल दिख रहा है",  # light
-        "ankhon me jalan ho rahi hai",  # eyes
-        "गले में खराश हो रही है",  # throat
-        "छत चू रही है",  # water from above
-        "safed safed gas nikal rahi hai",  # air
+        "ankhon me mirchi lag rahi",  # eyes
+        "bhaap si uth rahi",  # air
         "उंगलियां सुन्न पड़ गईं",  # hand
-        "chuha taar kaat gaya",  # wire
-        "तवे जैसा तप रहा है",  # heat
+        "upar se boond boond gir rahi",  # water
+        "nangi wire dikh rahi",  # wire
+        "battery ka pet bahar aa gaya",  # shape, second list
+        "sir ghoom raha hai",  # breath, second list
+        "tawa jaisa garam",  # heat
+        "kuch sulag raha",  # melting
     ],
 )
 def test_a_sign_is_a_danger(text):
-    assert kinds(text, "SMELL_HEAT") == ["hazard"]
+    assert kinds(text, None) == ["hazard"]
 
 
 @pytest.mark.parametrize("text", ["socket wet ho gaya", "current went through my hand"])
