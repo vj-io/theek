@@ -15,6 +15,8 @@ Where the rule is silent this program reads it as follows. Written before the fi
     step, changed by his words only: once he says it works, a battery without current whose socket nobody knows is one
     that waits. If it then waits for power, nothing can tell it that power is back. A case that opens again starts with
     a new picture from the batteries in both arms, and keeps only its breaker resets, as the service does.
+    His word weighs in both arms what the diagnosis gives an unknown partner: right eight times in ten. "Word" is not
+    told that he is honest, also at error 0, so a part of the difference there is this discount and not a missed fault.
  6. "Current" waits two minutes after a step, so that every battery has reported three times. "Word" does not wait.
     While a case only waits, both look once a minute.
  7. After a hand step "word" closes when the fixed order finds nothing left to do. "Current" closes by the closing rule,

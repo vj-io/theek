@@ -209,6 +209,16 @@ def test_the_closing_rule_gets_all_it_needs(healthy):
     assert answers.count(True) >= 200 and answers.count(False) >= 200
 
 
+def test_a_battery_that_says_nothing_is_silent_and_no_fault(healthy):
+    eyes = healthy.broken("mixed", "PLUG_LOOSE").eyes
+    drawing, now = eyes.line().drawing, eyes.now
+    eyes.now = now + 30
+    assert drawing and not eyes.silent()
+    eyes.now = now + 120  # nobody has reported for more than 90 seconds
+    assert eyes.silent().keys() == eyes.last.keys() and not eyes.stopped()
+    assert eyes.line().drawing == 0 and eyes.line().silent == len(eyes.last)
+
+
 def test_lines_of_a_shop_never_mix_stations(healthy):
     shop = healthy.broken("mixed", "PLUG_LOOSE")
     mine = set(shop.eyes.last)
