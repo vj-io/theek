@@ -548,6 +548,9 @@ def test_22_the_brief_has_no_codes_and_its_hindi_no_english_word():
     assert "battery 0705 moved to socket 2; breaker lifted, main switch" in en and "socket 9" not in en
     assert "बैटरी 0705 सॉकेट 2 में लगाई; ब्रेकर उठाया, मेन स्विच" in hi and "साथ लाएँ: चार्जर" in hi
     assert not re.search("[A-Za-z]", hi) and not re.search("[A-Z]{2}|_|:[0-9]", en)
+    assert "No current yet" not in en  # nobody knows yet which battery stands where
+    case.out = {2}
+    assert "No current yet at socket: 2." in brief(case)[0]
 
 
 def test_22_every_cause_step_and_part_has_words_in_both_languages():

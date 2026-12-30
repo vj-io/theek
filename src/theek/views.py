@@ -86,16 +86,15 @@ def brief(case: Case) -> tuple[str, str]:
     failed = [cure_words(step) for step in case.history.failed[-5:]]
     down = case.belief.hit | case.out  # not every unproven socket is broken: some have only had no battery yet
     unproven = ", ".join(str(p.socket) for p in case.proof if not p.ok and p.socket in down)
+    still = (f"No current yet at socket: {unproven}. ", f"इन सॉकेट में करंट नहीं: {unproven}। ") if unproven else ("", "")
     part = case.technician["part"]
     return (
         f"Likely: {'; '.join(f'{en} ({p})' for en, _, p in likely) or '-'}. "
         f"Tried without current: {'; '.join(en for en, _ in failed) or 'nothing'}. "
-        f"No current yet at socket: {unproven or '-'}. "
-        f"Bring: {part}.",
+        f"{still[0]}Bring: {part}.",
         f"संभावित कारण: {'; '.join(f'{hi} ({p})' for _, hi, p in likely) or '-'}। "
         f"आज़माया, करंट नहीं आया: {'; '.join(hi for _, hi in failed) or 'कुछ नहीं'}। "
-        f"इन सॉकेट में करंट नहीं: {unproven or '-'}। "
-        f"साथ लाएँ: {PART_HI.get(part, part)}।",
+        f"{still[1]}साथ लाएँ: {PART_HI.get(part, part)}।",
     )
 
 
