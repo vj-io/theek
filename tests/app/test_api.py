@@ -69,11 +69,11 @@ def test_ten_rooms_an_hour_and_fifty_in_all(monkeypatch):
 def test_a_room_with_a_viewer_stays_and_reports_alone_do_not_keep_it(monkeypatch):
     rooms = Rooms(Store(":memory:"))
     seen, forgotten = rooms.create("table", 1), rooms.create("table", 1)
-    seen.streams = 1
     token = rooms.token(forgotten.code, "ingest")
     now = time.time()
     monkeypatch.setattr(rooms_module.time, "time", lambda: now + 7100)
     rooms.check(token, ("ingest",))
+    seen.used = now + 7100  # as the live stream of a person does it
     monkeypatch.setattr(rooms_module.time, "time", lambda: now + 7300)
     rooms.sweep(now + 7300)
     assert list(rooms.rooms) == [seen.code]

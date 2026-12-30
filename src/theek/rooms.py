@@ -21,6 +21,8 @@ ROLES = ("control", "partner", "driver", "technician", "dock", "ingest")
 MAX_ROOMS = 50
 ROOMS_PER_HOUR = 10  # per address
 CALLS_PER_SECOND = 30  # per token
+SAID_PER_SECOND = 5  # free sentences, the same: reading one costs more than a tap
+ONLY_REPORT = ("ingest", "dock")  # programs that nobody may be looking at: they do not keep a room alive
 UNUSED_S = 2 * 3600
 TOKEN_S = 24 * 3600
 
@@ -34,12 +36,20 @@ class Room:
     kind: str
     speed: float
     engine: Engine
-    used: float  # last call by a person; reports do not count, or a forgotten room would live for ever
-    calls: dict[str, tuple[int, int]] = field(default_factory=dict)  # role: (second, calls in it)
+    used: float  # when a person last called or watched; reports do not count, or a forgotten room would live for ever
+    calls: dict[str, tuple[int, int]] = field(default_factory=dict)  # role, or "say": (second, calls in it)
     streams: int = 0
     ears: defaultdict[str, deque[asyncio.Task[None]]] = field(default_factory=lambda: defaultdict(deque))
     task: asyncio.Task[None] | None = None
     seen: dict[tuple[str, str | None], tuple[int, str]] = field(default_factory=dict)  # view: (v, its JSON)
+
+    def count(self, what: str, limit: int = CALLS_PER_SECOND) -> None:
+        now = int(time.time())
+        second, calls = self.calls.get(what, (0, 0))
+        calls = calls + 1 if second == now else 1
+        self.calls[what] = (now, calls)
+        if calls > limit:
+            raise Refused(429, "too_fast")
 
     def state(self, role: str, name: str | None) -> str:
         """The state for this role as JSON, made once per version however many people watch."""
@@ -91,7 +101,7 @@ class Rooms:
         return room
 
     def sweep(self, now: float) -> None:
-        for code in [c for c, r in self.rooms.items() if not r.streams and now - r.used > UNUSED_S]:
+        for code in [c for c, r in self.rooms.items() if now - r.used > UNUSED_S]:
             room = self.rooms.pop(code)
             if room.task:
                 room.task.cancel()
@@ -112,7 +122,10 @@ class Rooms:
         return _b64(hmac.digest(self.key, body.encode(), hashlib.sha256))
 
     def check(self, token: str, roles: tuple[str, ...], code: str | None = None) -> tuple[Room, str]:
-        """The room and role of a token: 401 if it is not ours or too old, 403 for another room or role."""
+        """The room and role of a token: 401 if it is not ours or too old, 403 for another room or role.
+
+        The caller counts the call. A danger is never counted: it must not be refused because others press too.
+        """
         body, _, sign = token.partition(".")
         if not hmac.compare_digest(sign.encode(), self._sign(body).encode()):
             raise Refused(401, "bad_token")
@@ -126,11 +139,6 @@ class Rooms:
         room = self.rooms.get(room_code)
         if room is None:
             raise Refused(404, "no_room")
-        second, calls = room.calls.get(role, (0, 0))
-        calls = calls + 1 if second == int(now) else 1
-        room.calls[role] = (int(now), calls)
-        if calls > CALLS_PER_SECOND:
-            raise Refused(429, "too_fast")
-        if role != "ingest":
+        if role not in ONLY_REPORT:
             room.used = now
         return room, role

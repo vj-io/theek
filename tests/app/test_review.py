@@ -1,17 +1,20 @@
 """What the independent review found, one part for each number of its list. Each test failed before its fix."""
 
 import asyncio
+import time
 from dataclasses import replace
 from functools import partial
 
 import httpx
 import pytest
 from feeder import Shop
+from server import Table, running
 from test_engine import NO, broken_socket, script
 
 from theek.api import create_app as theek_app
 from theek.drivers import Driver, minutes_to_full
-from theek.rooms import ROLES
+from theek.rooms import ROLES, Rooms
+from theek.store import Store
 from theek.texts import Refused
 from theek.types import Claim, Report, Step
 from theek.views import view
@@ -339,3 +342,59 @@ def test_13_the_world_takes_no_post_without_a_length(monkeypatch):
     both = {"content-length": "2", "transfer-encoding": "chunked"}
     assert ask(world_app(), "localhost", "POST", "/rooms", content=b"{}", headers=both).status_code == 411
     assert ask(world_app(), "localhost", "POST", "/rooms/ABCDEF/clock").status_code == 400  # empty, with a length of 0
+
+
+# 5 The danger button, 18 free sentences, 20 a forgotten room, and "²" ---------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def service():
+    with running() as (http, app):
+        yield http, app
+
+
+def full(room, what="partner"):
+    room.calls[what] = (int(time.time()), 10**6)  # the others have used up this second
+
+
+def test_5_a_danger_is_never_refused_for_being_too_often(service, monkeypatch):
+    monkeypatch.setattr("theek.rooms.time.time", lambda now=time.time(): now)  # one long second
+    for path, body in (("danger", None), ("answer", {"step": None, "tap": "hazard"})):
+        table = Table(*service)
+        full(table.room)
+        assert table.person("partner", "partner/T1/report").status_code == 429
+        answers = [table.person("partner", f"partner/T1/{path}", body).status_code for _ in range(40)]
+        assert set(answers) == {200} and table.case.state == "hazard"
+
+
+def test_18_free_sentences_have_their_own_limit(service, monkeypatch):
+    monkeypatch.setattr("theek.rooms.time.time", lambda now=time.time(): now)
+    table = Table(*service)
+    found = [table.person("partner", "partner/T1/say", {"text": "namaste"}).status_code for _ in range(7)]
+    assert found == [200] * 5 + [429] * 2
+    assert table.person("partner", "partner/T1/report").status_code == 200  # the buttons still work
+
+
+def test_20_a_forgotten_room_ends_although_a_dock_reports_and_its_page_is_open(monkeypatch):
+    clock = [time.time()]
+    monkeypatch.setattr("theek.rooms.time.time", lambda: clock[0])
+    rooms = Rooms(Store(":memory:"))
+    room = rooms.create("table", 1)
+    room.streams = 1  # the page of the dock
+    dock, person = (rooms.token(room.code, role) for role in ("dock", "partner"))
+    for _ in range(30):
+        clock[0] += 60
+        rooms.check(dock, ("dock",))
+    rooms.check(person, ("partner",))
+    clock[0] += 7190
+    rooms.check(dock, ("dock",))
+    assert rooms.rooms
+    clock[0] += 20
+    with pytest.raises(Refused, match="no_room"):
+        rooms.check(dock, ("dock",))
+
+
+@pytest.mark.parametrize("tap", ["²", "①", "٣"])
+def test_a_tap_that_only_looks_like_a_number_is_a_400(service, tap):
+    table = Table(*service)
+    assert table.person("partner", "partner/T1/answer", {"step": None, "tap": tap}).status_code == 400
