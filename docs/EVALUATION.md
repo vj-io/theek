@@ -20,6 +20,7 @@ Partner error 0, 10, 20 and 30 percent. Primary measure: share of cases whose to
 Minutes to the last correct belief; cases closed while a socket was still dead; visits; socket-minutes lost until really repaired; unsafe steps sent (must be 0); share of sealed faults given a known cause with more than 0.8.
 
 ## Secondary arms
+At 10 percent partner error, on the same seeds and mixes. The full product is the engine of the service itself (`src/theek/engine.py`), fed with the world's reports, not a copy of its rules.
 - **Full product:** own choice of steps, current, dispatch in parallel.
 - **Paper checklist:** the first sign names the cause, his word closes the case. It is faster and we show that.
 - **Always a technician.**
@@ -29,7 +30,7 @@ A technician needs 90 minutes to arrive in every arm, repairs the true fault wit
 Outages of a whole feeder and of one station, three and six hours long (short ones cost drivers nothing, because the shelf lasts). Three policies: tell nobody, send everybody elsewhere, Theek. Measures: stranded, wasted visits, extra kilometres, swaps kept at the station.
 
 ## Larger stations
-The same comparison at 10 percent partner error, 300 cases, on a station of 40 sockets in five rows, and the time of one choice there. It is a check, not a headline.
+The primary comparison and the full product at 10 percent partner error, 300 cases of the `mixed` mix, on a station of 40 sockets in five rows, and the time of one choice there. It is a check, not a headline.
 
 ## Speech rules
 Two sets of sentences, each written by somebody who never saw the rules. The first (227) was measured once and then read to improve the rules; its first result stays in `results/words-first-run.json`. The second (239) is measured once, after the rules are finished, and gives the number we publish. Its SHA-256 before anybody ran it: `d28b111aedd9ff63c35c72be6c230ea6c71aa0dfde8b31898d63d1630136c8e7`. Hard limit: a missed danger is reported first, whatever the rest says. Both sets are typed text, not recorded speech.
