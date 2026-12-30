@@ -11,7 +11,7 @@ from evaluation.runs import seed_rows
 from evaluation.score import ERRORS
 from evaluation.shop import ID, Eyes, Healthy, right, until_open
 
-from theek.brain import Place, proof
+from theek.brain import Place, Reliability, proof
 from theek.types import Claim, Reading, Status, Step
 from world import Robot
 
@@ -108,7 +108,7 @@ def test_both_arms_name_a_loose_plug_with_an_honest_partner(healthy):
         assert shop.end == "closed" and right(shop.brief, shop.truth), arm
 
 
-@pytest.mark.parametrize("arm", ["word", "current", "checklist", "technician"])
+@pytest.mark.parametrize("arm", ["word", "word_told", "current", "checklist", "technician"])
 def test_no_arm_sees_the_truth(healthy, arm):
     saved = opened(healthy, "CHARGER_STUCK")
     a, b = run(saved, arm, 0.3), run(saved, arm, 0.3, truth=frozenset({"SEALED_LABELS:1"}))
@@ -171,6 +171,38 @@ def test_a_case_that_is_the_same_at_two_error_rates_runs_once(monkeypatch):
         assert 2 < n < 8 and len(ran) - n == 8
         assert not any("lost_half" in r for r in together)
         ran.clear()
+
+
+def test_the_two_word_arms_differ_only_in_the_reliability_they_were_given(monkeypatch):
+    """An unknown partner is right eight times in ten: where that is the truth, both word arms are the same case."""
+    options = {"mixes": ("hardware",), "use": ("word", "word_told")}
+
+    def arm_rows(seed, error):
+        word, told = ({k: v for k, v in r.items() if k != "arm"} for r in seed_rows(seed, errors=(error,), **options))
+        return word, told
+
+    touched = 0
+    for seed in (SEED, SEED + 1, SEED + 3):
+        word, told = arm_rows(seed, 0.2)
+        assert word == told
+        touched += "REPLUG" in word["steps"]
+    assert touched >= 2  # his word about a step did count in these cases
+    for error, mean in ((0.0, 0.99), (0.1, 0.9), (0.3, 0.7)):
+        word, told = arm_rows(SEED, error)
+        assert word["p"] != told["p"]
+        with monkeypatch.context() as m:
+            m.setattr(arms, "TRUST", Reliability(mean, 1 - mean))
+            told_by_hand, same = arm_rows(SEED, error)
+        assert told_by_hand == told == same
+
+
+def test_the_arm_that_is_told_runs_at_every_error_rate(healthy):
+    """Also where his mistakes are the same: what it was told is not."""
+    rows = seed_rows(SEED, mixes=("hardware",), use=("word", "word_told"))
+    word, told = ({r["error"]: r for r in rows if r["arm"] == arm} for arm in ("word", "word_told"))
+    assert word.keys() == told.keys() == set(ERRORS)
+    assert word[0.0]["steps"] == word[0.1]["steps"] and word[0.0]["p"] == word[0.1]["p"]
+    assert told[0.0]["p"] != told[0.1]["p"]
 
 
 @pytest.mark.parametrize("fault", ["MAIN_TRIP", "GRID_CUT", "ROW_TRIP:2", "PLUG_LOOSE"])

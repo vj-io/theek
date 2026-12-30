@@ -18,6 +18,7 @@ import shlex
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -107,11 +108,24 @@ def work(task: tuple[str, int, Path]) -> tuple[str, int]:
     return part, seed
 
 
+def finished(pool, todo: list[tuple[str, int, Path]]) -> Iterator[tuple[str, int]]:
+    """A pool waits for ever for a process that was killed, for example for want of memory. So we look at them."""
+    workers, found = set(multiprocessing.active_children()), pool.imap_unordered(work, todo)
+    for _ in todo:
+        while True:
+            try:
+                yield found.next(timeout=2)
+                break
+            except multiprocessing.TimeoutError:
+                if set(multiprocessing.active_children()) != workers:
+                    raise RuntimeError("a process of the run was killed: start again with the same command") from None
+
+
 def run_all(tasks: list[tuple[str, int, Path]], processes: int) -> None:
     began, todo = time.time(), [t for t in tasks if not t[2].exists()]
     print(f"{len(tasks)} seeds to run, {len(tasks) - len(todo)} of them are finished", flush=True)
     with multiprocessing.get_context("spawn").Pool(processes) as pool:
-        for n, _ in enumerate(pool.imap_unordered(work, todo), 1):
+        for n, _ in enumerate(finished(pool, todo), 1):
             if n % 10 == 0 or n == len(todo):
                 left = (time.time() - began) / n * (len(todo) - n) / 60
                 print(f"{n}/{len(todo)} seeds, about {left:.0f} minutes left", flush=True)
@@ -175,10 +189,11 @@ def main(argv: list[str] | None = None) -> None:
         cpu = round(sum(x["cpu_s"] for x in done[part]))
         return {"run": {**head, "seeds": f"{some[0]}-{some[-1]}", "cpu_seconds": cpu, "failed": 0, **more}}
 
-    cases, large = rows["cases"], rows["large"]
+    main, side = ([r for r in rows["cases"] if r["arm"] in arms] for arms in (score.PRIMARY, score.ARMS))
+    large = rows["large"]
     results = {
-        "comparison.json": score.comparison(cases, len(seeds["cases"])) | about("cases", counts=score.counts(cases)),
-        "side.json": score.side(cases) | about("cases", counts=score.counts(cases)),
+        "comparison.json": score.comparison(main, len(seeds["cases"])) | about("cases", counts=score.counts(main)),
+        "side.json": score.side(side) | about("cases", counts=score.counts(side)),
         "large.json": score.large(large, len(seeds["large"])) | about("large", counts=score.counts(large)),
         "drivers.json": drivers.summary(rows["drivers"]) | about("drivers"),
     }

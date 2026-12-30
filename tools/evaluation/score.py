@@ -15,6 +15,7 @@ ERRORS = (0.0, 0.1, 0.2, 0.3)
 SIDE_ERROR = 0.1
 MIXES = ("mixed", "power", "hardware")
 ARMS = ("word", "current", "product", "checklist", "technician")
+PRIMARY = ("word", "current", "word_told")
 
 
 def intervals(columns: Sequence[Sequence[float]]) -> list[dict]:
@@ -44,14 +45,20 @@ def pick(rows: list[dict], **want: object) -> list[dict]:
     return sorted(found, key=lambda r: (r["mix"], r["seed"]))
 
 
-def point(rows: list[dict], mix: str, error: float) -> dict:
-    word, current = (pick(rows, mix=mix, error=error, arm=arm) for arm in ("word", "current"))
-    if [r["seed"] for r in word] != [r["seed"] for r in current]:
-        raise ValueError(f"{mix}, {error}: the two arms did not open the same cases")
-    a, b = ([float(r["right"]) for r in x] for x in (word, current))
-    w, c, d = intervals([a, b, [y - x for x, y in zip(a, b, strict=True)]])
-    beside = {name: [value(word), value(current)] for name, _, _, value in MEASURES}
-    return {"error": error, "word": w, "current": c, "diff": d, "says": says(d), "opened": len(word), "beside": beside}
+def point(rows: list[dict], mix: str, error: float, arms: Sequence[str] = PRIMARY) -> dict:
+    by_arm = {arm: pick(rows, mix=mix, error=error, arm=arm) for arm in arms}
+    if len({tuple(r["seed"] for r in x) for x in by_arm.values()}) != 1:
+        raise ValueError(f"{mix}, {error}: the arms did not open the same cases")
+    shares = {arm: [float(r["right"]) for r in x] for arm, x in by_arm.items()}
+    gains = {f"over {arm}": [y - x for x, y in zip(shares[arm], shares["current"], strict=True)] for arm in arms}
+    found = dict(zip((*shares, *gains), intervals([*shares.values(), *gains.values()]), strict=True))
+    word, current, diff = found["word"], found["current"], found["over word"]
+    beside = {name: [value(by_arm["word"]), value(by_arm["current"])] for name, _, _, value in MEASURES}
+    out = {"error": error, "word": word, "current": current, "diff": diff, "says": says(diff)}
+    if "word_told" in arms:
+        out |= {"told": found["word_told"], "diff_told": found["over word_told"]}
+        out["says_told"] = says(out["diff_told"])
+    return out | {"opened": len(by_arm["word"]), "beside": beside}
 
 
 def comparison(rows: list[dict], cases: int, errors: Sequence[float] = ERRORS) -> dict:
@@ -166,7 +173,7 @@ def large(rows: list[dict], cases: int) -> dict:
     ms = [float(x) for r in rows for x in r.get("choice_ms", "").split()]
     middle, most, worst = np.percentile(ms, [50, 95, 100]).tolist()
     return {
-        "sockets": 40, "rows": 5, "cases": cases, "primary": point(rows, "mixed", SIDE_ERROR),
+        "sockets": 40, "rows": 5, "cases": cases, "primary": point(rows, "mixed", SIDE_ERROR, ("word", "current")),
         "table": table(rows, "mixed", ("word", "current", "product")),
         "one_choice_cpu_ms": {
             "median": round(middle, 1), "p95": round(most, 1), "max": round(worst, 1), "choices": len(ms)

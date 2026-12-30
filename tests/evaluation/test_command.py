@@ -4,6 +4,7 @@ import csv
 import gzip
 import json
 import multiprocessing.dummy
+import os
 from types import SimpleNamespace
 
 import evaluate
@@ -34,8 +35,11 @@ def ran(monkeypatch):
         without = dict.fromkeys(("stranded_without_outage", "wasted_without_outage", "kept_without_outage"), 0)
         return [row | without | {"policy": p} for p in drivers.POLICIES]
 
+    threads = SimpleNamespace(
+        get_context=lambda kind: multiprocessing.dummy, active_children=list, TimeoutError=multiprocessing.TimeoutError
+    )
     monkeypatch.setattr(evaluate, "JOBS", {"cases": cases, "large": large, "drivers": outage})
-    monkeypatch.setattr(evaluate, "multiprocessing", SimpleNamespace(get_context=lambda kind: multiprocessing.dummy))
+    monkeypatch.setattr(evaluate, "multiprocessing", threads)
     monkeypatch.setattr(evaluate, "git", lambda *a: clean["status"] if a[0] == "status" else real(*a))
     return seeds, clean
 
@@ -53,11 +57,12 @@ def test_a_run_writes_every_file_with_its_origin(ran, tmp_path):
         assert len(run["commit"]) == 40 and run["command"].endswith(f"--seeds {NOW} --out {tmp_path}")
         assert all(len(run["sha256"][x]) == 64 for x in ("rule", "beliefs", "world", "product", "fixed_order"))
         assert {"date", "machine", "seconds", "rule_committed"} <= run.keys()
-    counts = json.loads((tmp_path / "side.json").read_text())["run"]["counts"]
-    assert {c["arm"] for c in counts} == set(evaluate.score.ARMS) and {c["drawn"] for c in counts} == {3}
+    for name, arms in (("side.json", evaluate.score.ARMS), ("comparison.json", evaluate.score.PRIMARY)):
+        counts = json.loads((tmp_path / name).read_text())["run"]["counts"]
+        assert {c["arm"] for c in counts} == set(arms) and {c["drawn"] for c in counts} == {3}
     with gzip.open(tmp_path / "raw/cases.csv.gz", "rt") as f:
         rows = list(csv.DictReader(f))
-    assert len(rows) == 3 * 3 * (2 * 4 + 3) and "steps" not in rows[0]
+    assert len(rows) == 3 * 3 * (3 * 4 + 3) and "steps" not in rows[0]
 
 
 def test_changes_that_are_not_committed_stop_it(ran, tmp_path):
@@ -97,6 +102,17 @@ def test_a_failed_case_stops_it_and_the_next_start_goes_on(ran, tmp_path, monkey
     start(tmp_path)
     assert 5002 in ran[0][before:] and 5001 not in ran[0][before:]
     assert json.loads((tmp_path / "side.json").read_text())["run"]["cpu_seconds"] >= 1000
+
+
+def killed(task):
+    os._exit(9)
+
+
+def test_a_process_that_is_killed_stops_it(monkeypatch, tmp_path):
+    """In real processes. The pool alone would wait for ever."""
+    monkeypatch.setattr(evaluate, "work", killed)
+    with pytest.raises(RuntimeError, match="was killed"):
+        evaluate.run_all([("cases", 5001, tmp_path / "x.json")], 1)
 
 
 def test_code_that_changes_during_the_run_stops_it(ran, tmp_path, monkeypatch):

@@ -13,14 +13,14 @@ BASE = {
 }  # fmt: skip
 
 
-def made(seeds, share, mixes=score.MIXES, errors=(0.0, 0.1), arms=score.ARMS):
+def made(seeds, share, mixes=score.MIXES, errors=(0.0, 0.1), arms=(*score.ARMS, "word_told")):
     """Rows as the runner makes them. share: arm -> how often it is right. The luck of a seed is the same in all arms."""
     rows = []
     for mix in mixes:
         for seed in seeds:
             luck = random.Random(f"{mix}/{seed}").random()
             for arm in arms:
-                for error in errors if arm in ("word", "current") else (0.1,):
+                for error in errors if arm in score.PRIMARY else (0.1,):
                     right = None if arm == "technician" else luck < share.get(arm, 0.5)
                     more = {"known": None, "cause": None} if arm == "technician" else {}
                     rows.append(BASE | {"mix": mix, "seed": seed, "error": error, "arm": arm, "right": right} | more)
@@ -63,6 +63,26 @@ def test_a_gain_is_claimed_only_where_it_is_shown():
         if r["mix"] != "power" and r["arm"] == "word":
             r["right"] = True
     assert not score.comparison(better, 100, (0.0, 0.1))["headline_holds"]
+
+
+def test_the_arm_that_was_told_stands_beside_and_decides_nothing():
+    """Its own paired interval against "current". The headline stays with "word", as the rule says."""
+    rows = made(range(100), {"word": 0.3, "current": 0.7, "word_told": 0.7})
+    found = score.comparison(rows, 100, (0.0, 0.1))
+    assert found["headline_holds"]
+    for p in (p for m in found["mixes"] for p in m["points"]):
+        assert p["says"] == "current is better" and p["says_told"] == "no difference shown"
+        assert p["told"] == p["current"] and p["diff_told"] == {"share": 0, "lo": 0, "hi": 0}
+    better = made(range(100), {"word": 0.7, "current": 0.7, "word_told": 0.3})
+    found = score.comparison(better, 100, (0.0, 0.1))
+    assert not found["headline_holds"]
+    p = found["mixes"][0]["points"][0]
+    assert p["says_told"] == "current is better" and p["diff_told"]["lo"] > 0 == p["diff"]["share"]
+    without = [r for r in rows if r["arm"] != "word_told"]
+    assert "told" not in score.point(without, "mixed", 0.1, ("word", "current"))  # the larger station
+    with pytest.raises(ValueError, match="same cases"):
+        score.comparison(without, 100, (0.0, 0.1))
+    assert "word_told" not in json.dumps(score.side(rows))
 
 
 def test_cases_that_did_not_open_are_counted_and_left_out():

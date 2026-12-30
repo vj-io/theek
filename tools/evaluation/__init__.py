@@ -3,7 +3,7 @@
 Where the rule is silent this program reads it as follows. Written before the published run, on 30 December 2026.
 After reading single cases of development seeds, before any of their shares: 2, 4, 5, 7, 13 and 15 were made clearer or
 changed, 16 and 17 were added. To save time, also before any share: the minute in 6 and the fourth seed in 10. After the
-shares of 42 development seeds: the last two sentences of 5. They only describe what the program did already.
+shares of 42 development seeds: the last two sentences of 5, which only describe what the program did already, and 19.
 
  1. The healthy hour of a seed is the same for all mixes, partner errors and arms. Every arm gets a copy of the world as
     it was when the case opened.
@@ -48,4 +48,10 @@ shares of 42 development seeds: the last two sentences of 5. They only describe 
     the case over: the belief of that moment is the final one. The engine goes on and is told what happens.
 18. The measures beside the primary one are plain means over the opened cases of a mix. Only the primary comparison and
     the drivers have intervals.
+19. A third arm of the primary comparison, "word_told", added on 30 December 2026 after development shares had been seen
+    and before the published run, because of the last sentences of 5. It is "word", but the diagnosis is told the true
+    rate of this partner: right in 1 - error of his answers, 0.99 at error 0, where the diagnosis caps its trust anyway.
+    That holds for his answers to questions too. Nobody knows this rate outside a simulation. At error 0.2 it is what
+    the diagnosis gives an unknown partner, so there both word arms are the same case. "Current" is never told. The
+    claim and the headline stay with "word" against "current"; "word_told" has its own paired interval beside it.
 """

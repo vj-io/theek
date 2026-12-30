@@ -27,14 +27,14 @@ from theek.types import History, Report, Station, Step
 from .shop import ID, LOW, ROOT, SETTLE_S, WATCH_S, Shop, TimeUp
 
 ORDER = yaml.safe_load((ROOT / "docs/spec/fixed_order.yaml").read_text(encoding="utf-8"))
-TRUST = Reliability()  # nobody knows this partner yet, in both arms
+TRUST = Reliability()  # nobody knows this partner yet, in "word" and in "current"
 SEE_S = 120  # three reports after a step
 LOOK_S = 60  # while a case only waits
 WINDOW_S = 600  # as long as nothing is to do, the belief starts a new window this often (wait_minutes in beliefs.yaml)
 
 
 def primary(shop: Shop, arm: str) -> None:
-    """The arms "word" and "current". Lines with `arm` are the only difference between them."""
+    """The arms "word", "current" and "word_told". Lines with `arm` are the only difference between them."""
     case = Primary(shop, arm)
     try:
         shop.finish(case.run(), case.b)
@@ -45,6 +45,10 @@ def primary(shop: Shop, arm: str) -> None:
 class Primary:
     def __init__(self, shop: Shop, arm: str):
         self.shop, self.eyes, self.arm = shop, shop.eyes, arm
+        self.trust = TRUST
+        if arm == "word_told":  # the true rate of this partner, which nobody knows outside a simulation
+            says_right = min(0.99, 1 - float(shop.robot.wrong_word))
+            self.trust = Reliability(says_right, 1 - says_right)
         self.b: Belief = start(shop.eyes.station)
         self.history = History()
         self.begin()
@@ -134,12 +138,12 @@ class Primary:
         self.history.steps.append(step)
         if step.action in ("SMELL_HEAT", "LOOK_LIGHTS", "WHERE"):
             self.look()
-            return self.change(hear(self.b, claim, TRUST, step))
+            return self.change(hear(self.b, claim, self.trust, step))
         self.change(transition(self.b, step))
         self.eyes.touched()
-        if self.arm == "word":
+        if self.arm != "current":
             self.frozen, self.works = self.frozen or known, claim.kind == "fixed"
-            self.change(hear_outcome(self.b, step, self.works, TRUST))
+            self.change(hear_outcome(self.b, step, self.works, self.trust))
         else:
             shop.wait(SEE_S)
             self.look()
