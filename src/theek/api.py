@@ -3,10 +3,11 @@
 import asyncio
 import io
 import json
+import logging
 import re
 import time
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from dataclasses import asdict
 from functools import cache
 from pathlib import Path
@@ -21,7 +22,9 @@ from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as HttpError
 
 from theek import views
+from theek.engine import Engine
 from theek.ingest import ingest
+from theek.listener import available, listen
 from theek.rooms import ROLES, Room, Rooms
 from theek.store import Store
 from theek.texts import ERRORS, Refused, reply
@@ -31,8 +34,11 @@ from theek.words import from_tap, understand
 MAX_BODY = 1_000_000
 MAX_STREAMS = 200  # per room
 MAX_AUDIO_S = 10.5
+EARS = 8  # sentences that a language model hears at the same time
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE.parents[1] / "results"
+log = logging.getLogger(__name__)
+ears: set[asyncio.Task[None]] = set()
 CODES = {401: "bad_token", 403: "not_yours", 404: "not_found", 409: "not_now", 413: "too_large", 429: "too_fast"}
 
 
@@ -115,6 +121,16 @@ def tapped(step: Step | None, tap: str) -> Claim:
     return from_tap(tap, step)
 
 
+async def listen_again(
+    engine: Engine, station: str, step_id: str | None, body: SayIn, step: Step | None, rules: list[Claim]
+) -> None:
+    """The second pair of ears. It may only add, and what it adds counts as heard, like every spoken word."""
+    claims = await asyncio.to_thread(listen, body.text, body.lang, step, rules)
+    if claims != rules:
+        with suppress(Refused):  # the step is over: then only a danger still counts
+            engine.claims(station, claims, step_id, body.text)
+
+
 def replied(key: str) -> dict[str, str]:
     said = reply(key)
     return {"reply_hi": said.hi, "reply_en": said.en}
@@ -128,6 +144,8 @@ def create_app(db: str | Path = "theek.db", world: str | None = None) -> FastAPI
     @asynccontextmanager
     async def life(_: FastAPI) -> AsyncIterator[None]:
         yield
+        for ear in ears:
+            ear.cancel()
         for room in rooms.rooms.values():
             if room.task:
                 room.task.cancel()
@@ -218,9 +236,15 @@ def create_app(db: str | Path = "theek.db", world: str | None = None) -> FastAPI
         out = case.shown if case else None
         if body.step and (out is None or out.id != body.step):
             out = None
-        # In a thread: words.py may one day ask a language model. The step he answered is fixed before that.
-        claims = await asyncio.to_thread(understand, body.text, body.lang, out.step if out else None)
-        key = engine.claims(station, claims, body.step or (out.id if out else None), body.text)
+        step, step_id = out.step if out else None, body.step or (out.id if out else None)
+        claims = understand(body.text, body.lang, step)
+        if available():  # the rules answer now, the model later and about the same step
+            if len(ears) < EARS:
+                ears.add(ear := asyncio.create_task(listen_again(engine, station, step_id, body, step, claims)))
+                ear.add_done_callback(ears.discard)
+            else:
+                log.warning("too many sentences at once: the rules stand alone for one")
+        key = engine.claims(station, claims, step_id, body.text)
         return {"understood": [asdict(c) for c in claims], **replied(key)}
 
     @app.post("/api/rooms/{code}/partner/{station}/report")

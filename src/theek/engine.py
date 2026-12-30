@@ -742,10 +742,11 @@ class Engine:
         # Danger counts always: also late, also after somebody else said that all is well, also without a step.
         smell = case is not None and step_id in case.smell_asked
         if any(c.kind == "hazard" or (smell and c.kind == "answer" and c.value == "yes") for c in claims):
-            if heard is None or self.clock is None or case and (case.alarm or case.state == "hazard"):
+            if heard is None or self.clock is None or case and case.state == "hazard":
                 self._hazard(site)
                 return "danger"
-            self._alarm(site, heard)
+            if not (case and case.alarm):  # heard twice is still only heard: the first question and its time stand
+                self._alarm(site, heard)
             return "alarm"
         out = case.shown if case and step_id is not None else None
         if step_id is not None and (out is None or out.id != step_id):

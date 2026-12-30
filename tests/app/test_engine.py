@@ -247,15 +247,15 @@ def test_a_tapped_no_to_a_danger_that_was_heard_gives_the_same_step_back(monkeyp
     assert shop.case.state == "watching"
 
 
-@pytest.mark.parametrize("then", ["tapped yes", "heard again", "two minutes"])
+@pytest.mark.parametrize("then", ["tapped yes", "two minutes"])
 def test_a_danger_that_was_heard_becomes_one(monkeypatch, then):
     shop, _ = heard(monkeypatch, "RESET:main")
     if then == "tapped yes":
         shop.say(SMOKE)
-    elif then == "heard again":
-        shop.say(SMOKE, heard="smoke!")
     else:
-        assert shop.run(3).case.state == "working"
+        question = shop.run(3).step
+        assert shop.say(SMOKE, heard="smoke!") == "alarm"  # heard again is still only heard, and buys no time
+        assert shop.case.state == "working" and shop.step is question
         shop.run(1)
     assert shop.case.state == "hazard" and shop.step is None
 
