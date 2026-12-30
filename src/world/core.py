@@ -54,9 +54,9 @@ class Socket:
     """One place in the rack with its charger and its plug."""
 
     __slots__ = (
-        "battery", "blocked", "cutoff", "cuts_out", "dark_since", "dead", "drained", "fan_dead", "flicker", "hang_next",
-        "lamp_dead", "live", "loose", "n", "on", "plug_in", "rng", "row", "smell", "started", "stops_early", "stuck",
-        "temp", "too_hot", "touch", "touch_until",
+        "battery", "blocked", "closed", "cutoff", "cuts_out", "dark_since", "dead", "drained", "fan_dead", "flicker",
+        "hang_next", "lamp_dead", "live", "loose", "n", "on", "plug_in", "rng", "row", "smell", "started",
+        "stops_early", "stuck", "temp", "too_hot", "touch", "touch_until",
     )  # fmt: skip
 
     def __init__(self, n: int, row: "Row", cutoff: float):
@@ -78,6 +78,7 @@ class Socket:
         self.blocked = self.fan_dead = self.cuts_out = self.too_hot = False
         self.temp: float | None = None  # followed only while something is wrong with the air
         self.stops_early = False
+        self.closed = False  # taped off: the partner puts nothing in it until it is repaired
         self.rng: random.Random | None = None
 
 
@@ -332,7 +333,7 @@ class World:
         While batteries queue for a socket he stays close and is quicker."""
         if st.visit is None:
             waiting = sum(b.socket is None and b.soc < FULL and not b.out for b in st.batteries.values())
-            free = sum(socket.battery is None for socket in st.sockets.values())
+            free = sum(socket.battery is None and not socket.closed for socket in st.sockets.values())
             st.visit = self.now + (st.rng.uniform(30, 60) if waiting > free else st.rng.uniform(45, 100))
 
     def _serve(self, st: Station) -> None:
@@ -341,7 +342,7 @@ class World:
         for socket in st.sockets.values():
             if socket.battery and socket.battery.soc >= FULL:
                 self._take_off(socket.battery)
-            if socket.battery is None:
+            if socket.battery is None and not socket.closed:
                 free.append(socket)
         st.rng.shuffle(free)
         waiting = [b for b in st.batteries.values() if b.socket is None and not b.out and b.soc < FULL]
@@ -601,6 +602,13 @@ class World:
     def _clear_air(self, st: Station, socket) -> None:
         self._socket(st, socket).blocked = False
 
+    def _close_socket(self, st: Station, socket) -> None:
+        s = self._socket(st, socket)
+        s.closed = True
+        if s.battery:
+            self._take_off(s.battery)
+            self._call(st)
+
     def _take_out(self, st: Station, battery) -> None:
         b = self._battery(st, battery)
         if b.out:
@@ -668,6 +676,7 @@ HANDS = {
     "lever": World._lever,
     "charger_switch": World._charger_switch,
     "clear_air": World._clear_air,
+    "close_socket": World._close_socket,
     "take_out": World._take_out,
 }
 

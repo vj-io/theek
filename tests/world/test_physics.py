@@ -323,3 +323,16 @@ def test_partner_does_not_undo_what_hands_did():
     world.hands("S01", "unplug", {"socket": s.n})
     world.step(1800)
     assert not s.plug_in and s.battery.amps == 0
+
+
+def test_a_closed_socket_stays_empty_until_it_is_repaired():
+    w = shop()
+    w.hands("S01", "close_socket", {"socket": 4})
+    seen = set()
+    for _ in range(120):
+        w.step(60)
+        seen |= {n for n, s in w.station("S01").sockets.items() if s.battery}
+    assert 4 not in seen and len(seen) == 11
+    w.repair("S01", 4)
+    w.step(3600)
+    assert w.station("S01").sockets[4].battery
