@@ -1,6 +1,8 @@
 """What the independent review found, one part for each number of its list. Each test failed before its fix."""
 
 import asyncio
+import socket
+import sys
 import time
 from dataclasses import replace
 from functools import partial
@@ -11,6 +13,7 @@ from feeder import Shop
 from server import Table, running
 from test_engine import NO, broken_socket, script
 
+from theek import cli
 from theek.api import create_app as theek_app
 from theek.drivers import Driver, minutes_to_full
 from theek.rooms import ROLES, Rooms
@@ -398,3 +401,58 @@ def test_20_a_forgotten_room_ends_although_a_dock_reports_and_its_page_is_open(m
 def test_a_tap_that_only_looks_like_a_number_is_a_400(service, tap):
     table = Table(*service)
     assert table.person("partner", "partner/T1/answer", {"step": None, "tap": tap}).status_code == 400
+
+
+# 19 A port that is taken, 21 --lan ------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def start(monkeypatch, tmp_path):
+    """The start command, with everything recorded that would leave this process."""
+    (tmp_path / "static").mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("THEEK_HOST", "")
+    seen = {}
+    monkeypatch.setattr(cli, "HERE", tmp_path)
+    monkeypatch.setattr(cli, "stop", lambda child: None)
+    monkeypatch.setattr(cli.signal, "signal", lambda *_: None)
+    monkeypatch.setattr(cli.subprocess, "Popen", lambda command, env: seen.update(world=command[2:], env=env))
+    monkeypatch.setattr(cli.uvicorn, "run", lambda app, **kw: seen.update(app=app, host=kw["host"], port=kw["port"]))
+
+    def run(*options):
+        monkeypatch.setattr(sys, "argv", ["theek", "--no-open", *options])
+        cli.main()
+        return seen
+
+    return run
+
+
+@pytest.mark.parametrize("option", ["--port", "--world-port"])
+@pytest.mark.parametrize("address", ["127.0.0.1", "::1"])
+def test_19_a_port_that_is_taken_is_named_and_nothing_starts(start, option, address):
+    with socket.create_server((address, 0), family=socket.AF_INET6 if ":" in address else socket.AF_INET) as other:
+        port = str(other.getsockname()[1])
+        with pytest.raises(SystemExit, match=f"Port {port} is taken by another program.*{option}"):
+            start("--port", "1", "--world-port", "2", option, port)
+
+
+def test_21_by_default_only_this_computer_is_answered(start):
+    seen = start("--port", "1", "--world-port", "2")
+    assert seen["host"] == "127.0.0.1" and seen["world"] == ["world", "--port", "2"]
+    assert seen["env"]["THEEK_ORIGIN"] == "http://localhost:1,http://127.0.0.1:1"
+    assert ask(seen["app"], "192.168.1.7:1", path="/api/health").status_code == 400
+
+
+def test_21_with_lan_a_phone_can_open_both(start, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "lan_address", lambda: "192.168.1.7")
+    monkeypatch.setenv("THEEK_HOST", "theek.example")
+    seen = start("--port", "1", "--world-port", "2", "--lan")
+    assert seen["host"] == "0.0.0.0" and seen["world"] == ["world", "--port", "2", "--host", "0.0.0.0"]  # noqa: S104
+    assert seen["env"]["THEEK_ORIGIN"] == "http://localhost:1,http://127.0.0.1:1,http://192.168.1.7:1"
+    for name in ("192.168.1.7:1", "theek.example"):
+        answer = ask(seen["app"], name, path="/api/health")
+        assert answer.json() == {"ok": True, "world": "http://192.168.1.7:2"}
+        assert "connect-src 'self' http://192.168.1.7:2;" in answer.headers["content-security-policy"]
+        assert ask(world_app(), name).status_code == 200
+    said = capsys.readouterr().out
+    assert "Theek: http://192.168.1.7:1\n" in said and said.count("Warning") == 1

@@ -344,9 +344,12 @@ def test_one_command_starts_both_and_a_stop_leaves_nothing_behind(tmp_path, sign
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
+        with socket.socket() as other:
+            other.bind(("127.0.0.1", 0))
+            world = other.getsockname()[1]
     (tmp_path / "static").mkdir()  # as if the pages were built
     run = "import conftest, pathlib, theek.cli; theek.cli.HERE = pathlib.Path(); theek.cli.main()"
-    main = subprocess.Popen([sys.executable, "-c", run, "--no-open", "--port", str(port)], cwd=tmp_path,
+    main = subprocess.Popen([sys.executable, "-c", run, "--no-open", "--port", str(port), "--world-port", str(world)], cwd=tmp_path,
                             env={**os.environ, "PYTHONPATH": str(Path(__file__).parent)})
     try:
         def health():
@@ -356,10 +359,10 @@ def test_one_command_starts_both_and_a_stop_leaves_nothing_behind(tmp_path, sign
                 return None
 
         until(health, 30)
-        assert health() == {"ok": True, "world": "http://localhost:8020"}
+        assert health() == {"ok": True, "world": f"http://localhost:{world}"}
         until(lambda: (tmp_path / "pid").exists() and (tmp_path / "pid").read_text())
         pid, argument = (tmp_path / "pid").read_text().split(" ", 1)
-        assert argument == "['--port', '8020']"
+        assert argument == f"['--port', '{world}']"
         os.kill(int(pid), 0)  # it is there
         main.send_signal(sign)
         main.wait(15)
