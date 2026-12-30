@@ -52,6 +52,20 @@ def test_way_b_opens_after_ten_idle_minutes():
     assert shop.case is not None
 
 
+def test_each_idle_socket_needs_its_own_ten_minutes():
+    """Seen beside the real world: one loose plug was counted as three, because batteries come and wait a minute."""
+    shop = Shop()
+    shop.dead.add(("T1", 2))
+    shop.run(25)
+    assert len(shop.case.places) == 1
+    shop.extra["B-0004"] = {"station": None}  # a driver takes it, and the one he brings waits for its socket
+    shop.shelf["B-0099"], shop.soc["B-0099"] = "T1", 0.4
+    shop.run(20)
+    assert shop.site.line.shortfall == 2 and len(shop.case.places) == 1
+    shop.run(1)
+    assert len(shop.case.places) == 2
+
+
 def test_way_b_waits_fifteen_minutes_in_a_large_station():
     rows = tuple(tuple(range(n, n + 8)) for n in range(1, 41, 8))
     shop = Shop(stations=[Station("L1", "Large", 28.6, 77.2, 40, rows, None)])

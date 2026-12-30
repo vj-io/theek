@@ -124,7 +124,7 @@ class Site:
     line: Line
     batteries: set[str] = field(default_factory=set)
     looked: float = float("-inf")
-    short_since: float | None = None
+    short_since: list[float] = field(default_factory=list)  # since when one socket is idle, two are, and so on
     event: bool = True
     case: Case | None = None  # the one that is not closed
     retired: set[int] = field(default_factory=set)
@@ -343,12 +343,10 @@ class Engine:
         in_service = replace(site.station, sockets=site.station.sockets - len(site.retired))
         site.line = replace(line(in_service, list(readings.values())), held=site.held)
         gap = site.line.shortfall
-        if gap == 0:
-            site.short_since = None
-        elif site.short_since is None or unseen > BLIND_S:
-            site.short_since = self.clock
+        known = site.short_since[:gap] if unseen <= BLIND_S else []
+        site.short_since = known + [self.clock] * (gap - len(known))
         patience = IDLE_LARGE_S if site.station.sockets > LARGE else IDLE_S
-        idle = gap if gap and self.clock - site.short_since >= patience else 0
+        idle = sum(self.clock - since >= patience for since in site.short_since)
         stopped = {
             b for b, r in readings.items()
             if r.status in BAD and self.batteries[b].was and self.batteries[b].bad >= IN_A_ROW

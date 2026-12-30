@@ -32,7 +32,9 @@ def city():
                     "layout": room.made["layout"]})
                 assert made.status_code == 200, made.text
                 room.truth = f"{world.base_url}/rooms/{room.code}/truth"
-                until(lambda: all(s.line.drawing for s in room.engine.sites.values()), 30)
+                until(lambda: room.engine.clock, 30)
+                first = room.engine.clock
+                until(lambda: room.engine.clock > first + 90, 30)  # by now every battery has reported
                 yield room, lambda path, **body: world.post(f"/rooms/{room.code}/{path}", json=body).raise_for_status()
         finally:
             stop(child)
@@ -85,27 +87,30 @@ def test_the_simulated_partner_does_the_steps_until_current_proves_the_repair(ci
         with contextlib.suppress(httpx.TransportError), httpx.stream("GET", room.truth, timeout=None) as r:
             for state in states(r):
                 for said in state.get("said") or ():
-                    heard.put(said["claim"])
+                    heard.put(said)
 
     threading.Thread(target=listen, daemon=True).start()
     world("sabotage", station="S05", fault=fault)
     until(lambda: site.case, 30)
-    case, given, answered = site.case, None, []
+    case, given, answered = site.case, {}, []
 
     def turn():
-        nonlocal given
         out = case.step
-        if out and out.done is None and out.id != given:
-            given = out.id
+        if out and out.done is None and given.get(str(out.step)) != out.id:
+            given[str(out.step)] = out.id
             step = {"action": out.step.action, "args": list(out.step.args)}
             world("robot", on=True, wrong_word=0, obeys=1, station="S05", step=step)
         while not heard.empty():
-            claim = heard.get()
+            said = heard.get()
+            claim, mine = said["claim"], given[said["step"]]
             tap = str(claim["socket"]) if claim["kind"] == "where" else claim["value"] or claim["kind"]
-            answered.append(room.person("partner", "partner/S05/answer", {"step": given, "tap": tap}).status_code)
+            answered.append(room.person("partner", "partner/S05/answer", {"step": mine, "tap": tap}).status_code)
         return case.state == "watching"
 
-    until(turn, 60)
+    try:
+        until(turn, 60)
+    except AssertionError:
+        raise AssertionError(case.state, answered, [row["text_en"] for row in case.trace]) from None
     # 409: the current was measured before he said "done", so that step was over.
     assert len(answered) > 1 and answered[0] == 200 and set(answered) <= {200, 409}
     assert case.causes and case.causes[0].startswith(fault) and case.technician is None
