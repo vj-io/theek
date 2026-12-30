@@ -8,6 +8,9 @@ theek:     the engine of the service gets the reports and the drivers' positions
 Written before the first run: the outage begins after one healthy hour. An outage of one station is a tripped main
 breaker that nobody touches until it is over. Every driver follows what he is told. Counted is from the beginning of the
 outage to one hour after its end. Extra kilometres are those above the same city, seed and time without an outage.
+
+The engine gives itself at most 0.2 seconds of real time for a plan. On a busy machine a few plans run into that limit,
+so this part alone can differ a little from run to run: in one of 504 rows when 42 seeds were run twice.
 """
 
 import math
