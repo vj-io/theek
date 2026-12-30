@@ -59,6 +59,10 @@ export function ControlPage({ args: [code, token] }: { args: string[] }) {
   const inUse = c?.affected.filter((n) => !c.retired.includes(n)) ?? [];
   const retire = inUse.includes(socket ?? 0) ? socket : (inUse[0] ?? null);
   const now = c && needle(c.line, c);
+  const since = (x: Case) => {
+    const { value, of } = needle(x.line, x);
+    return t(`Since ${clock(x.opened)}, current at ${value} of ${of} sockets`, `${clock(x.opened)} से, ${of} में से ${value} सॉकेट में करंट`);
+  };
   return (
     <>
       <PageTop title={t("Control room", "कंट्रोल रूम")} stream={stream} />
@@ -73,7 +77,7 @@ export function ControlPage({ args: [code, token] }: { args: string[] }) {
                 <button aria-pressed={x === c} className={x.state} onClick={() => pick(x.id)}>
                   <strong>{name(x.station)}</strong>
                   <span>{stateName(x.state, t)}</span>
-                  <span className="small">{t(`Since ${clock(x.opened)}, ${x.proof.length} of ${x.line.sockets} sockets`, `${clock(x.opened)} से, ${x.line.sockets} में से ${x.proof.length} सॉकेट`)}</span>
+                  <span className="small">{since(x)}</span>
                 </button>
               </li>
             ))}

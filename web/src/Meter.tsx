@@ -9,13 +9,12 @@ export interface Needle {
 }
 
 /**
- * What the needle shows. While a case is open: how many of its sockets carry current now. Otherwise: the whole station.
- * A socket counts also before somebody has said which one it is.
- * It reads the product's proof only. No word is an input.
+ * What the needle shows. While sockets are known to be down: how many of them carry current now. Otherwise, and while
+ * nobody knows which sockets are down: the whole station. It reads what batteries reported. No word is an input.
  */
 export function needle(line: Line, c?: Case | null): Needle {
-  if (c && c.proof.length > 0 && c.state !== "closed" && c.state !== "watching")
-    return { value: c.proof.filter((p) => p.reports > 0).length, of: c.proof.length, sockets: c.affected };
+  const down = c && c.state !== "closed" && c.state !== "watching" ? c.proof.filter((p) => c.affected.includes(p.socket)) : [];
+  if (down.length > 0) return { value: down.filter((p) => p.reports > 0).length, of: down.length, sockets: down.map((p) => p.socket) };
   return { value: line.drawing, of: Math.min(line.sockets, line.wanting), sockets: null };
 }
 

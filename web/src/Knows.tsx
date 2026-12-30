@@ -77,9 +77,9 @@ export function ProofTable({ c }: { c: Case }) {
     <table className="proof">
       <caption>{t("Proof per socket. Three reports in a row are needed.", "हर सॉकेट का सबूत। लगातार तीन रिपोर्ट चाहिए।")}</caption>
       <tbody>
-        {c.proof.map((p, row) => (
-          <tr key={p.socket ?? `unnamed ${row}`}>
-            <th scope="row">{p.socket === null ? t("Socket not known yet", "सॉकेट अभी पता नहीं") : `${t("Socket", "सॉकेट")} ${p.socket}`}</th>
+        {c.proof.map((p) => (
+          <tr key={p.socket}>
+            <th scope="row">{t("Socket", "सॉकेट")} {p.socket}</th>
             <td className="pips" aria-label={t(`${p.reports} of ${p.needed} reports`, `${p.needed} में से ${p.reports} रिपोर्ट`)}>
               {Array.from({ length: p.needed }, (_, i) => <i key={i} className={i < p.reports ? "on" : undefined} />)}
             </td>

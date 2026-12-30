@@ -94,7 +94,7 @@ export interface Trace {
   claim?: Claim; // Only on "heard"
 }
 export interface Proof {
-  socket: number | null; // null: a battery here stopped, and nobody has said which socket it is in
+  socket: number;
   battery: string | null;
   reports: number;
   needed: number;
@@ -114,7 +114,7 @@ export interface Case {
   opened: string;
   state: CaseState;
   opened_by: "batteries" | "partner" | "driver";
-  affected: number[]; // Only sockets that have a number, see Proof
+  affected: number[]; // Sockets known to be down. Empty while nobody knows which: then `proof` has all of them
   belief: Belief[];
   unknown_p: number | null;
   step: Step | null;
