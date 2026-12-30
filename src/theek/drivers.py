@@ -14,7 +14,7 @@ import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import coo_array
 
-from theek.texts import phrase
+from theek.texts import reply
 from theek.types import Reading, Station, Status
 
 STRANDED, WASTED, RISKY = 1e7, 1e4, 1e5  # each outweighs all kilometres (and all lesser harm) of a city
@@ -174,8 +174,8 @@ class Drivers:
                 spare = sum(t <= d.eta_min for t in stock[station]) - taken[station]
                 tight = spare < 2 or site.case is not None and site.case.state != "watching"
                 kind = "hold" if tight or old and old["kind"] == "hold" else "keep"  # a promise is not taken back
-            en, hi = phrase(kind if target else "none_free", name=site.station.name)
-            d.decision = {"kind": kind, "station": station, "reason_en": en, "reason_hi": hi}
+            said = reply(kind if target else "none_free", station=site.station.name)
+            d.decision = {"kind": kind, "station": station, "reason_en": said.en, "reason_hi": said.hi}
         held = Counter(d.decision["station"] for d in coming if d.served and d.decision["kind"] != "keep")
         for name, site in sites.items():
             if site.held != held[name]:

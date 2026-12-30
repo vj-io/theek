@@ -23,9 +23,9 @@ from theek import views
 from theek.ingest import ingest
 from theek.rooms import ROLES, Room, Rooms
 from theek.store import Store
-from theek.texts import ERRORS, Refused, phrase
+from theek.texts import ERRORS, Refused, reply
 from theek.types import Claim, Step
-from theek.words import understand
+from theek.words import from_tap, understand
 
 MAX_BODY = 1_000_000
 MAX_STREAMS = 200  # per room
@@ -109,14 +109,14 @@ def error(status: int, code: str) -> JSONResponse:
 
 
 def tapped(step: Step | None, tap: str) -> Claim:
-    """A button as a claim. Which buttons a step has is in the catalogue."""
-    if tap in ("done", "cannot", "fixed", "hazard"):
-        return Claim(tap)
-    if step and step.action == "WHERE" and (tap == "shelf" or tap.isdecimal()):
-        return Claim("where", socket=None if tap == "shelf" else int(tap), battery=step.args[0])
-    if tap in ("yes", "no"):
-        return Claim("answer", tap)
-    raise Refused(400, "bad_request")
+    if tap == "shelf" and step and step.action == "WHERE":
+        return Claim("where")
+    return from_tap(tap, step)
+
+
+def replied(key: str) -> dict[str, str]:
+    said = reply(key)
+    return {"reply_hi": said.hi, "reply_en": said.en}
 
 
 def create_app(db: str | Path = "theek.db", world: str | None = None) -> FastAPI:
@@ -207,9 +207,8 @@ def create_app(db: str | Path = "theek.db", world: str | None = None) -> FastAPI
     async def answer(code: str, station: str, body: AnswerIn, request: Request) -> dict[str, str]:
         engine = who(request, ("partner",), code)[0].engine
         case = engine.site(station).case
-        claim = tapped(case.step.step if case and case.step else None, body.tap)
-        en, hi = phrase(engine.claims(station, [claim], body.step))
-        return {"reply_hi": hi, "reply_en": en}
+        out = case.step if case and case.step and case.step.id == body.step else None
+        return replied(engine.claims(station, [tapped(out.step if out else None, body.tap)], body.step))
 
     @app.post("/api/rooms/{code}/partner/{station}/say")
     async def say(code: str, station: str, body: SayIn, request: Request) -> dict[str, Any]:
@@ -218,16 +217,15 @@ def create_app(db: str | Path = "theek.db", world: str | None = None) -> FastAPI
         out = case.step if case else None
         if body.step and (out is None or out.id != body.step):
             out = None
-        # In a thread: words.py may ask a language model. The step he answered is fixed before that.
+        # In a thread: words.py may one day ask a language model. The step he answered is fixed before that.
         claims = await asyncio.to_thread(understand, body.text, body.lang, out.step if out else None)
-        en, hi = phrase(engine.claims(station, claims, body.step or (out.id if out else None)))
-        return {"understood": [asdict(c) for c in claims], "reply_hi": hi, "reply_en": en}
+        key = engine.claims(station, claims, body.step or (out.id if out else None))
+        return {"understood": [asdict(c) for c in claims], **replied(key)}
 
     @app.post("/api/rooms/{code}/partner/{station}/report")
     async def report(code: str, station: str, request: Request) -> dict[str, str]:
         who(request, ("partner",), code)[0].engine.report(station)
-        en, hi = phrase("checking")
-        return {"reply_hi": hi, "reply_en": en}
+        return replied("checking")
 
     @app.post("/api/rooms/{code}/technician/{case}")
     async def technician(code: str, case: str, body: TechnicianIn, request: Request) -> dict[str, bool]:

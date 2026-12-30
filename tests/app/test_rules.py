@@ -1,4 +1,4 @@
-"""The rules of docs/spec/app.md, "Must be true". Rule 6 is measured by tools/load.py; its result is checked here."""
+"""The rules of docs/spec/app.md, "Must be true". The full number of rule 6 comes from tests/app/load.py."""
 
 import ast
 import itertools
@@ -7,14 +7,16 @@ import re
 import sqlite3
 from pathlib import Path
 
+import load
 import pytest
 from feeder import Shop
 from server import Table, running
+from theek.words import catalogue
 
 from theek.permit import CONDITIONS, Facts, refusal
 from theek.rooms import ROLES
 from theek.store import Store
-from theek.texts import Refused, catalogue
+from theek.texts import Refused
 from theek.types import Claim, Step
 
 ROOT = Path(__file__).parents[2]
@@ -239,3 +241,21 @@ def test_5_tokens(service):
         with pytest.raises(Refused, match="bad_token"):
             rooms.check(token, ROLES)
     assert http.get(f"/api/rooms/{a.code}/live").status_code == 401
+
+
+# 6 -----------------------------------------------------------------------------------------------------------------
+
+
+def test_6_a_small_load_opens_every_case_within_two_seconds(tmp_path):
+    found = load.measure(batteries=3000, every=3, faults=20, db=tmp_path / "load.db")
+    assert found["batteries"] == 3000 and found["sent"] == found["accepted"] > 9000
+    assert (found["cases_seen"], found["cases_without_fault"]) == (20, 0)
+    assert found["third_reading_to_open_case_s"]["max"] < 2
+
+
+def test_6_the_measured_full_load():
+    found = json.loads((ROOT / "results/load.json").read_text())
+    assert found["batteries"] == 300_000 and found["report_every_s"] == 60 and found["server_processes"] == 1
+    assert found["sent"] == found["accepted"] and found["reports_per_s"] >= 4_950
+    assert found["cases_seen"] == found["faults"] >= 50 and found["cases_without_fault"] == 0
+    assert found["third_reading_to_open_case_s"]["max"] < 2

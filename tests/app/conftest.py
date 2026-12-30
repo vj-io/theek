@@ -24,7 +24,8 @@ except ModuleNotFoundError as e:
         raise
     used["words"] = "stand-in"
     words = types.ModuleType("theek.words")
-    words.understand = stand_in.understand
+    for name in ("Said", "catalogue", "say", "phrase", "from_tap", "understand"):
+        setattr(words, name, getattr(stand_in, name))
     sys.modules["theek.words"] = words
 
 

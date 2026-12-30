@@ -20,7 +20,7 @@ from theek.cli import start_world, stop
 from theek.drivers import Driver
 from theek.rooms import ALPHABET, ROLES, Rooms
 from theek.store import Store
-from theek.texts import ERRORS, PHRASES, TRACE, Refused
+from theek.texts import ERRORS, OWN, REPLIES, TRACE, Refused, reply
 from theek.types import Claim
 
 
@@ -277,10 +277,11 @@ def test_the_world_is_started_with_our_address_and_stopped(tmp_path, stubborn):
 
 
 def test_every_text_exists_in_both_languages():
-    for table in (ERRORS, PHRASES, TRACE):
-        assert len(table) > 9
-        for en, hi in table.values():
-            assert en.isascii() and any("\u0900" <= c <= "\u097f" for c in hi)
+    said = [reply(key, station="Neem") for key in (*REPLIES, *OWN, "danger", "checking", "human")]
+    pairs = [*ERRORS.values(), *TRACE.values(), *((s.en, s.hi) for s in said)]
+    assert len(pairs) > 50
+    for en, hi in pairs:
+        assert en.isascii() and any("\u0900" <= c <= "\u097f" for c in hi)
 
 
 def test_the_hazard_works_before_any_report():

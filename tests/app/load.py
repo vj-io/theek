@@ -4,8 +4,9 @@
 
 The server runs in its own process and holds one room with 10,000 stations. This process plays the batteries: each
 reports at its own moment of the minute. Then one charging battery in each of 60 stations loses its current. The time
-runs from the start of the POST with its third reading without current until the case stands in the live stream of
-that station's partner. Every value is simulated; the machine, the HTTP and the clock are real.
+runs from the moment its third reading without current was due (not when it was sent: a slow server would hide its own
+delay) until the case stands in the live stream of that station's partner. Every value is simulated; the machine, the
+HTTP and the clock are real. A new run keeps the earlier ones of the file under "earlier_runs", also those that failed.
 """
 
 import argparse
@@ -18,6 +19,7 @@ import signal
 import statistics
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from datetime import UTC, datetime
@@ -50,7 +52,8 @@ def serve(batteries: int) -> None:
     room = rooms.create("city", 1, stations=stations)
 
     async def main() -> None:
-        server = uvicorn.Server(uvicorn.Config(app, port=0, log_level="warning", access_log=False, timeout_graceful_shutdown=1))
+        config = uvicorn.Config(app, port=0, log_level="warning", access_log=False, timeout_graceful_shutdown=1)
+        server = uvicorn.Server(config)
         running = asyncio.create_task(server.serve())
         while not server.started:
             await asyncio.sleep(0.05)
@@ -83,7 +86,6 @@ def usage(pid: int) -> tuple[float, float]:
 def measure(batteries: int, every: float, faults: int, db: Path) -> dict:
     r = random.Random(1)
     stations = batteries // PER_STATION
-    db.parent.mkdir(parents=True, exist_ok=True)
     server = subprocess.Popen(
         [sys.executable, __file__, "--serve", "--batteries", str(batteries)], stdout=subprocess.PIPE, text=True,
         env={**os.environ, "LOAD_DB": str(db)},
@@ -97,7 +99,7 @@ def measure(batteries: int, every: float, faults: int, db: Path) -> dict:
         r.shuffle(order)
         broken = {s * PER_STATION + r.randrange(SOCKETS) for s in r.sample(range(stations), faults)}
         misses: dict[int, int] = dict.fromkeys(broken, 0)
-        sent_at: dict[int, float] = {}
+        due_at: dict[int, float] = {}
         seen_at: dict[int, float] = {}
         connected: list[int] = []
 
@@ -126,7 +128,7 @@ def measure(batteries: int, every: float, faults: int, db: Path) -> dict:
         batches = [order[i : i + BATCH] for i in range(0, len(order), BATCH)]
         gap = every / len(batches)
         speed = 60 / every
-        posts, late, accepted, sent = [], [], 0, 0
+        posts, late, busy, accepted, sent = [], [], [], 0, 0
         begin, wall = time.perf_counter(), time.time()
         fail_from = None  # the first full round after every watcher is connected
         cpu0 = (0.0, 0.0)
@@ -138,7 +140,7 @@ def measure(batteries: int, every: float, faults: int, db: Path) -> dict:
 
         with httpx.Client(base_url=base, timeout=30) as http:
             n = 0
-            while len(sent_at) < faults or n % len(batches):
+            while len(due_at) < faults or n % len(batches):
                 due = begin + n * gap
                 time.sleep(max(0.0, due - time.perf_counter()))
                 if n == len(batches):
@@ -153,10 +155,11 @@ def measure(batteries: int, every: float, faults: int, db: Path) -> dict:
                 for b in broken.intersection(chunk) if failing else ():
                     misses[b] += 1
                     if misses[b] == 3:
-                        sent_at[b] = t
+                        due_at[b] = due
                 answer = http.post("/ingest", content=data, headers=head["ingest"])
                 posts.append(time.perf_counter() - t)
                 late.append(t - due)
+                busy.append(os.getloadavg()[0])
                 accepted += answer.json().get("accepted", 0)
                 sent += len(chunk)
                 n += 1
@@ -172,7 +175,7 @@ def measure(batteries: int, every: float, faults: int, db: Path) -> dict:
         if server.poll() is None:
             server.terminate()
         server.wait(20)
-    delay = [seen_at[b] - sent_at[b] for b in seen_at if b in sent_at]
+    delay = [seen_at[b] - due_at[b] for b in seen_at if b in due_at]
     guilty = {f"L{b // PER_STATION}" for b in broken}
     return {
         "batteries": final["batteries"], "stations": stations, "report_every_s": every,
@@ -183,9 +186,11 @@ def measure(batteries: int, every: float, faults: int, db: Path) -> dict:
         } if delay else None,
         "post_ms": {"p50": round(1000 * statistics.median(posts)), "p95": round(1000 * percentile(posts, 0.95)),
                     "max": round(1000 * max(posts))},
-        "feeder_behind_s_max": round(max(late), 2),
+        "feeder_behind_s_max": {"first_round": round(max(late[: len(batches)]), 2),
+                                "later": round(max(late[len(batches) :]), 2)},
         "server_cpu_share_of_one_core": round(share, 2), "server_mb": round(mb), "server_processes": 1,
-        "brain": info["used"]["brain"],
+        "load_average_of_the_machine": {"start": round(busy[0], 1), "max": round(max(busy), 1)},
+        "brain": info["used"]["brain"], "words": info["used"]["words"],
     }
 
 
@@ -196,7 +201,7 @@ def machine() -> dict:
     cpu = read("sysctl", "-n", "machdep.cpu.brand_string") if sys.platform == "darwin" else platform.processor()
     return {
         "machine": f"{cpu}, {os.cpu_count()} threads, {platform.system()} {platform.release()}",
-        "load_average_before": round(os.getloadavg()[0], 1), "python": platform.python_version(),
+        "python": platform.python_version(),
         "commit": read("git", "rev-parse", "HEAD"), "uncommitted_changes": bool(read("git", "status", "--porcelain", "--", "../../src")),
         "command": "uv run python " + " ".join(["tests/app/load.py", *sys.argv[1:]]),
         "measured": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -209,17 +214,18 @@ if __name__ == "__main__":
     p.add_argument("--batteries", type=int, default=300_000)
     p.add_argument("--every", type=float, default=60, help="real seconds between two reports of a battery")
     p.add_argument("--out", type=Path)
-    p.add_argument("--db", type=Path, default=Path("/private/tmp/claude-501/theek-app/load.db"))
     a = p.parse_args()
     if a.serve:
         serve(a.batteries)
     else:
-        for old in a.db.parent.glob(a.db.name + "*"):
-            old.unlink()
         about = machine()
-        found = {"what": "Simulated batteries, real HTTP, one server process on this machine",
-                 **measure(a.batteries, a.every, FAULTS, a.db), **about}
+        with tempfile.TemporaryDirectory() as folder:
+            found = {"what": "Simulated batteries, real HTTP, one server process on this machine",
+                     **measure(a.batteries, a.every, FAULTS, Path(folder) / "load.db"), **about}
         print(json.dumps(found, indent=1))
         if a.out:
             a.out.parent.mkdir(exist_ok=True)
+            if a.out.exists():
+                last = json.loads(a.out.read_text())
+                found["earlier_runs"] = [*last.pop("earlier_runs", []), last]
             a.out.write_text(json.dumps(found, indent=1) + "\n")

@@ -1,10 +1,9 @@
-"""Sentences in English and Hindi: errors, the trace, and phrases.yaml for what a partner or driver hears."""
+"""Sentences in English and Hindi for errors and the trace. What people hear comes from words.py."""
 
-from functools import cache
-from importlib.resources import files
 from typing import Any
 
-import yaml
+from theek.types import Step
+from theek.words import Said, phrase, say
 
 
 class Refused(Exception):
@@ -73,35 +72,19 @@ TRACE = {
     "failed": ("The agent failed on this case. A person takes over.", "एजेंट यहाँ रुक गया। अब इंसान देखेगा।"),
 }
 
-# Used until phrases.yaml has the same key.
-PHRASES = {
-    "danger": ("Stop. Do not touch anything. Step away and keep people away. We are calling you.",
-               "रुकिए। कुछ मत छुइए। दूर हट जाइए और लोगों को दूर रखिए। हम फ़ोन कर रहे हैं।"),
-    "repeat": ("I did not understand. Please tap an answer.", "मैं समझ नहीं पाया। कृपया बटन दबाइए।"),
-    "no_current": ("Thank you. The batteries do not show current yet. Let us look once more.",
-                   "शुक्रिया। बैटरियों में अभी करंट नहीं दिख रहा। एक बार और देखते हैं।"),
-    "checking": ("Thank you. I am looking at the batteries.", "शुक्रिया। मैं बैटरियों को देख रहा हूँ।"),
-    "all_well": ("The batteries are charging. All is well.", "बैटरियाँ चार्ज हो रही हैं। सब ठीक है।"),
-    "noted": ("Thank you.", "शुक्रिया।"),
-    "human": ("The control room will call you.", "कंट्रोल रूम आपको फ़ोन करेगा।"),
-    "keep": ("Please come. {name} has full batteries.", "आइए। {name} पर भरी बैटरियाँ हैं।"),
-    "hold": ("Please come. A pair is held for you at {name}.", "आइए। {name} पर आपकी बैटरियाँ रखी हैं।"),
-    "redirect": ("Please go to {name}. A pair is held for you there.", "कृपया {name} जाइए। वहाँ आपकी बैटरियाँ रखी हैं।"),
-    "none_free": ("No full battery within your range right now. We will tell you as soon as one is.",
-                  "अभी आपकी पहुँच में भरी बैटरी नहीं है। मिलते ही बताएँगे।"),
+# What the engine answers, and the sentence of words.py that says it.
+REPLIES = {
+    "repeat": "not_understood", "no_current": "still_no_current", "all_well": "case_closed",
+    "keep": "driver_keep", "hold": "driver_hold", "redirect": "driver_redirect",
+}
+STOP = ("danger_stop", "danger_away", "danger_told")
+OWN = {
+    "noted": Said("शुक्रिया।", "Thank you.", ()),
+    "none_free": Said("अभी आपकी पहुँच में भरी बैटरी नहीं है। मिलते ही बताएँगे।",
+                      "No full battery is within your range now. We will tell you when one is.", ()),
 }
 
 PART_HI = {"charger": "चार्जर", "breaker": "ब्रेकर", "plug": "प्लग", "battery": "बैटरी", "unknown": "पता नहीं"}
-
-
-@cache
-def _yaml(name: str) -> dict[str, Any]:
-    path = files("theek").joinpath(name)
-    return yaml.safe_load(path.read_text("utf-8")) or {} if path.is_file() else {}
-
-
-def catalogue() -> dict[str, dict[str, Any]]:
-    return _yaml("catalogue.yaml")["steps"]
 
 
 def trace(key: str, **values: Any) -> tuple[str, str]:
@@ -113,6 +96,14 @@ def trace(key: str, **values: Any) -> tuple[str, str]:
     )
 
 
-def phrase(key: str, **values: Any) -> tuple[str, str]:
-    said = _yaml("phrases.yaml").get(key) or dict(zip(("say_en", "say_hi"), PHRASES[key], strict=True))
-    return said["say_en"].format(**values), said["say_hi"].format(**values)
+def join(*parts: Said) -> Said:
+    return Said(" ".join(p.hi for p in parts), " ".join(p.en for p in parts), tuple(c for p in parts for c in p.clips))
+
+
+def reply(key: str, **values: str) -> Said:
+    """What a person hears or reads for a key of the engine."""
+    if key == "danger":
+        return join(*(phrase(k) for k in STOP))
+    if key in ("checking", "human"):
+        return say(Step("VERIFY" if key == "checking" else "HUMAN"))
+    return OWN[key] if key in OWN else phrase(REPLIES[key], **values)

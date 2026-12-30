@@ -18,8 +18,9 @@ from theek import drivers as dispatcher
 from theek.brain import choose, hear, learn, learn_partner, line, proof, proven, read, see, start, top, transition
 from theek.permit import HOT_C, Facts, refusal
 from theek.store import Store
-from theek.texts import PART_HI, Refused, catalogue, trace
+from theek.texts import PART_HI, Refused, trace
 from theek.types import Claim, History, Line, Proof, Reading, Report, Station, Status, Step
+from theek.words import catalogue, say
 
 log = logging.getLogger("theek")
 
@@ -135,6 +136,11 @@ def _short(batteries: Any) -> str:
     """People say the last two digits."""
     names = sorted(b[-2:] if b.startswith("B-") else b for b in batteries)
     return ", ".join(names[:6]) + (" ..." if len(names) > 6 else "")
+
+
+def _both(step: Step) -> tuple[str, str]:
+    said = say(step)
+    return said.en, said.hi
 
 
 class Engine:
@@ -558,7 +564,7 @@ class Engine:
                 self._human(case, "no_reaction")
             else:
                 out.again, out.asked = True, self.clock
-                self._trace(case, "asked", "asked_again", say=self.say(out.step))
+                self._trace(case, "asked", "asked_again", say=_both(out.step))
 
     def _decide(self, site: Site, case: Case, readings: dict[str, Reading], stopped: set[str], darkness: tuple) -> None:
         case.wake, case.think_at, case.thought = False, self.clock + AGAIN_S, darkness
@@ -652,7 +658,7 @@ class Engine:
         case.state = "working"
         if step.action == "SMELL_HEAT":
             case.smell_asked.add(case.step.id)
-        self._trace(case, "asked", "asked", say=self.say(step))
+        self._trace(case, "asked", "asked", say=_both(step))
 
     def _called(self, case: Case) -> bool:
         return case.technician is not None and case.technician["state"] in ("sent", "arrived")
@@ -899,15 +905,7 @@ class Engine:
         site.event = self.changed = True
         self.store.commit()
 
-    # Words and records -----------------------------------------------------------------------------------------
-
-    def say(self, step: Step) -> tuple[str, str]:
-        """The sentence of a step, English and Hindi, from the catalogue."""
-        spec = self.catalogue[step.action]
-        values = dict(zip(SLOTS.get(step.action, ()), step.args, strict=False))
-        if "battery" in values:
-            values["battery"] = values["battery"][-2:]
-        return tuple(str(spec.get(k) or step).format_map(values) for k in ("say_en", "say_hi"))
+    # Records -----------------------------------------------------------------------------------------
 
     def _trace(self, case: Case, kind: str, key: str, **values: Any) -> None:
         self._row(case, kind, trace(key, **values))
@@ -924,10 +922,3 @@ class Engine:
             "id": case.id, "station": case.station, "opened": case.opened, "opened_by": case.opened_by,
             "state": case.state, "places": sorted(case.places), "causes": case.causes, "technician": case.technician,
         })
-
-
-SLOTS = {
-    "LOOK_BREAKER": ("which",), "RESET": ("which",), "LOOK_LAMP": ("socket",), "REPLUG": ("socket",),
-    "POWER_CYCLE": ("socket",), "COOL": ("socket",), "WHERE": ("battery",), "SET_ASIDE": ("battery",),
-    "MOVE": ("battery", "socket"),
-}

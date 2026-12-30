@@ -5,18 +5,19 @@ from typing import Any
 
 from theek.brain import top
 from theek.engine import ASK_S, COOL_S, VISIT_MIN, Case, Engine, Open, Site
-from theek.texts import PART_HI, Refused, phrase
-from theek.types import Step
+from theek.texts import PART_HI, Refused, join, reply
+from theek.words import phrase, say
 
 MEASURE_S = 90  # three reports
 SHORT_TRACE = 6
 LONG_TRACE = 200
 ALWAYS = [
     {"id": "done", "hi": "हो गया", "en": "Done"},
-    {"id": "cannot", "hi": "नहीं हो पा रहा", "en": "I cannot"},
-    {"id": "fixed", "hi": "ठीक है", "en": "It is fine"},
-    {"id": "hazard", "hi": "ख़तरा", "en": "Danger"},
+    {"id": "cannot", "hi": "मुझसे नहीं होगा", "en": "I cannot"},
+    {"id": "fixed", "hi": "ठीक हो गया", "en": "It is fixed"},
+    {"id": "hazard", "hi": "खतरा है", "en": "Danger"},
 ]
+SHELF = {"id": "shelf", "hi": "रैक पर रखी है", "en": "On the shelf"}  # WHERE needs it: not every battery is plugged in
 
 
 def iso(ts: float | None) -> str | None:
@@ -45,23 +46,21 @@ def step(engine: Engine, case: Case | None) -> dict[str, Any] | None:
     if case is None:
         return None
     if case.state == "hazard":
-        en, hi = phrase("danger")
-        return {"id": f"{case.id}-stop", "action": "STOP", "args": [], "say_hi": hi, "say_en": en, "clips": ["danger"],
-                "tap": [], "asked_at": iso(engine.clock), "waits_for": "word", "seconds_left": None}
+        stop = reply("danger")
+        return {"id": f"{case.id}-stop", "action": "STOP", "args": [], "say_hi": stop.hi, "say_en": stop.en,
+                "clips": stop.clips, "tap": [], "asked_at": iso(engine.clock), "waits_for": "word",
+                "seconds_left": None}
     out = case.step
     if out is None:
         return None
-    en, hi = engine.say(out.step)
-    tap = engine.catalogue[out.step.action].get("tap") or []
+    said = join(phrase("repeat_request"), say(out.step)) if out.again else say(out.step)
+    tap = [*engine.catalogue[out.step.action]["tap"], *([SHELF] if out.step.action == "WHERE" else [])]
     return {
-        "id": out.id, "action": out.step.action, "args": list(out.step.args), "say_hi": hi, "say_en": en,
-        "clips": clips(out.step), "tap": [*tap, *(a for a in ALWAYS if a["id"] not in {t["id"] for t in tap})],
+        "id": out.id, "action": out.step.action, "args": list(out.step.args), "say_hi": said.hi,
+        "say_en": said.en, "clips": said.clips,
+        "tap": [*tap, *(a for a in ALWAYS if a["id"] not in {t["id"] for t in tap})],
         "asked_at": iso(out.asked), "waits_for": out.waits_for, "seconds_left": _seconds_left(engine, out),
     }
-
-
-def clips(s: Step) -> list[str]:
-    return [s.action, *s.args]
 
 
 def _seconds_left(engine: Engine, out: Open) -> int:
@@ -109,7 +108,7 @@ def case_full(engine: Engine, case: Case) -> dict[str, Any]:
     ranked = top(case.belief, 5000)
     return {
         "id": case.id, "station": case.station, "opened": iso(case.opened), "state": case.state,
-        "opened_by": case.opened_by, "affected": sorted(p for p in case.places if p > 0), 
+        "opened_by": case.opened_by, "affected": sorted(p for p in case.places if p > 0),
         "belief": [{"cause": c, "p": round(float(p), 4)} for c, p in ranked[:5]],
         "unknown_p": next((round(float(p), 4) for c, p in ranked if c == "UNKNOWN"), 0.0), "step": step(engine, case),
         "trace": [{**row, "ts": iso(row["ts"])} for row in case.trace[-LONG_TRACE:]], "proof": proof(case),
