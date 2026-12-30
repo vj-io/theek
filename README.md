@@ -15,7 +15,7 @@ HackSmart 2.0, statement 3: *Station Back in Service*.
 You need [uv](https://docs.astral.sh/uv/) and a browser. No Node, no account, no key. After the first install it works without a network.
 
 ```bash
-git clone <address of this repository> theek && cd theek && uv run theek
+git clone https://github.com/vj-io/theek && cd theek && uv run theek
 ```
 
 The browser opens on http://localhost:8000. Press **Break a station**, then:
