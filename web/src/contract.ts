@@ -184,7 +184,7 @@ export interface BatteryReport {
   mains: boolean | null;
 }
 export interface Health {
-  world?: string | null; // Assumed: only set when a world runs with this product for the demo
+  world?: string | null; // The browser's address of the demo world, if there is one
 }
 
 // ---- The world. Only the shop and the map's hands may use what is below. ----
@@ -196,45 +196,70 @@ export interface Fault {
   scope: "station" | "row" | "socket" | "battery" | "area";
   sealed: boolean;
 }
-// Assumed: section 8 names the things in the truth stream, not their fields.
+// `station_truth` and `driver_truth` in src/world/server.py
+export interface TrueLever {
+  which: "main" | number; // The label beside it. It can be wrong
+  up: boolean;
+  looks_down: boolean; // Not up and not down: it stands in the middle
+}
 export interface TrueSocket {
   socket: number;
-  plug: "in" | "loose" | "out";
-  switch_on: boolean;
-  lamp: boolean;
-  hot: boolean;
-  covered: boolean;
+  row: number;
   battery: string | null;
-  current_a: number;
+  plug: "in" | "loose" | "out";
+  charger: "ok" | "off" | "dead" | "stuck" | "hot";
+  air_blocked: boolean;
+  closed: boolean;
+  lamp: boolean;
+  charges: boolean;
 }
 export interface TrueBattery {
-  battery: string;
+  id: string;
+  place: number | "shelf" | "out";
   soc: number;
-  place: "socket" | "shelf" | "aside";
-  current_a: number;
+  amps: number;
+  locked: boolean;
+  silent: boolean;
 }
 export interface TrueStation {
   id: string;
-  light: boolean;
-  main_up: boolean;
-  rows_up: boolean[];
+  volts: number;
+  lights: boolean;
+  main: TrueLever;
+  rows: TrueLever[];
   sockets: TrueSocket[];
   batteries: TrueBattery[];
-  faults: { id: string; hidden: boolean }[];
+  faults: Fault[]; // id with its place, for example PLUG_LOOSE:4
 }
+export interface TrueDriver {
+  id: string;
+  heading: string | null;
+  stranded: boolean;
+}
+/** What the robot partner answered. `did` is truth: it stays in the world. */
+export interface RobotSaid {
+  n: number;
+  station: string;
+  step: string;
+  claim: Omit<Claim, "confidence">;
+}
+/** The first message is whole. Later ones carry the stations and drivers that changed, and what was said since. */
 export interface Truth {
   clock: string;
   speed: number;
   paused: boolean;
+  score: Score;
   stations: TrueStation[];
-  ghost?: Score | null;
+  drivers: TrueDriver[];
+  said: RobotSaid[];
 }
 export type Hand =
   | { act: "unplug" | "plug" | "clear_air"; args: { socket: number } }
   | { act: "move_battery"; args: { battery: string; socket: number | "shelf" } }
-  | { act: "lever"; args: { which: "main" | 1 | 2 | 3; up: boolean } }
+  | { act: "lever"; args: { which: "main" | number; up: boolean } }
   | { act: "charger_switch"; args: { socket: number; on: boolean } }
-  | { act: "take_out"; args: { battery: string } };
+  | { act: "take_out"; args: { battery: string } }
+  | { act: "close_socket"; args: { socket: number } };
 
 // ---- GET /results. Assumed: an object from file name to the content of that file in results/. ----
 

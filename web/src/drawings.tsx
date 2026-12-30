@@ -36,13 +36,13 @@ export function Plug({ seat }: { seat: "in" | "loose" | "out" }) {
 }
 
 /** One small breaker with its lever. 40 x 62. */
-export function Breaker({ up, colour }: { up: boolean; colour?: string }) {
+export function Breaker({ up, middle, colour }: { up: boolean; middle?: boolean; colour?: string }) {
   return (
     <g {...INK}>
       <rect x="1" y="1" width="38" height="60" rx="3" fill="var(--face)" />
       {colour && <rect x="1" y="48" width="38" height="13" rx="3" fill={colour} />}
       <rect x="11" y="9" width="18" height="32" rx="2" fill="var(--enamel)" />
-      <g className="lever" style={{ transform: up ? "none" : "translateY(17px)" }}>
+      <g className="lever" style={{ transform: up ? "none" : middle ? "translateY(8px)" : "translateY(17px)" }}>
         <rect x="8" y="7" width="24" height="13" rx="2" fill="var(--ink)" />
         <path d="M13 13.500h14" stroke="var(--face)" />
       </g>

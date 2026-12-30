@@ -1,6 +1,6 @@
 // Talking to the two servers. `product` and `world` never mix: only the shop, the stage's controls and the map's hands use `world`.
-import { useCallback, useEffect, useState } from "react";
-import type { Health, Room } from "./contract";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Health, Live, Room, TrueStation, Truth } from "./contract";
 
 export class Refused extends Error {
   constructor(
@@ -59,8 +59,11 @@ export interface Stream<T> {
   gone: Refused | null; // The server answered and said no: asking again will not help
 }
 
-/** Server-sent events by fetch, because EventSource cannot send the token. Reconnects by itself. */
-export function useStream<T>(url: string | null, token?: string): Stream<T> {
+/**
+ * Server-sent events by fetch, because EventSource cannot send the token. Reconnects by itself.
+ * `merge` is for a stream whose later messages carry only what changed. It must be the same function at every render.
+ */
+export function useStream<T>(url: string | null, token?: string, merge?: (old: T | null, next: T) => T): Stream<T> {
   const [s, set] = useState<Stream<T>>({ data: null, lost: false, at: null, gone: null });
   useEffect(() => {
     if (!url) return;
@@ -89,14 +92,13 @@ export function useStream<T>(url: string | null, token?: string): Stream<T> {
             buffer += value.replaceAll("\r", "");
             const parts = buffer.split("\n\n");
             buffer = parts.pop()!;
-            const last = parts.findLast((p) => p.includes("data:"));
-            if (!last) continue;
-            const text = last
-              .split("\n")
-              .filter((l) => l.startsWith("data:"))
-              .map((l) => l.slice(5))
-              .join("\n");
-            set({ data: JSON.parse(text) as T, lost: false, at: new Date(), gone: null });
+            const news = parts
+              .map((p) => p.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5)).join("\n"))
+              .filter(Boolean)
+              .slice(merge ? 0 : -1)
+              .map((text) => JSON.parse(text) as T);
+            if (!news.length) continue;
+            set((o) => ({ data: merge ? news.reduce(merge, o.data) : news[0]!, lost: false, at: new Date(), gone: null }));
           }
         } catch {
           // The line below says it to the reader; the loop tries again.
@@ -110,7 +112,7 @@ export function useStream<T>(url: string | null, token?: string): Stream<T> {
       window.removeEventListener("offline", cut);
       stop.abort();
     };
-  }, [url, token]);
+  }, [url, token, merge]);
   return s;
 }
 
@@ -120,10 +122,13 @@ export const savedRoom = (kind: Room["kind"]): Room | null => {
   return room && Date.parse(room.expires) > Date.now() ? room : null;
 };
 
+// A start of the simulated city in which two drivers head for the first shop within minutes. Any other number works too.
+const SEED = 86;
+
 export async function makeRoom(kind: Room["kind"], speed: number): Promise<Room> {
   const room = await product<Room>("/rooms", undefined, { kind, speed });
   if (kind === "city" && (await worldAddress()))
-    await world("/rooms", { code: room.code, ingest_token: room.tokens.ingest, seed: 1, speed, layout: room.layout });
+    await world("/rooms", { code: room.code, ingest_token: room.tokens.ingest, seed: SEED, speed, layout: room.layout });
   sessionStorage.setItem(KEY(kind), JSON.stringify(room));
   return room;
 }
@@ -156,3 +161,51 @@ export function useAccess(role: keyof Room["tokens"], code?: string, token?: str
   return own.room ? { code: own.room.code, token: own.room.tokens[role], error: null } : { code: null, token: undefined, error: own.error };
 }
 export const liveUrl = (code?: string | null) => (code ? `/api/rooms/${code}/live` : null);
+
+// ---- The demo world, for the shop, the stage's controls and the map's hands ----
+
+const byId = <T extends { id: string }>(old: T[] = [], changed: T[]) => {
+  const all = new Map(old.map((x) => [x.id, x]));
+  for (const x of changed) all.set(x.id, x);
+  return [...all.values()];
+};
+const mergeTruth = (old: Truth | null, m: Truth): Truth => ({
+  ...m,
+  stations: byId<TrueStation>(old?.stations, m.stations),
+  drivers: byId(old?.drivers, m.drivers),
+  said: [...(old?.said ?? []), ...m.said].slice(-50),
+});
+/** null while it is not known whether a world runs, "" when none does. */
+export function useTruth(code?: string) {
+  const [base, setBase] = useState<string | null>(null);
+  useEffect(() => void worldAddress().then((a) => setBase(a ?? "")), []);
+  const stream = useStream<Truth>(base && code ? `${base}/rooms/${code}/truth` : null, undefined, mergeTruth);
+  return { base, truth: stream.data };
+}
+
+export interface Told {
+  key: string;
+  driver: string;
+  from: string | null;
+  decision: NonNullable<Live["drivers"][number]["decision"]>;
+  follows: boolean;
+}
+/** Passes each new decision of the product on to the driver in the world. Returns the last ones, newest first. */
+export function useTell(code: string | undefined, on: boolean, drivers: Live["drivers"] | undefined) {
+  const last = useRef(new Map<string, string>());
+  const [told, setTold] = useState<Told[]>([]);
+  useEffect(() => {
+    if (!on || !code || !drivers) return;
+    for (const id of last.current.keys()) if (!drivers.some((d) => d.id === id)) last.current.delete(id);
+    for (const { id, heading, decision } of drivers) {
+      const key = decision && `${decision.kind} ${decision.station}`;
+      if (!key || last.current.get(id) === key) continue;
+      last.current.set(id, key);
+      world<{ follows: boolean }>(`/rooms/${code}/tell`, { driver: id, kind: decision.kind, station: decision.station }).then(
+        ({ follows }) => setTold((o) => [{ key: `${id} ${key}`, driver: id, from: heading, decision, follows }, ...o.filter((x) => x.driver !== id)].slice(0, 40)),
+        () => {}, // He has arrived in the meantime
+      );
+    }
+  }, [code, on, drivers]);
+  return told;
+}

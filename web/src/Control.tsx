@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Case, Live } from "./contract";
 import { Causes, Options, ProofTable, TechnicianLine, TraceList } from "./Knows";
 import { causeName, clock, LangButton, type T, useLang } from "./lang";
-import { liveUrl, product, type Refused, type Stream, useAccess, useStream } from "./live";
+import { liveUrl, product, type Refused, type Stream, useAccess, useStream, world } from "./live";
 import { Claim, Meter, needle } from "./Meter";
 import { claimed } from "./Phone";
 
@@ -48,8 +48,14 @@ export function ControlPage({ args: [code, token] }: { args: string[] }) {
   const cases = (state?.cases ?? []).toSorted((a, b) => NEED.indexOf(a.state) - NEED.indexOf(b.state) || a.opened.localeCompare(b.opened));
   const c = cases.find((x) => x.id === picked) ?? cases[0];
   const name = (id: string) => state?.stations.find((s) => s.id === id)?.name ?? id;
-  const send = (event: string, more = {}) =>
-    void product(`/rooms/${access.code}/control/${c!.id}`, access.token, { event, ...more }).then(() => setError(null), setError);
+  const send = (event: string) =>
+    void product(`/rooms/${access.code}/control/${c!.id}`, access.token, { event }).then(() => setError(null), setError);
+  // In the demo nobody stands in the shop to tape the socket off, so this page does it in the world.
+  const close = (n: number) =>
+    void product(`/rooms/${access.code}/control/${c!.id}`, access.token, { event: "retire_socket", socket: n }).then(() => {
+      setError(null);
+      void world(`/rooms/${access.code}/hands`, { station: c!.station, act: "close_socket", args: { socket: n } }).catch(() => {});
+    }, setError);
   const retire = c?.affected.includes(socket ?? 0) ? socket : (c?.affected[0] ?? null);
   const now = c && needle(c.line, c);
   return (
@@ -88,7 +94,7 @@ export function ControlPage({ args: [code, token] }: { args: string[] }) {
                       <select aria-label={t("Socket", "सॉकेट")} value={retire} onChange={(e) => setSocket(Number(e.target.value))}>
                         {c.affected.map((n) => <option key={n} value={n}>{t("Socket", "सॉकेट")} {n}</option>)}
                       </select>
-                      <button className="rocker" onClick={() => send("retire_socket", { socket: retire })}>{t("Take out of service", "सेवा से हटाइए")}</button>
+                      <button className="rocker" onClick={() => close(retire)}>{t("Take out of service", "सेवा से हटाइए")}</button>
                     </span>
                   )}
                 </div>

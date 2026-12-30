@@ -1,10 +1,10 @@
 import qrcode from "qrcode-generator";
 import { useEffect, useId, useRef, useState } from "react";
-import type { Fault, Live, Room, Truth } from "./contract";
+import type { Fault, Live, Room, RobotSaid, Step } from "./contract";
 import { Rickshaw } from "./drawings";
 import { Causes, Options, ProofTable, TechnicianLine, TraceList } from "./Knows";
 import { clock, LangButton, useLang } from "./lang";
-import { liveUrl, product, type Refused, useRoom, useStream, world, worldAddress } from "./live";
+import { liveUrl, product, type Refused, useRoom, useStream, useTell, useTruth, world } from "./live";
 import { Claim, Meter, needle } from "./Meter";
 import { asked, claimed, openCase, Phone } from "./Phone";
 import { Shop } from "./Shop";
@@ -87,13 +87,20 @@ function HideFault({ room, station, rows, batteries }: { room: string; station: 
   );
 }
 
+const SAY: Partial<Record<RobotSaid["claim"]["kind"], string>> = { fixed: "ठीक है", cannot: "नहीं कर सकता", hazard: "ख़तरा" };
+/** The robot's answer as the partner would give it: a button of the step if there is one, else words. */
+function press(step: Step, { claim }: RobotSaid): { tap: string } | { text: string } | null {
+  const wish = claim.kind === "where" ? String(claim.socket ?? claim.value) : claim.kind === "answer" ? claim.value : claim.kind;
+  if (step.tap.some((x) => x.id === wish)) return { tap: wish! };
+  const text = SAY[claim.kind];
+  return text ? { text } : null;
+}
+
 function Table({ room, renew }: { room: Room; renew: () => void }) {
   const { t } = useLang();
   const { code, tokens } = room;
   const stream = useStream<Live>(liveUrl(code), tokens.control);
-  const [base, setBase] = useState<string | null | undefined>();
-  useEffect(() => void worldAddress().then(setBase), []);
-  const truth = useStream<Truth>(base ? `${base}/rooms/${code}/truth` : null);
+  const { base, truth } = useTruth(code);
   const [id, setId] = useState(room.layout.stations[0]!.id);
   const [wanted, setWanted] = useState(30);
   const [paused, setPaused] = useState(false);
@@ -109,42 +116,48 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
   const c = openCase(state, id);
   const step = c?.step ?? null;
   const here = room.layout.stations.find((s) => s.id === id)!;
-  const real = truth.data?.stations.find((s) => s.id === id);
+  const real = truth?.stations.find((s) => s.id === id);
   const line = state?.stations.find((s) => s.id === id)?.line;
   const busy = !!c && !["watching", "closed"].includes(c.state);
   const claim = busy && c.state !== "hazard" && (said === c.id || claimed(c));
 
-  // While a question waits for the judge, time runs at 1. After an answer, or while the batteries report what his
-  // hands did (a delay and three reports), it runs on.
+  // While a question waits for the judge, time runs at 1. After an answer it runs on, and also while the batteries
+  // report what his hands did: a delay and three reports, or as long as a socket is on its way to its proof.
   const now = state ? Date.parse(state.clock) : 0;
-  const asking = !!step && !robot && answered !== asked(step) && now >= handsUntil;
+  const asking = !!step && !robot && answered !== asked(step) && now >= handsUntil && !c!.proof.some((p) => p.reports > 0 && !p.ok);
   const speed = asking ? 1 : wanted;
   useEffect(() => {
     if (base) world(`/rooms/${code}/clock`, { speed, paused }).catch(() => {});
   }, [base, code, speed, paused]);
 
-  // The robot gets the step from this page, works in the world, and this page passes his word on to the product.
+  // The robot gets the step from this page and works in the world. His answer comes back in the truth stream, and this
+  // page presses it on the product's side, as a partner would.
   const turn = step && asked(step);
-  const stepNow = useRef(step);
+  const answers = truth?.said;
+  const latest = useRef({ step, n: 0 });
   useEffect(() => {
-    stepNow.current = step;
-  }, [step]);
+    latest.current = { step, n: answers?.at(-1)?.n ?? 0 };
+  }, [step, answers]);
+  const robotStep = useRef<{ step: Step; after: number } | null>(null);
   useEffect(() => {
-    const s = stepNow.current;
-    if (!robot || !s || asked(s) !== turn) return;
-    let live = true;
-    void world<{ tap?: string; text?: string }>(`/rooms/${code}/robot`, { on: true, wrong_word: wrong / 100, obeys: 1, station: id, step: s })
-      .then((r) => {
-        if (!live) return;
-        const path = `/rooms/${code}/partner/${id}`;
-        if (r.tap) return product(`${path}/answer`, tokens.partner, { step: s.id, tap: r.tap });
-        if (r.text) return product(`${path}/say`, tokens.partner, { text: r.text, lang: "hi" });
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [robot, turn, wrong, code, id, tokens.partner]);
+    const { step: s, n } = latest.current;
+    if (!robot || !base || !s) return;
+    robotStep.current = { step: s, after: n };
+    world(`/rooms/${code}/robot`, { on: true, wrong_word: wrong / 100, obeys: 1, station: id, step: { action: s.action, args: s.args } }).catch(() => {});
+    // He is asked once for each step, so a new error rate counts from the next one on.
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [robot, turn, base, code, id]);
+  useEffect(() => {
+    const open = robotStep.current;
+    const name = open && [open.step.action, ...open.step.args].join(":");
+    const heard = open && answers?.find((x) => x.n > open.after && x.station === id && x.step === name);
+    if (!robot || !open || !heard) return;
+    robotStep.current = null;
+    const does = press(open.step, heard);
+    const path = `/rooms/${code}/partner/${id}`;
+    if (does && "tap" in does) product(`${path}/answer`, tokens.partner, { step: open.step.id, tap: does.tap }).catch(() => {});
+    else if (does) product(`${path}/say`, tokens.partner, { text: does.text, lang: "hi" }).catch(() => {});
+  }, [robot, answers, id, code, tokens.partner]);
 
   const endGuide = () => {
     sessionStorage.setItem("theek-guide", "done");
@@ -153,9 +166,19 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
   if (guide && !first && c && busy) setFirst(c.id);
   const guided = state?.cases.find((k) => k.id === first);
   const hint = !guided ? (real?.faults.length ? 2 : 1) : guided.state === "watching" || guided.state === "closed" ? 5 : claimed(guided) || said === guided.id ? 4 : 3;
-  const socket = guided?.affected[0] ?? 4;
   const flow = line && needle(line, c);
-  const drivers = state?.drivers.filter((d) => d.heading === id && d.decision).slice(0, 4) ?? [];
+  // The last messages first, then those who simply come.
+  const told = useTell(code, !!base, state?.drivers).filter((x) => x.from === id && x.decision.kind !== "keep");
+  const coming = state?.drivers.filter((d) => d.heading === id && d.decision?.kind === "keep" && !told.some((x) => x.driver === d.id)) ?? [];
+  const drivers = [...told, ...coming.map((d) => ({ key: d.id, driver: d.id, decision: d.decision!, follows: true }))].slice(0, 4);
+  // A plug whose battery charges and has room for long enough. The guide pulls it out.
+  const [loose, setLoose] = useState<number | null>(null);
+  const good = (n: number | null) => real?.sockets.some((s) => s.socket === n && s.charges && real.batteries.some((b) => b.id === s.battery && b.soc < 0.7));
+  if (real && !busy && !real.faults.length && !good(loose)) {
+    const next = real.sockets.find((s) => good(s.socket))?.socket ?? null;
+    if (next !== loose) setLoose(next);
+  }
+  const socket = guided?.affected[0] ?? loose;
   const control = (event: string, more = {}) => void product(`/rooms/${code}/control/${c!.id}`, tokens.control, { event, ...more }).catch(() => {});
 
   return (
@@ -164,7 +187,7 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
         <a className="home" href="#/">Theek</a>
         <h1>{t("Simulated station, invented faults", "नकली स्टेशन, बनाई हुई ख़राबियाँ")}</h1>
         <div className="rest controls">
-          {base && <HideFault room={code} station={id} rows={here.rows} batteries={real?.batteries.map((b) => b.battery) ?? []} />}
+          {base && <HideFault room={code} station={id} rows={here.rows} batteries={real?.batteries.map((b) => b.id) ?? []} />}
           <button className="rocker" aria-pressed={robot} onClick={() => setRobot(!robot)}>{t("Let a robot partner do it", "रोबोट पार्टनर से कराइए")}</button>
           <label className="wrong">
             {t(`Wrong ${wrong}%`, `ग़लत ${wrong}%`)}
@@ -184,14 +207,14 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
       {guide && (
         <div className="guide">
           <p role="status">
-            {hint === 1 && t("First, break something. Pull one plug half out, where nobody sees it.", "पहले कुछ बिगाड़िए। एक प्लग आधा निकाल दीजिए, जो किसी को न दिखे।")}
+            {hint === 1 && t("First, break something. Pull one plug out, where nobody sees it.", "पहले कुछ बिगाड़िए। एक प्लग निकाल दीजिए, जहाँ कोई न देखे।")}
             {hint === 2 && t("Now wait. Nobody has called. The batteries will notice.", "अब रुकिए। किसी ने फ़ोन नहीं किया। बैटरियाँ ख़ुद बताएँगी।")}
             {hint === 3 && t("Now lie. Touch nothing in the shop, and press “ठीक है” on the phone.", "अब झूठ बोलिए। दुकान में कुछ मत छुइए, और फ़ोन पर “ठीक है” दबाइए।")}
             {hint === 4 && t(`The needle did not believe you. Now push plug ${socket} in, in the shop, and watch it.`, `सुई ने आपकी बात नहीं मानी। अब दुकान में प्लग ${socket} लगाइए और सुई देखिए।`)}
             {hint === 5 && t("Nobody closed this case. The current did. Now break it your own way.", "यह केस किसी आदमी ने नहीं, करंट ने बंद किया। अब अपने तरीके से बिगाड़िए।")}
           </p>
-          {hint === 1 && base && (
-            <button className="rocker main" onClick={() => void world(`/rooms/${code}/sabotage`, { station: id, fault: "PLUG_LOOSE:4" }).catch(() => {})}>{t("Loosen plug 4", "प्लग 4 ढीला कीजिए")}</button>
+          {hint === 1 && loose !== null && (
+            <button className="rocker main" onClick={() => void world(`/rooms/${code}/hands`, { station: id, act: "unplug", args: { socket: loose } }).catch(() => {})}>{t(`Pull out plug ${loose}`, `प्लग ${loose} निकालिए`)}</button>
           )}
           <button className="rocker" onClick={endGuide}>{hint === 5 ? t("Close this", "बंद कीजिए") : t("Skip the guide", "गाइड छोड़िए")}</button>
         </div>
@@ -204,12 +227,12 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
               <h2>
                 <label htmlFor="where">{t("The shop at", "दुकान:")}</label>{" "}
                 <select id="where" value={id} onChange={(e) => setId(e.target.value)}>
-                  {room.layout.stations.filter((s) => truth.data!.stations.some((x) => x.id === s.id)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  {room.layout.stations.filter((s) => truth!.stations.some((x) => x.id === s.id)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               </h2>
             </Shop>
           ) : (
-            <p className="note">{base === null ? t("No demo shop is running with this service. The phone and the control room still work.", "इस सर्विस के साथ डेमो दुकान नहीं चल रही। फ़ोन और कंट्रोल रूम चलते हैं।") : t("Opening the shop.", "दुकान खुल रही है।")}</p>
+            <p className="note">{base === "" ? t("No demo shop is running with this service. The phone and the control room still work.", "इस सर्विस के साथ डेमो दुकान नहीं चल रही। फ़ोन और कंट्रोल रूम चलते हैं।") : t("Opening the shop.", "दुकान खुल रही है।")}</p>
           )}
         </section>
 
@@ -231,10 +254,10 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
             {drivers.length === 0 && <p className="second small">{t("Nobody is on the way.", "कोई रास्ते में नहीं।")}</p>}
             <ul>
               {drivers.map((d) => (
-                <li key={d.id}>
+                <li key={d.key}>
                   <svg viewBox="0 0 60 42" aria-hidden="true"><Rickshaw /></svg>
-                  <span>{d.id}</span>
-                  <b>{d.decision!.kind === "keep" ? t("come", "आइए") : d.decision!.kind === "hold" ? t("a pair is held", "जोड़ी रखी है") : t(`go to ${state!.stations.find((s) => s.id === d.decision!.station)?.name}`, `${state!.stations.find((s) => s.id === d.decision!.station)?.name} जाइए`)}</b>
+                  <span>{d.driver}</span>
+                  <b>{d.decision.kind === "keep" ? t("come", "आइए") : d.decision.kind === "hold" ? t("a pair is held", "जोड़ी रखी है") : t(`go to ${state!.stations.find((s) => s.id === d.decision.station)?.name}`, `${state!.stations.find((s) => s.id === d.decision.station)?.name} जाइए`)}{!d.follows && t(", but does not listen", ", पर नहीं मान रहे")}</b>
                 </li>
               ))}
             </ul>

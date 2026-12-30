@@ -2,13 +2,14 @@ import { expect, test } from "@playwright/test";
 import { makeRoom, openStage } from "./help";
 
 const FINE = /^ठीक है It is fine/;
+const ALL = /^(\d+) of \1$/;
 
 test("theek hai moves nothing and closes nothing; the plug does", async ({ page, request }) => {
   const room = await makeRoom(request);
   await openStage(page, room);
   const needle = page.getByRole("region", { name: "What the batteries measure" }).getByRole("meter");
-  await expect(needle).toHaveAttribute("aria-valuetext", "12 of 12");
-  await room.hide("PLUG_LOOSE:4");
+  await expect(needle).toHaveAttribute("aria-valuetext", ALL);
+  await room.pull();
   await expect(needle).toHaveAttribute("aria-valuetext", "0 of 1");
   const pointer = needle.locator(".needle");
   await page.waitForTimeout(1700); // The needle comes to rest
@@ -22,9 +23,9 @@ test("theek hai moves nothing and closes nothing; the plug does", async ({ page,
   await expect(page.locator(".trace .closed")).toHaveCount(0);
   await expect(page.locator(".middle .claim")).toBeVisible();
 
-  await page.getByRole("button", { name: "Plug 4: half out" }).click();
+  await page.getByRole("button", { name: `Plug ${room.n}: out` }).click();
   await expect(page.locator(".trace .closed")).toHaveCount(1);
-  await expect(needle).toHaveAttribute("aria-valuetext", "12 of 12");
+  await expect(needle).toHaveAttribute("aria-valuetext", ALL);
   await expect.poll(() => pointer.evaluate((e) => getComputedStyle(e).transform)).not.toBe(before);
   await expect(page.locator(".middle .claim")).toHaveCount(0);
 });
@@ -79,56 +80,81 @@ test("one repair with the keyboard alone", async ({ page, request }) => {
     }
     throw new Error(`Tab never reached ${name}`);
   };
-  await press("Hide a fault");
-  await page.getByRole("radio", { name: "Loose plug" }).waitFor();
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Space");
-  await expect(page.getByRole("radio", { name: "Loose plug" })).toBeChecked();
-  await press("Hide it");
+  await press(`Plug ${room.n}: in`); // Out it comes
   await press(/^नहीं No$/);
-  await expect(page.locator(".phone .say")).toContainText("सॉकेट 4");
-  await press("Plug 4: half out");
+  await expect(page.locator(".phone .say")).toContainText(`सॉकेट ${room.n}`);
+  await press(`Plug ${room.n}: out`);
   await expect(page.locator(".trace .closed")).toHaveCount(1);
 });
 
-test("a battery moves by mouse, by touch and by keyboard, and a full socket refuses", async ({ page, request }) => {
+test("a fault from the drawer hides with the keyboard and the shop names it", async ({ page, request }) => {
   const room = await makeRoom(request);
   await openStage(page, room);
+  await page.getByRole("button", { name: "Hide a fault" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".drawer h2").nth(1)).toHaveText("Sealed. Theek was never told about these");
+  await expect(page.locator(".drawer h2").nth(1).locator("+ div").getByRole("radio")).toHaveCount(6);
+  const wire = page.getByRole("radio", { name: "Rats cut the wire behind the breaker" });
+  await wire.focus();
+  await page.keyboard.press("Space");
+  await page.getByLabel("Where").selectOption("3");
+  await page.getByRole("button", { name: "Hide it" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".hidden")).toHaveText("Hidden fault: Rats cut the wire behind the breaker, row 3");
+  expect((await room.look()).faults.map((f) => f.id)).toEqual(["SEALED_WIRE:3"]);
+});
+
+test("a battery moves by mouse, by touch and by keyboard", async ({ page, request }) => {
+  const room = await makeRoom(request);
+  const [a, b] = room.busy as [{ n: number; battery: string }, { n: number; battery: string }];
+  await openStage(page, room);
+  await page.getByRole("button", { name: "Pause" }).click(); // The shop's own partner also moves batteries
   const box = async (name: string | RegExp) => (await page.getByRole("button", { name }).first().boundingBox())!;
-  const mid = (b: { x: number; y: number; width: number; height: number }) => [b.x + b.width / 2, b.y + b.height / 2] as const;
+  const mid = (r: { x: number; y: number; width: number; height: number }) => [r.x + r.width / 2, r.y + r.height / 2] as const;
+  const at = (battery: string, n: number) => page.getByRole("button", { name: `Battery ${battery} in socket ${n},` });
 
-  // Onto an occupied socket: refused in words, and nothing has moved.
-  await page.mouse.move(...mid(await box("Battery 01 in socket 1")));
+  // Onto a taken socket: the two change places.
+  await page.mouse.move(...mid(await box(`Battery ${a.battery} in socket ${a.n},`)));
   await page.mouse.down();
-  await page.mouse.move(...mid(await box(/in socket 2,/)), { steps: 6 });
+  await page.mouse.move(...mid(await box(`Battery ${b.battery} in socket ${b.n},`)), { steps: 6 });
   await page.mouse.up();
-  await expect(page.locator(".hand")).toHaveText("Socket 2 already holds battery 04. Take that one out first.");
-  await expect(page.getByRole("button", { name: "Battery 01 in socket 1" })).toBeVisible();
+  await expect(at(a.battery, b.n)).toBeVisible();
+  await expect(at(b.battery, a.n)).toBeVisible();
 
-  // By mouse to the shelf
-  await page.mouse.move(...mid(await box("Battery 01 in socket 1")));
+  // Out of use, in one jump, as a fast hand does
+  await page.mouse.move(...mid(await box(`Battery ${a.battery} in socket`)));
   await page.mouse.down();
-  const shelf = (await page.locator('[data-drop="shelf"]').boundingBox())!;
-  await page.mouse.move(shelf.x + shelf.width - 20, shelf.y + 30); // One jump, as a fast hand does
+  await page.mouse.move(...mid((await page.locator('[data-drop="out"]').boundingBox())!));
   await page.mouse.up();
-  await expect(page.getByRole("button", { name: "Battery 01, on the shelf" })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Battery ${a.battery}, out of use` })).toBeVisible();
 
-  // By keyboard back into the socket, and the focus goes with it
-  await page.getByRole("button", { name: "Battery 01, on the shelf" }).focus();
+  // By keyboard back into a socket, and the focus goes with it
+  await page.getByRole("button", { name: `Battery ${a.battery}, out of use` }).focus();
   await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Put battery 01 into socket 1" }).focus();
+  await page.getByRole("button", { name: `Put battery ${a.battery} into socket ${room.empty}`, exact: true }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Battery 01 in socket 1" })).toBeFocused();
+  await expect(at(a.battery, room.empty)).toBeFocused();
 
   // By touch out of use
-  const [x, y] = mid(await box("Battery 01 in socket 1"));
-  const aside = mid((await page.locator('[data-drop="aside"]').boundingBox())!);
+  const [x, y] = mid(await box(`Battery ${a.battery} in socket`));
+  const out = mid((await page.locator('[data-drop="out"]').boundingBox())!);
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: "touchStart" | "touchMove" | "touchEnd", p?: readonly [number, number]) =>
     cdp.send("Input.dispatchTouchEvent", { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] });
   await touch("touchStart", [x, y]);
   await touch("touchMove", [x - 20, y + 20]);
-  await touch("touchMove", aside);
+  await touch("touchMove", out);
   await touch("touchEnd");
-  await expect(page.getByRole("button", { name: "Battery 01, out of use" })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Battery ${a.battery}, out of use` })).toBeVisible();
+});
+
+test("what cannot be done is refused in the world's words, beside the hand", async ({ page, request }) => {
+  const room = await makeRoom(request);
+  await openStage(page, room);
+  const plug = page.getByRole("button", { name: `Plug ${room.empty}: in` });
+  await plug.click();
+  const note = page.locator(".refusal");
+  await expect(note).toHaveText(`Socket ${room.empty} is empty.`);
+  const [a, b] = [(await plug.boundingBox())!, (await note.boundingBox())!];
+  expect(Math.hypot(a.x + a.width / 2 - (b.x + b.width / 2), a.y + a.height / 2 - b.y)).toBeLessThan(160);
 });

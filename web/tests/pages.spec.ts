@@ -17,28 +17,28 @@ const STATES: Record<string, State> = {
   start: { route: "", open: async (p) => (await p.goto("#/"), p.getByRole("meter").waitFor()) },
   "stage with a case": {
     route: "stage",
-    open: async (p, r) => (await r.hide("PLUG_LOOSE:4"), await p.goto("#/stage"), await p.locator(".cell").nth(11).waitFor(), p.locator(".trace li").nth(1).waitFor()),
+    open: async (p, r) => (await r.pull(), await p.goto("#/stage"), await p.locator(".cell").nth(11).waitFor(), p.locator(".trace li").nth(1).waitFor()),
   },
   "stage with the fault drawer": {
     route: "stage",
-    open: async (p) => (await p.goto("#/stage"), await p.locator(".cell").nth(11).waitFor(), await p.locator("[popovertarget]").click(), await p.getByRole("radio").first().check(), p.locator(".drawer select").waitFor()),
+    open: async (p) => (await p.goto("#/stage"), await p.locator(".cell").nth(11).waitFor(), await p.locator("[popovertarget]").click(), await p.getByRole("radio").nth(4).check(), p.locator(".drawer select").waitFor()),
   },
   "partner without a case": { route: "partner", open: async (p, r) => (await p.goto(partner(r)), p.getByRole("meter").waitFor()) },
-  "partner with a step": { route: "partner", open: async (p, r) => (await r.hide("PLUG_LOOSE:4"), await p.goto(partner(r)), p.locator(".answers .main").nth(1).waitFor()) },
+  "partner with a step": { route: "partner", open: async (p, r) => (await r.pull(), await p.goto(partner(r)), p.locator(".answers .main").nth(1).waitFor()) },
   "partner in danger": { route: "partner", open: async (p, r) => (await p.goto(partner(r)), await p.locator(".is-danger").click(), p.locator(".phone.danger").waitFor()) },
-  map: { route: "map", open: async (p, r) => (await r.hide("PLUG_LOOSE:4"), await p.goto("#/map"), await p.locator(".driver").nth(3).waitFor(), p.locator(".score tbody tr").nth(2).waitFor()) },
-  control: { route: "control", open: async (p, r) => (await r.hide("PLUG_LOOSE:4"), await p.goto(`#/control/${r.code}/${r.tokens.control}`), p.locator(".case .trace li").nth(1).waitFor()) },
+  map: { route: "map", open: async (p, r) => (await r.pull(), await p.goto("#/map"), await p.locator(".new-driver select").selectOption("S01"), await p.locator(".new-driver .rocker").nth(1).click(), await p.locator(".range input").waitFor(), p.locator(".score tbody tr").nth(2).waitFor()) },
+  control: { route: "control", open: async (p, r) => (await r.pull(), await p.goto(`#/control/${r.code}/${r.tokens.control}`), p.locator(".case .trace li").nth(1).waitFor()) },
   "dock asks": { route: "dock", open: async (p) => (await battery(p), await p.goto("#/dock"), p.locator(".numbers .rocker:enabled").first().waitFor()) },
   "dock reports": { route: "dock", open: async (p) => (await battery(p), await p.goto("#/dock"), await p.locator(".numbers .rocker:enabled").first().click(), p.locator(".dock-level").waitFor()) },
   technician: {
     route: "technician",
     open: async (p, r) => {
-      await r.hide("CHARGER_DEAD:4");
+      await r.hide(`CHARGER_DEAD:${r.n}`);
       await p.goto(partner(r));
       // Three safe steps, each refused, and the technician is sent.
       for (const n of [0, 1, 2]) {
         await p.locator(".answers .main").first().waitFor();
-        await p.locator(".say").filter({ hasText: ["धुआँ", "सॉकेट 4", "चार्जर 4"][n]! }).waitFor();
+        await p.locator(".say").filter({ hasText: ["धुआँ", `सॉकेट ${r.n}`, `चार्जर ${r.n}`][n]! }).waitFor();
         await p.locator(".phone-always .rocker").nth(1).click();
       }
       await p.locator(".say").filter({ hasText: "तकनीशियन" }).waitFor();

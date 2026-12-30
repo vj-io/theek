@@ -3,6 +3,7 @@
   container-type: inline-size;
 }
 .shop {
+  position: relative;
   --u: calc(100cqw / 620);
   --cols: 4;
   display: grid;
@@ -205,10 +206,39 @@
   line-height: 1.6;
   border-radius: 3px;
 }
-.hand.bad {
+/* The world's refusal, beside the hand that tried it */
+.refusal {
+  position: absolute;
+  z-index: 4;
+  left: clamp(132px, var(--x), 100% - 132px);
+  width: max-content;
+  max-width: 260px;
+  padding: 7px 12px;
   font-weight: 600;
+  line-height: 1.5;
   color: var(--face);
   background: var(--ink);
+  border-radius: 3px;
+  translate: -50% 0;
+  pointer-events: none;
+}
+.refusal:empty {
+  display: none;
+}
+/* Across a socket that nobody uses until it is repaired */
+.tape {
+  position: absolute;
+  left: 0;
+  top: calc(var(--u) * 40);
+  width: calc(var(--u) * 128);
+  font-size: calc(var(--u) * 14);
+  font-weight: 700;
+  line-height: 1.7;
+  text-align: center;
+  background: var(--phase-y);
+  border-block: 1.5px solid var(--ink);
+  rotate: -6deg;
+  pointer-events: none;
 }
 .place {
   position: relative;
@@ -245,18 +275,17 @@
   border: 0;
   cursor: pointer;
 }
-.shelf > .place-name + .hidden,
-.shelf > .put + .hidden {
-  position: absolute;
-  top: 0;
-  right: 0;
+.place-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
   font-size: 15px;
   line-height: 1.6;
 }
 .shelf {
   border-bottom: 5px solid var(--ink);
 }
-.aside {
+.out {
   margin-right: 10px;
   border: solid var(--ink);
   border-width: 0 1.5px 1.5px;

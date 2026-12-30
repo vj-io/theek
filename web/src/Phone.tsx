@@ -86,7 +86,7 @@ export function Phone({
 }) {
   const [first, setFirst] = useState<Lang>("hi");
   const [said, setSaid] = useState<string | null>(null);
-  const [reply, setReply] = useState<{ on?: string; w: Words } | null>(null);
+  const [reply, setReply] = useState<{ on: string | null; w: Words } | null>(null);
   const [answered, setAnswered] = useState<string | null>(null);
   const [danger, setDanger] = useState<"no" | "sending" | "failed" | "sent">("no");
   const [hears, setHears] = useState(false);
@@ -135,7 +135,7 @@ export function Phone({
     if (hazard) plate.current?.focus();
   }, [hazard]);
 
-  const tell = (w: Words) => setReply({ on: step?.id, w });
+  const tell = (w: Words) => setReply({ on: step && asked(step), w });
   const fail = (e: Refused) => {
     setAnswered(null);
     if (e.status !== 409) tell([e.hi, e.en]);
@@ -205,7 +205,7 @@ export function Phone({
   const busy = c && ["working", "verifying"].includes(c.state);
   const view = step && !waiting ? { big: [step.say_hi, step.say_en] as Words, more: undefined } : situation(c, station.line);
   const measured = busy ? c.trace.findLast((x) => x.kind === "measured") : undefined;
-  const saw = (reply?.on === step?.id && reply?.w) || (measured && step && !waiting ? [measured.text_hi, measured.text_en] : null);
+  const saw = (reply?.on === (step && asked(step)) && reply?.w) || (measured && step && !waiting ? [measured.text_hi, measured.text_en] : null);
   const claim = !!busy && (said === c.id || claimed(c));
   return (
     <section className="phone" aria-label={both([`पार्टनर का फ़ोन, ${station.name}`, `Partner's phone, ${station.name}`])[0]}>

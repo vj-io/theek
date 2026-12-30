@@ -1,14 +1,21 @@
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import type { Hand, TrueBattery, TrueSocket, TrueStation } from "./contract";
+import type { Fault, Hand, TrueBattery, TrueLever, TrueSocket, TrueStation } from "./contract";
 import { Battery, Breaker, Charger, Plug, phaseOf, SocketPlate, Tube } from "./drawings";
-import { causeName, useLang } from "./lang";
+import { type T, useLang } from "./lang";
 import { Refused, world } from "./live";
 
-type Place = number | "shelf" | "aside";
+type Place = TrueBattery["place"];
 const short = (b: string) => b.replace(/^B-0*/, "").slice(-2).padStart(2, "0");
 const placeOf = (el: Element | null | undefined): Place | null => {
   const d = el?.closest<HTMLElement>("[data-drop]")?.dataset.drop;
-  return d === undefined ? null : d === "shelf" || d === "aside" ? d : Number(d);
+  return d === undefined ? null : d === "shelf" || d === "out" ? d : Number(d);
+};
+
+/** What is hidden, with its place, in the world's own words. */
+const hiddenName = (f: Fault, t: T) => {
+  const place = f.id.split(":")[1];
+  const where = place && { socket: t(`, socket ${place}`, `, सॉकेट ${place}`), row: t(`, row ${place}`, `, लाइन ${place}`), battery: t(`, battery ${short(place)}`, `, बैटरी ${short(place)}`), station: "", area: "" }[f.scope];
+  return t(f.title_en, f.title_hi) + (where ?? "");
 };
 
 function Wire({ x, y, to, down, row, live, flow }: { x: number; y: number; to?: number; down?: boolean; row: number; live: boolean; flow?: boolean }) {
@@ -21,10 +28,11 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
   const { t } = useLang();
   const [held, setHeld] = useState<string | null>(null);
   const [over, setOver] = useState<Place | null>(null);
-  const [note, setNote] = useState<{ text: string; at: string; n: number } | null>(null);
+  const [note, setNote] = useState<{ text: string; at: string; n: number; x: number; y: number } | null>(null);
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const focus = useRef<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const spot = useRef({ x: 0, y: 0 }); // Where the hand was last, in the shop
   const last = useRef(truth);
   useEffect(() => {
     last.current = truth;
@@ -34,7 +42,16 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
     }
   }, [truth]);
 
-  const refuse = (at: string, text: string) => setNote((o) => ({ at, text, n: (o?.n ?? 0) + 1 }));
+  const here = (x: number, y: number) => {
+    const box = root.current!.getBoundingClientRect();
+    spot.current = { x: x - box.left, y: y - box.top };
+  };
+  const refuse = (at: string, text: string) => setNote((o) => ({ at, text, n: (o?.n ?? 0) + 1, ...spot.current }));
+  useEffect(() => {
+    if (!note) return;
+    const gone = setTimeout(() => setNote(null), 6000);
+    return () => clearTimeout(gone);
+  }, [note]);
   const hand = (h: Hand, at: string) => {
     setNote(null);
     world(`/rooms/${room}/hands`, { station: truth.id, ...h }).then(
@@ -43,7 +60,7 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
         if (h.act === "lever" && h.args.up)
           setTimeout(() => {
             const s = last.current;
-            if (h.args.which === "main" ? !s.main_up : !s.rows_up[h.args.which - 1]) refuse(at, t("The lever falls down again.", "लीवर फिर गिर गया।"));
+            if (!(h.args.which === "main" ? s.main : s.rows[h.args.which - 1])?.up) refuse(at, t("The lever falls down again.", "लीवर फिर गिर गया।"));
           }, 900);
       },
       (e: Refused) => refuse(at, t(e.en, e.hi)),
@@ -52,12 +69,10 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
   const drop = (battery: string, to: Place | null) => {
     setHeld(null);
     setOver(null);
-    const from: Place = truth.sockets.find((s) => s.battery === battery)?.socket ?? (truth.batteries.find((b) => b.battery === battery)?.place === "aside" ? "aside" : "shelf");
-    if (to === null || to === from) return;
+    if (to === null || to === truth.batteries.find((b) => b.id === battery)?.place) return;
     focus.current = battery;
-    if (to === "aside") return hand({ act: "take_out", args: { battery } }, battery);
-    const there = typeof to === "number" ? truth.sockets[to - 1]?.battery : null;
-    if (there) return refuse(battery, t(`Socket ${to} already holds battery ${short(there)}. Take that one out first.`, `सॉकेट ${to} में बैटरी ${short(there)} है। पहले उसे निकालिए।`));
+    if (to === "out") return hand({ act: "take_out", args: { battery } }, battery);
+    // Onto a taken socket the two batteries change places.
     hand({ act: "move_battery", args: { battery, socket: to } }, battery);
   };
 
@@ -101,48 +116,51 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
   const knock = (at: string) => (note?.at === at ? ` knock-${note.n % 2}` : "");
   const box = (b: TrueBattery, at: Place) => (
     <button
-      key={b.battery}
-      data-battery={b.battery}
-      className={`battery${held === b.battery ? " held" : ""}${knock(b.battery)}`}
-      aria-pressed={held === b.battery}
+      key={b.id}
+      data-battery={b.id}
+      className={`battery${held === b.id ? " held" : ""}${knock(b.id)}`}
+      aria-pressed={held === b.id}
       aria-label={
         typeof at === "number"
-          ? t(`Battery ${short(b.battery)} in socket ${at}, ${Math.round(b.soc * 100)} percent`, `बैटरी ${short(b.battery)}, सॉकेट ${at}, ${Math.round(b.soc * 100)} प्रतिशत`)
-          : t(`Battery ${short(b.battery)}, ${at === "shelf" ? "on the shelf" : "out of use"}, ${Math.round(b.soc * 100)} percent`, `बैटरी ${short(b.battery)}, ${at === "shelf" ? "शेल्फ़ पर" : "अलग रखी"}, ${Math.round(b.soc * 100)} प्रतिशत`)
+          ? t(`Battery ${short(b.id)} in socket ${at}, ${Math.round(b.soc * 100)} percent`, `बैटरी ${short(b.id)}, सॉकेट ${at}, ${Math.round(b.soc * 100)} प्रतिशत`)
+          : t(`Battery ${short(b.id)}, ${at === "shelf" ? "on the shelf" : "out of use"}, ${Math.round(b.soc * 100)} percent`, `बैटरी ${short(b.id)}, ${at === "shelf" ? "शेल्फ़ पर" : "अलग रखी"}, ${Math.round(b.soc * 100)} प्रतिशत`)
       }
       onPointerDown={down}
-      onPointerMove={(e) => move(e, b.battery)}
-      onPointerUp={(e) => up(e, b.battery)}
-      onPointerCancel={(e) => up(e, b.battery)}
-      onClick={() => click(b.battery, at)}
+      onPointerMove={(e) => move(e, b.id)}
+      onPointerUp={(e) => up(e, b.id)}
+      onPointerCancel={(e) => up(e, b.id)}
+      onClick={() => click(b.id, at)}
     >
       <svg viewBox={typeof at === "number" ? "0 0 118 50" : "0 0 50 50"} aria-hidden="true">
-        <Battery code={short(b.battery)} soc={b.soc} w={typeof at === "number" ? 118 : 50} size={typeof at === "number" ? 24 : 21} />
+        <Battery code={short(b.id)} soc={b.soc} w={typeof at === "number" ? 118 : 50} size={typeof at === "number" ? 24 : 21} />
       </svg>
     </button>
   );
 
-  const fed = truth.light && truth.main_up;
+  const lit = (row: number) => truth.sockets.some((s) => s.row === row + 1 && (s.lamp || s.charges)); // Power behind the row breaker
+  const amps = (s: TrueSocket) => truth.batteries.find((b) => b.id === s.battery)?.amps ?? 0;
+  const fed = truth.main.up && (truth.volts > 0 && !truth.faults.some((f) => f.id === "SEALED_METER"));
   const cell = (s: TrueSocket, row: number, i: number, all: TrueSocket[]) => {
-    const live = fed && !!truth.rows_up[row];
-    const flowing = s.current_a > 0;
-    const b = truth.batteries.find((x) => x.battery === s.battery);
+    const live = lit(row);
+    const flowing = amps(s) > 0;
+    const on = s.charger !== "off";
+    const b = truth.batteries.find((x) => x.id === s.battery);
     const seat = { in: t("in", "लगा है"), loose: t("half out", "आधा निकला"), out: t("out", "निकला") }[s.plug];
     return (
       <div className="cell" key={s.socket}>
-        <Wire x={0} y={12} row={row} live={live} flow={live && all.slice(i).some((x) => x.current_a > 0)} />
+        <Wire x={0} y={12} row={row} live={live} flow={live && all.slice(i).some((x) => amps(x) > 0)} />
         <Wire x={17} y={12} to={14} down row={row} live={live} />
         <svg className="cell-art" viewBox="0 0 132 142" aria-hidden="true">
           <path className="cable" d="M24 64V76q0 7 7 7H93q7 0 7-7V70M112 74V94" />
           {flowing && <path className="cable-flow" d="M24 64V76q0 7 7 7H93q7 0 7-7V70M112 74V94" />}
-          <g transform="translate(4 24)"><SocketPlate on={s.switch_on} /></g>
+          <g transform="translate(4 24)"><SocketPlate on={on} /></g>
           <text x="101" y="45" textAnchor="middle" fontSize="25" fontWeight="800" fill="var(--ink)">{s.socket}</text>
-          <g transform="translate(78 51)"><Charger lamp={s.lamp} covered={s.covered} /></g>
+          <g transform="translate(78 51)"><Charger lamp={s.lamp} covered={s.air_blocked} /></g>
           {!b && <rect x="7.5" y="98" width="115" height="38" rx="3" fill="none" stroke="var(--edge)" strokeWidth="1.5" strokeDasharray="5 4" />}
         </svg>
         <button
           className={`hit plug${knock(`plug${s.socket}`)}`}
-          aria-label={t(`Plug ${s.socket}: ${seat}`, `प्लग ${s.socket}: ${seat}`)}
+          aria-label={t(`Plug ${s.socket}: ${seat}`, `प्लग ${s.socket}: ${seat}`) + (s.closed ? t(", out of service", ", सेवा से बाहर") : "")}
           title={s.plug === "in" ? t("Pull it out", "निकालिए") : t("Push it in", "लगाइए")}
           onClick={() => hand({ act: s.plug === "in" ? "unplug" : "plug", args: { socket: s.socket } }, `plug${s.socket}`)}
         >
@@ -151,13 +169,14 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
         <button
           className={`hit switch${knock(`switch${s.socket}`)}`}
           role="switch"
-          aria-checked={s.switch_on}
+          aria-checked={on}
           aria-label={t(`Charger switch ${s.socket}`, `चार्जर स्विच ${s.socket}`)}
-          onClick={() => hand({ act: "charger_switch", args: { socket: s.socket, on: !s.switch_on } }, `switch${s.socket}`)}
+          onClick={() => hand({ act: "charger_switch", args: { socket: s.socket, on: !on } }, `switch${s.socket}`)}
         />
-        {s.covered && (
+        {s.air_blocked && (
           <button className="hit cover" aria-label={t(`Take the cloth off charger ${s.socket}`, `चार्जर ${s.socket} से कपड़ा हटाइए`)} title={t("Take the cloth off", "कपड़ा हटाइए")} onClick={() => hand({ act: "clear_air", args: { socket: s.socket } }, `cover${s.socket}`)} />
         )}
+        {s.closed && <span className="tape" aria-hidden="true">{t("Out of service", "सेवा से बाहर")}</span>}
         <div className={`bay${held && !b ? " open" : ""}${over === s.socket ? " over" : ""}`} data-drop={s.socket}>
           {b ? (
             box(b, s.socket)
@@ -172,16 +191,18 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
       </div>
     );
   };
-  const lever = (which: "main" | 1 | 2 | 3, isUp: boolean, name: string) => (
+  const lever = ({ which, up: isUp, looks_down }: TrueLever, name: string) => (
     <button className={`hit lever-hit${knock(`lever${which}`)}`} role="switch" aria-checked={isUp} aria-label={name} onClick={() => hand({ act: "lever", args: { which, up: !isUp } }, `lever${which}`)}>
-      <svg viewBox="0 0 40 62" aria-hidden="true"><Breaker up={isUp} colour={which === "main" ? undefined : phaseOf(which - 1)} /></svg>
+      <svg viewBox="0 0 40 62" aria-hidden="true"><Breaker up={isUp} middle={!isUp && !looks_down} colour={which === "main" ? undefined : phaseOf(which - 1)} /></svg>
     </button>
   );
-  const hidden = truth.faults.map((f) => causeName(f.id, t)).join(", ");
-  const place = (p: "shelf" | "aside", name: string) => (
+  const hidden = truth.faults.map((f) => hiddenName(f, t)).join("; ");
+  const place = (p: "shelf" | "out", name: string) => (
     <div className={`place ${p}${held ? " open" : ""}${over === p ? " over" : ""}`} data-drop={p}>
-      {held ? <button className="put" aria-label={t(`${name}: put the battery here`, `${name}: बैटरी यहाँ रखिए`)} onClick={() => drop(held, p)}>{name}</button> : <span className="place-name">{name}</span>}
-      {p === "shelf" && hidden && <span className="hidden">{t("Hidden fault", "छिपी ख़राबी")}: <b>{hidden}</b></span>}
+      <p className="place-head">
+        {held ? <button className="put" aria-label={t(`${name}: put the battery here`, `${name}: बैटरी यहाँ रखिए`)} onClick={() => drop(held, p)}>{name}</button> : <span className="place-name">{name}</span>}
+        {p === "shelf" && hidden && <span className="hidden">{t("Hidden fault", "छिपी ख़राबी")}: <b>{hidden}</b></span>}
+      </p>
       <div>{truth.batteries.filter((b) => b.place === p).map((b) => box(b, p))}</div>
     </div>
   );
@@ -189,7 +210,17 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
   return (
     // Escape puts the battery back, wherever the focus is.
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions
-    <div className="shop" ref={root} onKeyDown={keys}>
+    <div
+      className="shop"
+      ref={root}
+      onKeyDown={keys}
+      onPointerDownCapture={(e) => here(e.clientX, e.clientY)}
+      onPointerUpCapture={(e) => here(e.clientX, e.clientY)}
+      onKeyDownCapture={(e) => {
+        const at = (e.target as Element).getBoundingClientRect();
+        here(at.left + at.width / 2, at.bottom - 8);
+      }}
+    >
       <div className="board">
         {rows.map((_, i) => (
           <span key={i}>
@@ -197,17 +228,15 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
             <Wire x={20 - i * 7} y={24 + i * 11} down row={i} live={fed} />
           </span>
         ))}
-        {lever("main", truth.main_up, t("Main lever", "मेन लीवर"))}
+        {lever(truth.main, t("Main lever", "मेन लीवर"))}
       </div>
       <div className="shop-head">
         {children}
-        <svg viewBox="0 0 120 30" role="img" aria-label={truth.light ? t("The room light is on", "कमरे की लाइट जल रही है") : t("The room light is off", "कमरे की लाइट बंद है")}><Tube on={truth.light} /></svg>
-        <p className={note ? "hand bad" : "hand"} role="status">
-          {note
-            ? note.text
-            : held
-              ? t(`Battery ${short(held)} is in your hand. Press a place to put it down.`, `बैटरी ${short(held)} आपके हाथ में है। जहाँ रखनी हो, वहाँ दबाइए।`)
-              : t("Only you see this. Drag a battery, press a plug, tilt a lever.", "यह सिर्फ़ आप देखते हैं। बैटरी खींचिए, प्लग दबाइए, लीवर उठाइए।")}
+        <svg viewBox="0 0 120 30" role="img" aria-label={truth.lights ? t("The room light is on", "कमरे की लाइट जल रही है") : t("The room light is off", "कमरे की लाइट बंद है")}><Tube on={truth.lights} /></svg>
+        <p className="hand" role="status">
+          {held
+            ? t(`Battery ${short(held)} is in your hand. Press a place to put it down.`, `बैटरी ${short(held)} आपके हाथ में है। जहाँ रखनी हो, वहाँ दबाइए।`)
+            : t("Only you see this. Drag a battery, press a plug, tilt a lever.", "यह सिर्फ़ आप देखते हैं। बैटरी खींचिए, प्लग दबाइए, लीवर उठाइए।")}
         </p>
       </div>
       {rows.map((sockets, r) => {
@@ -217,14 +246,15 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
             <div className="board">
               {rows.map((_, i) => i >= r && <Wire key={i} x={20 - i * 7} y={0} to={i === r ? 16 : undefined} down row={i} live={fed} />)}
               <Wire x={20 - r * 7} y={12} to={14 + r * 7} row={r} live={fed} />
-              {lever((r + 1) as 1 | 2 | 3, !!truth.rows_up[r], t(`Lever ${r + 1}, ${colours[r]}`, `लीवर ${r + 1}, ${colours[r]}`))}
-              <Wire x={74} y={12} to={18} row={r} live={fed && !!truth.rows_up[r]} flow={all.some((s) => s.current_a > 0)} />
+              {lever(truth.rows[r]!, t(`Lever ${r + 1}, ${colours[r]}`, `लीवर ${r + 1}, ${colours[r]}`))}
+              <Wire x={74} y={12} to={18} row={r} live={lit(r)} flow={all.some((s) => amps(s) > 0)} />
             </div>
             {all.map((s, i) => cell(s, r, i, all))}
           </div>
         );
       })}
-      {place("aside", t("Out of use", "अलग रखी"))}
+      <p className="refusal" role="status" style={note ? ({ "--x": `${note.x}px`, top: note.y + 14 } as CSSProperties) : undefined}>{note?.text}</p>
+      {place("out", t("Out of use", "अलग रखी"))}
       {place("shelf", t("Shelf", "शेल्फ़"))}
     </div>
   );
