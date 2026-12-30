@@ -191,7 +191,7 @@
 }
 
 /* The longest sentence, its picture and its buttons fit without scrolling, on a small phone and on a 720 px laptop. */
-@media (max-height: 859px) {
+@media (max-height: 800px) {
   .phone-top {
     grid-template-columns: 126px 1fr;
     padding: 8px 12px;
