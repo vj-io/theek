@@ -35,10 +35,10 @@ const STATES: Record<string, State> = {
     open: async (p, r) => {
       await r.hide(`CHARGER_DEAD:${r.n}`);
       await p.goto(partner(r));
-      // Three safe steps, each refused, and the technician is sent.
-      for (const n of [0, 1, 2]) {
-        await p.locator(".answers .main").first().waitFor();
-        await p.locator(".say").filter({ hasText: ["धुआं", "प्लग", "चार्जर"][n]! }).waitFor();
+      await p.getByRole("button", { name: /No, all fine/ }).click();
+      // Two safe steps, each refused, and the technician is sent.
+      for (const text of ["प्लग", "चार्जर"]) {
+        await p.locator(".say").filter({ hasText: text }).waitFor();
         await p.locator(".phone-always .rocker").nth(1).click();
       }
       await p.locator(".say").filter({ hasText: "तकनीशियन" }).waitFor();

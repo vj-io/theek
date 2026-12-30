@@ -76,7 +76,8 @@ test("a dead charger ends with a technician, whose word does not close the case 
   const room = await makeRoom(request);
   await openStage(page, room);
   await room.hide(`CHARGER_DEAD:${room.n}`);
-  for (const text of ["धुआं", "प्लग", "चार्जर"]) {
+  await page.getByRole("button", { name: /No, all fine/ }).click(); // Only a tap answers this one
+  for (const text of ["प्लग", "चार्जर"]) {
     await expect(page.locator(".phone .say")).toContainText(text);
     await page.getByRole("button", { name: /I cannot/ }).click();
   }

@@ -7,9 +7,10 @@ import { Claim, Meter, needle } from "./Meter";
 
 type Words = [hi: string, en: string];
 
-/** Did somebody say "it is fine" in this case? Read from the record, so a second phone and the robot count too. */
+/** Did somebody say "it is fine" in this case? Read from the record, so a second phone and the robot count too.
+ *  The button "No, all fine" (नहीं, सब ठीक) answers the question about smoke and is no such claim. */
 export const claimed = (c?: Case | null) =>
-  !!c?.trace.some((x) => x.kind === "heard" && /ठीक|theek|fixed|fine/i.test(x.text_hi + x.text_en));
+  !!c?.trace.some((x) => x.kind === "heard" && /ठीक (है|हो)|theek|fixed|it is fine/i.test(x.text_hi + x.text_en));
 
 /** What "ठीक है" stands for: it is repaired. At the question about smoke the bare words mean "no smoke". */
 export const FIXED = "ठीक हो गया";

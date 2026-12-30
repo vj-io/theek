@@ -170,6 +170,8 @@ test("one repair with the keyboard alone", async ({ page, request }) => {
   await press(`Plug ${room.n}: in`); // Out it comes
   await press(/No, all fine/);
   await expect(page.locator(".phone .say")).toContainText("प्लग");
+  await expect(page.locator(".trace")).toContainText("No, all fine");
+  await expect(page.locator(".claim")).toHaveCount(0); // "All fine" about smoke is not "it is repaired"
   await press(`Plug ${room.n}: out`);
   await expect(page.locator(".trace .closed")).toHaveCount(1);
 });
