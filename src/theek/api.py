@@ -1,6 +1,7 @@
 """The HTTP side. A handler checks, then calls the engine once without `await`: that keeps it the only writer."""
 
 import asyncio
+import gc
 import io
 import json
 import logging
@@ -136,6 +137,7 @@ def replied(key: str) -> dict[str, str]:
 
 def create_app(db: str | Path = "theek.db", world: str | None = None) -> FastAPI:
     """`world` is only handed on to the pages by /api/health. Nothing here may use it."""
+    gc.set_threshold(700, 10, 1000)  # with 300,000 batteries a full collection takes half a second
     store = Store(db)
     rooms = Rooms(store)
 

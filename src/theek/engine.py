@@ -338,7 +338,7 @@ class Engine:
             self.rate_at = self.clock
             self._learn_rate([b.top_a for b in self.batteries.values()])
             yield
-        for site in self.sites.values():
+        for site in sorted(self.sites.values(), key=lambda s: not s.event):  # where something happened comes first
             case = site.case
             busy = case and (case.alarm or case.state != "watching")
             wake = case and case.wake or self.clock - site.looked >= (1 if busy else LOOK_S)  # the brain needs 4 ms

@@ -659,6 +659,19 @@ def test_when_only_a_free_socket_is_left_nobody_is_asked_to_repair_again_what_wo
     assert shop.case.state == "watching"
 
 
+def test_the_station_where_something_happened_is_looked_at_first_and_shown_at_once(monkeypatch):
+    shop = Shop("city").run(3)
+    last = [*shop.engine.sites][-1]
+    shop.dead.add((last, 2))
+    shop.run(2)
+    shop.t += 30
+    shop.engine.take(shop.reports())
+    seen, v = [], shop.engine.v
+    monkeypatch.setattr(shop.engine, "look", lambda s, look=shop.engine.look: (seen.append(s.station.id), look(s)))
+    next(shop.engine.work())
+    assert seen == [last] and shop.engine.cases and shop.engine.v == v + 1
+
+
 def test_a_full_battery_says_nothing_about_a_socket_when_the_case_opens():
     shop = Shop()
     shop.soc["B-0003"] = 1.0
