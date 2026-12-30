@@ -149,3 +149,13 @@ def test_a_no_before_the_no_word_is_still_no():
 @pytest.mark.parametrize("text,value", [("हाँ", "yes"), ("haan ji", "yes"), ("no", "no"), ("नहीं जी", "no")])
 def test_a_bare_answer_without_an_open_step(text, value):
     assert kinds(text) == [("answer", value)]
+
+
+def test_not_knowing_is_not_a_no():
+    for text in ("पता नहीं", "not sure", "maloom nahi"):
+        assert kinds(text, "LOOK_LAMP:1") == [("unknown", None)], text
+
+
+@pytest.mark.parametrize("text", ["अभी नहीं किया", "nahi ho gaya", "not done", "abhi fixed nahi"])
+def test_a_denied_done_or_fixed_is_neither(text):
+    assert kinds(text, "REPLUG:4") == [("unknown", None)]
