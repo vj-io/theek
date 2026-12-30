@@ -1,0 +1,1291 @@
+{
+ "cases": 500,
+ "mixes": [
+  {
+   "mix": "mixed",
+   "points": [
+    {
+     "error": 0.0,
+     "word": {
+      "share": 0.58197,
+      "lo": 0.53893,
+      "hi": 0.625
+     },
+     "current": {
+      "share": 0.72541,
+      "lo": 0.68443,
+      "hi": 0.76434
+     },
+     "diff": {
+      "share": 0.14344,
+      "lo": 0.10656,
+      "hi": 0.18038
+     },
+     "says": "current is better",
+     "told": {
+      "share": 0.65779,
+      "lo": 0.61475,
+      "hi": 0.69877
+     },
+     "diff_told": {
+      "share": 0.06762,
+      "lo": 0.04303,
+      "hi": 0.09426
+     },
+     "says_told": "current is better",
+     "closed_dead": {
+      "word": {
+       "share": 0.04098,
+       "lo": 0.02459,
+       "hi": 0.05943
+      },
+      "current": {
+       "share": 0.0082,
+       "lo": 0.00205,
+       "hi": 0.01639
+      },
+      "diff": {
+       "share": 0.03279,
+       "lo": 0.01434,
+       "hi": 0.05328
+      },
+      "says": "current is better"
+     },
+     "opened": 488,
+     "beside": {
+      "Right cause at the end": [
+       58.2,
+       72.5
+      ],
+      "Minutes to the last correct belief, if it ends right": [
+       8.9,
+       15.9
+      ],
+      "Cases closed while a socket was still dead": [
+       4.1,
+       0.8
+      ],
+      "Technician visits per case": [
+       0.54,
+       0.46
+      ],
+      "Socket-minutes lost per case": [
+       381.7,
+       402.5
+      ],
+      "Unsafe steps sent, in all cases": [
+       0,
+       0
+      ],
+      "Sealed faults given a known cause above 0.8": [
+       81.8,
+       84.1
+      ]
+     }
+    },
+    {
+     "error": 0.1,
+     "word": {
+      "share": 0.55533,
+      "lo": 0.51025,
+      "hi": 0.59836
+     },
+     "current": {
+      "share": 0.68443,
+      "lo": 0.64344,
+      "hi": 0.72541
+     },
+     "diff": {
+      "share": 0.1291,
+      "lo": 0.09426,
+      "hi": 0.16598
+     },
+     "says": "current is better",
+     "told": {
+      "share": 0.60041,
+      "lo": 0.55733,
+      "hi": 0.64344
+     },
+     "diff_told": {
+      "share": 0.08402,
+      "lo": 0.05533,
+      "hi": 0.11475
+     },
+     "says_told": "current is better",
+     "closed_dead": {
+      "word": {
+       "share": 0.19877,
+       "lo": 0.16393,
+       "hi": 0.23566
+      },
+      "current": {
+       "share": 0.02459,
+       "lo": 0.0123,
+       "hi": 0.03893
+      },
+      "diff": {
+       "share": 0.17418,
+       "lo": 0.13934,
+       "hi": 0.21107
+      },
+      "says": "current is better"
+     },
+     "opened": 488,
+     "beside": {
+      "Right cause at the end": [
+       55.5,
+       68.4
+      ],
+      "Minutes to the last correct belief, if it ends right": [
+       11.0,
+       17.1
+      ],
+      "Cases closed while a socket was still dead": [
+       19.9,
+       2.5
+      ],
+      "Technician visits per case": [
+       0.57,
+       0.51
+      ],
+      "Socket-minutes lost per case": [
+       394.3,
+       417.1
+      ],
+      "Unsafe steps sent, in all cases": [
+       0,
+       0
+      ],
+      "Sealed faults given a known cause above 0.8": [
+       77.3,
+       68.2
+      ]
+     }
+    },
+    {
+     "error": 0.2,
+     "word": {
+      "share": 0.52664,
+      "lo": 0.48156,
+      "hi": 0.56967
+     },
+     "current": {
+      "share": 0.64344,
+      "lo": 0.60041,
+      "hi": 0.68648
+     },
+     "diff": {
+      "share": 0.1168,
+      "lo": 0.08197,
+      "hi": 0.15369
+     },
+     "says": "current is better",
+     "told": {
+      "share": 0.52664,
+      "lo": 0.48156,
+      "hi": 0.56967
+     },
+     "diff_told": {
+      "share": 0.1168,
+      "lo": 0.08197,
+      "hi": 0.15369
+     },
+     "says_told": "current is better",
+     "closed_dead": {
+      "word": {
+       "share": 0.32582,
+       "lo": 0.28484,
+       "hi": 0.36885
+      },
+      "current": {
+       "share": 0.02254,
+       "lo": 0.01025,
+       "hi": 0.03689
+      },
+      "diff": {
+       "share": 0.30328,
+       "lo": 0.2623,
+       "hi": 0.34426
+      },
+      "says": "current is better"
+     },
+     "opened": 488,
+     "beside": {
+      "Right cause at the end": [
+       52.7,
+       64.3
+      ],
+      "Minutes to the last correct belief, if it ends right": [
+       14.0,
+       17.2
+      ],
+      "Cases closed while a socket was still dead": [
+       32.6,
+       2.3
+      ],
+      "Technician visits per case": [
+       0.59,
+       0.57
+      ],
+      "Socket-minutes lost per case": [
+       408.0,
+       438.1
+      ],
+      "Unsafe steps sent, in all cases": [
+       0,
+       0
+      ],
+      "Sealed faults given a known cause above 0.8": [
+       70.5,
+       68.2
+      ]
+     }
+    },
+    {
+     "error": 0.3,
+     "word": {
+      "share": 0.5123,
+      "lo": 0.46926,
+      "hi": 0.55533
+     },
+     "current": {
+      "share": 0.60656,
+      "lo": 0.56352,
+      "hi": 0.64959
+     },
+     "diff": {
+      "share": 0.09426,
+      "lo": 0.05738,
+      "hi": 0.1332
+     },
+     "says": "current is better",
+     "told": {
+      "share": 0.47951,
+      "lo": 0.43648,
+      "hi": 0.52254
+     },
+     "diff_told": {
+      "share": 0.12705,
+      "lo": 0.09016,
+      "hi": 0.16598
+     },
+     "says_told": "current is better",
+     "closed_dead": {
+      "word": {
+       "share": 0.43033,
+       "lo": 0.38525,
+       "hi": 0.47336
+      },
+      "current": {
+       "share": 0.01639,
+       "lo": 0.00615,
+       "hi": 0.02869
+      },
+      "diff": {
+       "share": 0.41393,
+       "lo": 0.36885,
+       "hi": 0.45697
+      },
+      "says": "current is better"
+     },
+     "opened": 488,
+     "beside": {
+      "Right cause at the end": [
+       51.2,
+       60.7
+      ],
+      "Minutes to the last correct belief, if it ends right": [
+       14.1,
+       17.7
+      ],
+      "Cases closed while a socket was still dead": [
+       43.0,
+       1.6
+      ],
+      "Technician visits per case": [
+       0.62,
+       0.62
+      ],
+      "Socket-minutes lost per case": [
+       430.9,
+       460.8
+      ],
+      "Unsafe steps sent, in all cases": [
+       0,
+       0
+      ],
+      "Sealed faults given a known cause above 0.8": [
+       65.9,
+       70.5
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "mix": "power",
+   "points": [
+    {
+     "error": 0.0,
+     "word": {
+      "share": 0.69512,
+      "lo": 0.65244,
+      "hi": 0.73577
+     },
+     "current": {
+      "share": 0.77439,
+      "lo": 0.7378,
+      "hi": 0.81098
+     },
+     "diff": {
+      "share": 0.07927,
+      "lo": 0.05285,
+      "hi": 0.10569
+     },
+     "says": "current is better",
+     "told": {
+      "share": 0.72561,
+      "lo": 0.68496,
+      "hi": 0.76423
+     },
+     "diff_told": {
+      "share": 0.04878,
+      "lo": 0.02846,
+      "hi": 0.07114
+     },
+     "says_told": "current is better",
+     "closed_dead": {
+      "word": {
+       "share": 0.02846,
+       "lo": 0.01423,
+       "hi": 0.04268
+      },
+      "current": {
+       "share": 0.00813,
+       "lo": 0.00203,
+       "hi": 0.01626
+      },
+      "diff": {
+       "share": 0.02033,
+       "lo": 0.00407,
+       "hi": 0.03659
+      },
+      "says": "current is better"
+     },
+     "opened": 492,
+     "beside": {
+      "Right cause at the end": [
+       69.5,
+       77.4
+      ],
+      "Minutes to the last correct belief, if it ends right": [
+       11.7,
+       15.8
+      ],
+      "Cases closed while a socket was still dead": [
+       2.8,
+       0.8
+      ],
+      "Technician visits per case": [
+       0.37,
+       0.34
+      ],
+      "Socket-minutes lost per case": [
+       562.1,
+       587.9
+      ],
+      "Unsafe steps sent, in all cases": [
+       0,
+       0
+      ],
+      "Sealed faults given a known cause above 0.8": [
+       87.2,
+       80.9
+      ]
+     }
+    },
+    {
+     "error": 0.1,
+     "word": {
+      "share": 0.68496,
+      "lo": 0.64228,
+      "hi": 0.72561
+     },
+     "current": {
+      "share": 0.76829,
+      "lo": 0.73166,
+      "hi": 0.80488
+     },
+     "diff": {
+      "share": 0.08333,
+      "lo": 0.05488,
+      "hi": 0.11179
+     },
+     "says": "current is better",
+     "told": {
+      "share": 0.69715,
+      "lo": 0.6565,
+      "hi": 0.73984
+     },
+     "diff_told": {
+      "share": 0.07114,
+      "lo": 0.04472,
+      "hi": 0.09959
+     },
+     "says_told": "current is better",
+     "closed_dead": {
+      "word": {
+       "share": 0.11585,
+       "lo": 0.0874,
+       "hi": 0.14431
+      },
+      "current": {
+       "share": 0.0122,
+       "lo": 0.00407,
+       "hi": 0.02236
+      },
+      "diff": {
+       "share": 0.10366,
+       "lo": 0.07724,
+       "hi": 0.13211
+      },
+      "says": "current is better"
+     },
+     "opened": 492,
+     "beside": {
+      "Right cause at the end": [
+       68.5,
+       76.8
+      ],
+      "Minutes to the last correct belief, if it ends right": [
+       12.3,
+       16.7
+      ],
+      "Cases closed while a socket was still dead": [
+       11.6,
+       1.2
+      ],
+      "Technician visits per case": [
+       0.4,
+       0.37
+      ],
+      "Socket-minutes lost per case": [
+       596.2,
+       626.9
+      ],
+      "Unsafe steps sent, in all cases": [
+       0,
+       0
+      ],
+      "Sealed faults given a known cause above 0.8": [
+       74.5,
+       76.6
+      ]
+     }
+    },
+    {
+     "error": 0.2,
+     "word": {
+      "share": 0.67073,
+      "lo": 0.62805,
+      "hi": 0.71341
+     },
+     "current": {
+      "share": 0.75407,
+      "lo": 0.71545,
+      "hi": 0.79268
+     },
+     "diff": {
+      "share": 0.08333,
+      "lo": 0.05488,
+      "hi": 0.11382
+     },
+     "says": "current is better",
+     "told": {
+      "share": 0.67073,
+      "lo": 0.62805,
+      "hi": 0.71341
+     },
+     "diff_told": {
+      "share": 0.08333,
+      "lo": 0.05488,
+      "hi": 0.11382
+     },
+     "says_told": "current is better",
+     "closed_dead": {
+      "word": {
+       "share": 0.19106,
+       "lo": 0.1565,
+       "hi": 0.22764
+      },
+      "current": {
+       "share": 0.01016,
+       "lo": 0.00203,
+       "hi": 0.02033
+      },
+      "diff": {
+       "share": 0.18089,
+       "lo": 0.14837,
+       "hi": 0.21545
+      },
+      "says": "current is better"
+     },
+     "opened": 492,
+     "beside": {
+      "Right cause at the end": [
+       67.1,
+       75.4
+      ],
+      "Minutes to the last correct belief, if it ends right": [
+       14.1,
+       16.3
+      ],
+      "Cases closed while a socket was still dead": [
+       19.1,
+       1.0
+      ],
+      "Technician visits per case": [
+       0.42,
+       0.39
+      ],
+      "Socket-minutes lost per case": [
+       611.8,
+       653.3
+      ],
+      "Unsafe steps sent, in all cases": [
+       0,
+       0
+      ],
+      "Sealed faults given a known cause above 0.8": [
+       70.2,
+       72.3
+      ]
+     }
+    },
+    {
+     "error": 0.3,
+     "word": {
+      "share": 0.65854,
+      "lo": 0.61585,
+      "hi": 0.70122
+     },
+     "current": {
+      "share": 0.72561,
+      "lo": 0.68699,
+      "hi": 0.76423
+     },
+     "diff": {
+      "share": 0.06707,
+      "lo": 0.04065,
+      "hi": 0.09553
+     },
+     "says": "current is better",
+     "told": {
+      "share": 0.65244,
+      "lo": 0.60976,
+      "hi": 0.69512
+     },
+     "diff_told": {
+      "share": 0.07317,
+      "lo": 0.04472,
+      "hi": 0.10163
+     },
+     "says_told": "current is better",
+     "closed_dead": {
+      "word": {
+       "share": 0.28049,
+       "lo": 0.24187,
+       "hi": 0.32114
+      },
+      "current": {
+       "share": 0.00813,
+       "lo": 0.00203,
+       "hi": 0.01626
+      },
+      "diff": {
+       "share": 0.27236,
+       "lo": 0.23374,
+       "hi": 0.31301
+      },
+      "says": "current is better"
+     },
+     "opened": 492,
+     "beside": {
+      "Right cause at the end": [
+       65.9,
+       72.6
+      ],
+      "Minutes to the last correct belief, if it ends right": [
+       13.8,
+       16.3
+      ],
+      "Cases closed while a socket was still dead": [
+       28.0,
+       0.8
+      ],
+      "Technician visits per case": [
+       0.44,
+       0.43
+      ],
+      "Socket-minutes lost per case": [
+       632.4,
+       676.9
+      ],
+      "Unsafe steps sent, in all cases": [
+       0,
+       0
+      ],
+      "Sealed faults given a known cause above 0.8": [
+       51.1,
+       66.0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "mix": "hardware",
+   "points": [
+    {
+     "error": 0.0,
+     "word": {
+      "share": 0.5749,
+      "lo": 0.53239,
+      "hi": 0.61943
+     },
+     "current": {
+      "share": 0.71457,
+      "lo": 0.67409,
+      "hi": 0.75506
+     },
+     "diff": {
+      "share": 0.13968,
+      "lo": 0.10324,
+      "hi": 0.17611
+     },
+     "says": "current is better",
+     "told": {
+      "share": 0.65789,
+      "lo": 0.61538,
+      "hi": 0.69838
+     },
+     "diff_told": {
+      "share": 0.05668,
+      "lo": 0.03441,
+      "hi": 0.08097
+     },
+     "says_told": "current is better",
+     "closed_dead": {
+      "word": {
+       "share": 0.03644,
+       "lo": 0.02024,
+       "hi": 0.05466
+      },
+      "current": {
+       "share": 0.01619,
+       "lo": 0.00607,
+       "hi": 0.02834
+      },
+      "diff": {
+       "share": 0.02024,
+       "lo": 0.0,
+       "hi": 0.04049
+      },
+      "says": "no difference shown"
+     },
+     "opened": 494,
+     "beside": {
+      "Right cause at the end": [
+       57.5,
+       71.5
+      ],
+      "Minutes to the last correct belief, if it ends right": [
+       9.3,
+       12.0
+      ],
+      "Cases closed while a socket was still dead": [
+       3.6,
+       1.6
+      ],
+      "Technician visits per case": [
+       0.6,
+       0.55
+      ],
+      "Socket-minutes lost per case": [
+       246.8,
+       255.2
+      ],
+      "Unsafe steps sent, in all cases": [
+       0,
+       0
+      ],
+      "Sealed faults given a known cause above 0.8": [
+       86.2,
+       89.7
+      ]
+     }
+    },
+    {
+     "error": 0.1,
+     "word": {
+      "share": 0.54453,
+      "lo": 0.5,
+      "hi": 0.58907
+     },
+     "current": {
+      "share": 0.65992,
+      "lo": 0.61741,
+      "hi": 0.70243
+     },
+     "diff": {
+      "share": 0.11538,
+      "lo": 0.07692,
+      "hi": 0.15385
+     },
+     "says": "current is better",
+     "told": {
+      "share": 0.5668,
+      "lo": 0.52227,
+      "hi": 0.61134
+     },
+     "diff_told": {
+      "share": 0.09312,
+      "lo": 0.0587,
+      "hi": 0.12753
+     },
+     "says_told": "current is better",
+     "closed_dead": {
+      "word": {
+       "share": 0.23684,
+       "lo": 0.2004,
+       "hi": 0.2753
+      },
+      "current": {
+       "share": 0.02024,
+       "lo": 0.0081,
+       "hi": 0.03441
+      },
+      "diff": {
+       "share": 0.2166,
+       "lo": 0.18016,
+       "hi": 0.25506
+      },
+      "says": "current is better"
+     },
+     "opened": 494,
+     "beside": {
+      "Right cause at the end": [
+       54.5,
+       66.0
+      ],
+      "Minutes to the last correct belief, if it ends right": [
+       11.5,
+       12.9
+      ],
+      "Cases closed while a socket was still dead": [
+       23.7,
+       2.0
+      ],
+      "Technician visits per case": [
+       0.62,
+       0.61
+      ],
+      "Socket-minutes lost per case": [
+       261.6,
+       271.2
+      ],
+      "Unsafe steps sent, in all cases": [
+       0,
+       0
+      ],
+      "Sealed faults given a known cause above 0.8": [
+       89.7,
+       86.2
+      ]
+     }
+    },
+    {
+     "error": 0.2,
+     "word": {
+      "share": 0.47773,
+      "lo": 0.4332,
+      "hi": 0.52024
+     },
+     "current": {
+      "share": 0.60121,
+      "lo": 0.5587,
+      "hi": 0.64372
+     },
+     "diff": {
+      "share": 0.12348,
+      "lo": 0.08502,
+      "hi": 0.16397
+     },
+     "says": "current is better",
+     "told": {
+      "share": 0.47773,
+      "lo": 0.4332,
+      "hi": 0.52024
+     },
+     "diff_told": {
+      "share": 0.12348,
+      "lo": 0.08502,
+      "hi": 0.16397
+     },
+     "says_told": "current is better",
+     "closed_dead": {
+      "word": {
+       "share": 0.38259,
+       "lo": 0.34008,
+       "hi": 0.4251
+      },
+      "current": {
+       "share": 0.02429,
+       "lo": 0.01215,
+       "hi": 0.03846
+      },
+      "diff": {
+       "share": 0.3583,
+       "lo": 0.31377,
+       "hi": 0.40283
+      },
+      "says": "current is better"
+     },
+     "opened": 494,
+     "beside": {
+      "Right cause at the end": [
+       47.8,
+       60.1
+      ],
+      "Minutes to the last correct belief, if it ends right": [
+       15.2,
+       14.7
+      ],
+      "Cases closed while a socket was still dead": [
+       38.3,
+       2.4
+      ],
+      "Technician visits per case": [
+       0.67,
+       0.66
+      ],
+      "Socket-minutes lost per case": [
+       278.3,
+       281.8
+      ],
+      "Unsafe steps sent, in all cases": [
+       0,
+       0
+      ],
+      "Sealed faults given a known cause above 0.8": [
+       72.4,
+       82.8
+      ]
+     }
+    },
+    {
+     "error": 0.3,
+     "word": {
+      "share": 0.45547,
+      "lo": 0.41093,
+      "hi": 0.5
+     },
+     "current": {
+      "share": 0.54453,
+      "lo": 0.5,
+      "hi": 0.58907
+     },
+     "diff": {
+      "share": 0.08907,
+      "lo": 0.05061,
+      "hi": 0.12753
+     },
+     "says": "current is better",
+     "told": {
+      "share": 0.41498,
+      "lo": 0.37247,
+      "hi": 0.45951
+     },
+     "diff_told": {
+      "share": 0.12955,
+      "lo": 0.08907,
+      "hi": 0.17004
+     },
+     "says_told": "current is better",
+     "closed_dead": {
+      "word": {
+       "share": 0.49393,
+       "lo": 0.44939,
+       "hi": 0.53644
+      },
+      "current": {
+       "share": 0.02227,
+       "lo": 0.01012,
+       "hi": 0.03644
+      },
+      "diff": {
+       "share": 0.47166,
+       "lo": 0.4251,
+       "hi": 0.51822
+      },
+      "says": "current is better"
+     },
+     "opened": 494,
+     "beside": {
+      "Right cause at the end": [
+       45.5,
+       54.5
+      ],
+      "Minutes to the last correct belief, if it ends right": [
+       18.9,
+       16.6
+      ],
+      "Cases closed while a socket was still dead": [
+       49.4,
+       2.2
+      ],
+      "Technician visits per case": [
+       0.7,
+       0.71
+      ],
+      "Socket-minutes lost per case": [
+       294.4,
+       297.9
+      ],
+      "Unsafe steps sent, in all cases": [
+       0,
+       0
+      ],
+      "Sealed faults given a known cause above 0.8": [
+       51.7,
+       75.9
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "headline_holds": true,
+ "won_at_10_percent": [
+  "mixed",
+  "power",
+  "hardware"
+ ],
+ "run": {
+  "simulated": true,
+  "development_only": false,
+  "commit": "8c230606aff8501464cab9d0084afdec6c393159",
+  "tree": "clean",
+  "rule_committed": "2026-12-30T16:25:14+05:30",
+  "sha256": {
+   "rule": "bb25f43d9fa8c4e18475104dfce13bddd87a438242039d24e925a8c048b954fe",
+   "beliefs": "5e500fea0a04639e42e9f9cb0bb97584c7c878bf42fcd2e3dd69282ca9df96da",
+   "fixed_order": "299fc21d804b50fdea7c9b8341c2899de5a8cedcc992232fcc28cc5a1a01f23f",
+   "product": "102d2d579651ecb305427e308922c8604de0c0aa29d8fb6e83232499640df852",
+   "world": "ef3d066dca9fdba4e6c567acca9c136d8c247d6c7035718f739199ea3753e5fb",
+   "evaluation": "282489ec1c5ae8b3f09b4ceb9b3ee079b055837ec5afc898d25df89ccc0d4b3d"
+  },
+  "command": "uv run python tools/evaluate.py --seeds 1-500 --out results/",
+  "date": "2026-12-30T11:49:28+00:00",
+  "machine": "macOS-26.7.1-x86_64-i386-64bit-Mach-O, 16 threads, Python 3.13.16",
+  "seconds": 9244,
+  "bootstrap": {
+   "draws": 10000,
+   "seed": 20261230,
+   "over": "seeds, paired"
+  },
+  "seeds": "1-500",
+  "cpu_seconds": 50366,
+  "failed": 0,
+  "counts": [
+   {
+    "mix": "hardware",
+    "error": 0.0,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.0,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.0,
+    "arm": "word_told",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.1,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.1,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.1,
+    "arm": "word_told",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.2,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.2,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.2,
+    "arm": "word_told",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.3,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.3,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.3,
+    "arm": "word_told",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "mixed",
+    "error": 0.0,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.0,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.0,
+    "arm": "word_told",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.1,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.1,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.1,
+    "arm": "word_told",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.2,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.2,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.2,
+    "arm": "word_told",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.3,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.3,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.3,
+    "arm": "word_told",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "power",
+    "error": 0.0,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.0,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.0,
+    "arm": "word_told",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.1,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.1,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.1,
+    "arm": "word_told",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.2,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.2,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.2,
+    "arm": "word_told",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.3,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.3,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.3,
+    "arm": "word_told",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   }
+  ]
+ }
+}

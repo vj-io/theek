@@ -1,0 +1,592 @@
+{
+ "stations": 12,
+ "outages": [
+  {
+   "scope": "feeder",
+   "hours": 3,
+   "outages": 100,
+   "policies": [
+    "nobody",
+    "everybody",
+    "theek"
+   ],
+   "measures": [
+    {
+     "measure": "stranded",
+     "better": "low",
+     "values": [
+      {
+       "mean": 0.18,
+       "lo": 0.1,
+       "hi": 0.26
+      },
+      {
+       "mean": 0.23,
+       "lo": 0.11,
+       "hi": 0.38
+      },
+      {
+       "mean": 0.02,
+       "lo": 0.0,
+       "hi": 0.05
+      }
+     ],
+     "theek_minus_nobody": {
+      "mean": -0.16,
+      "lo": -0.24,
+      "hi": -0.09
+     },
+     "theek_minus_everybody": {
+      "mean": -0.21,
+      "lo": -0.37,
+      "hi": -0.08
+     }
+    },
+    {
+     "measure": "wasted",
+     "better": "low",
+     "values": [
+      {
+       "mean": 10.97,
+       "lo": 9.89,
+       "hi": 12.05
+      },
+      {
+       "mean": 6.13,
+       "lo": 5.07,
+       "hi": 7.25
+      },
+      {
+       "mean": 0.84,
+       "lo": 0.59,
+       "hi": 1.12
+      }
+     ],
+     "theek_minus_nobody": {
+      "mean": -10.13,
+      "lo": -11.24,
+      "hi": -9.04
+     },
+     "theek_minus_everybody": {
+      "mean": -5.29,
+      "lo": -6.45,
+      "hi": -4.2
+     }
+    },
+    {
+     "measure": "extra_km",
+     "better": "low",
+     "values": [
+      {
+       "mean": 31.26,
+       "lo": 27.71,
+       "hi": 34.83
+      },
+      {
+       "mean": 70.44,
+       "lo": 66.45,
+       "hi": 74.64
+      },
+      {
+       "mean": 13.61,
+       "lo": 11.74,
+       "hi": 15.44
+      }
+     ],
+     "theek_minus_nobody": {
+      "mean": -17.65,
+      "lo": -20.51,
+      "hi": -14.94
+     },
+     "theek_minus_everybody": {
+      "mean": -56.83,
+      "lo": -61.09,
+      "hi": -52.65
+     }
+    },
+    {
+     "measure": "kept",
+     "better": "high",
+     "values": [
+      {
+       "mean": 36.34,
+       "lo": 35.6,
+       "hi": 37.11
+      },
+      {
+       "mean": 10.62,
+       "lo": 10.12,
+       "hi": 11.13
+      },
+      {
+       "mean": 36.2,
+       "lo": 35.44,
+       "hi": 36.97
+      }
+     ],
+     "theek_minus_nobody": {
+      "mean": -0.14,
+      "lo": -0.42,
+      "hi": 0.12
+     },
+     "theek_minus_everybody": {
+      "mean": 25.58,
+      "lo": 24.81,
+      "hi": 26.34
+     }
+    }
+   ],
+   "stranded_without_outage": 0.0,
+   "wasted_without_outage": 0.0,
+   "kept_without_outage": 41.98,
+   "late_plans": 0
+  },
+  {
+   "scope": "station",
+   "hours": 3,
+   "outages": 100,
+   "policies": [
+    "nobody",
+    "everybody",
+    "theek"
+   ],
+   "measures": [
+    {
+     "measure": "stranded",
+     "better": "low",
+     "values": [
+      {
+       "mean": 0.0,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      {
+       "mean": 0.0,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      {
+       "mean": 0.0,
+       "lo": 0.0,
+       "hi": 0.0
+      }
+     ],
+     "theek_minus_nobody": {
+      "mean": 0.0,
+      "lo": 0.0,
+      "hi": 0.0
+     },
+     "theek_minus_everybody": {
+      "mean": 0.0,
+      "lo": 0.0,
+      "hi": 0.0
+     }
+    },
+    {
+     "measure": "wasted",
+     "better": "low",
+     "values": [
+      {
+       "mean": 2.32,
+       "lo": 1.94,
+       "hi": 2.7
+      },
+      {
+       "mean": 0.08,
+       "lo": 0.01,
+       "hi": 0.17
+      },
+      {
+       "mean": 0.21,
+       "lo": 0.09,
+       "hi": 0.37
+      }
+     ],
+     "theek_minus_nobody": {
+      "mean": -2.11,
+      "lo": -2.49,
+      "hi": -1.74
+     },
+     "theek_minus_everybody": {
+      "mean": 0.13,
+      "lo": -0.02,
+      "hi": 0.3
+     }
+    },
+    {
+     "measure": "extra_km",
+     "better": "low",
+     "values": [
+      {
+       "mean": 6.6,
+       "lo": 5.14,
+       "hi": 8.06
+      },
+      {
+       "mean": 11.47,
+       "lo": 9.14,
+       "hi": 13.84
+      },
+      {
+       "mean": 2.71,
+       "lo": 1.66,
+       "hi": 3.78
+      }
+     ],
+     "theek_minus_nobody": {
+      "mean": -3.89,
+      "lo": -4.87,
+      "hi": -2.9
+     },
+     "theek_minus_everybody": {
+      "mean": -8.76,
+      "lo": -11.0,
+      "hi": -6.61
+     }
+    },
+    {
+     "measure": "kept",
+     "better": "high",
+     "values": [
+      {
+       "mean": 11.76,
+       "lo": 11.3,
+       "hi": 12.22
+      },
+      {
+       "mean": 3.35,
+       "lo": 3.09,
+       "hi": 3.62
+      },
+      {
+       "mean": 11.66,
+       "lo": 11.19,
+       "hi": 12.13
+      }
+     ],
+     "theek_minus_nobody": {
+      "mean": -0.1,
+      "lo": -0.2,
+      "hi": -0.01
+     },
+     "theek_minus_everybody": {
+      "mean": 8.31,
+      "lo": 7.91,
+      "hi": 8.69
+     }
+    }
+   ],
+   "stranded_without_outage": 0.0,
+   "wasted_without_outage": 0.0,
+   "kept_without_outage": 14.05,
+   "late_plans": 0
+  },
+  {
+   "scope": "feeder",
+   "hours": 6,
+   "outages": 100,
+   "policies": [
+    "nobody",
+    "everybody",
+    "theek"
+   ],
+   "measures": [
+    {
+     "measure": "stranded",
+     "better": "low",
+     "values": [
+      {
+       "mean": 2.46,
+       "lo": 2.04,
+       "hi": 2.89
+      },
+      {
+       "mean": 7.83,
+       "lo": 6.88,
+       "hi": 8.8
+      },
+      {
+       "mean": 0.16,
+       "lo": 0.08,
+       "hi": 0.26
+      }
+     ],
+     "theek_minus_nobody": {
+      "mean": -2.3,
+      "lo": -2.73,
+      "hi": -1.88
+     },
+     "theek_minus_everybody": {
+      "mean": -7.67,
+      "lo": -8.63,
+      "hi": -6.72
+     }
+    },
+    {
+     "measure": "wasted",
+     "better": "low",
+     "values": [
+      {
+       "mean": 63.79,
+       "lo": 61.47,
+       "hi": 66.21
+      },
+      {
+       "mean": 61.85,
+       "lo": 56.9,
+       "hi": 66.87
+      },
+      {
+       "mean": 4.58,
+       "lo": 3.41,
+       "hi": 5.84
+      }
+     ],
+     "theek_minus_nobody": {
+      "mean": -59.21,
+      "lo": -61.69,
+      "hi": -56.8
+     },
+     "theek_minus_everybody": {
+      "mean": -57.27,
+      "lo": -62.25,
+      "hi": -52.31
+     }
+    },
+    {
+     "measure": "extra_km",
+     "better": "low",
+     "values": [
+      {
+       "mean": 180.29,
+       "lo": 173.98,
+       "hi": 186.82
+      },
+      {
+       "mean": 257.83,
+       "lo": 246.36,
+       "hi": 269.35
+      },
+      {
+       "mean": 80.3,
+       "lo": 76.18,
+       "hi": 84.42
+      }
+     ],
+     "theek_minus_nobody": {
+      "mean": -99.99,
+      "lo": -104.85,
+      "hi": -95.39
+     },
+     "theek_minus_everybody": {
+      "mean": -177.53,
+      "lo": -187.5,
+      "hi": -167.59
+     }
+    },
+    {
+     "measure": "kept",
+     "better": "high",
+     "values": [
+      {
+       "mean": 37.33,
+       "lo": 36.55,
+       "hi": 38.13
+      },
+      {
+       "mean": 10.96,
+       "lo": 10.55,
+       "hi": 11.37
+      },
+      {
+       "mean": 37.04,
+       "lo": 36.24,
+       "hi": 37.83
+      }
+     ],
+     "theek_minus_nobody": {
+      "mean": -0.29,
+      "lo": -0.65,
+      "hi": 0.06
+     },
+     "theek_minus_everybody": {
+      "mean": 26.08,
+      "lo": 25.22,
+      "hi": 26.92
+     }
+    }
+   ],
+   "stranded_without_outage": 0.0,
+   "wasted_without_outage": 0.0,
+   "kept_without_outage": 72.48,
+   "late_plans": 0
+  },
+  {
+   "scope": "station",
+   "hours": 6,
+   "outages": 100,
+   "policies": [
+    "nobody",
+    "everybody",
+    "theek"
+   ],
+   "measures": [
+    {
+     "measure": "stranded",
+     "better": "low",
+     "values": [
+      {
+       "mean": 0.01,
+       "lo": 0.0,
+       "hi": 0.03
+      },
+      {
+       "mean": 0.0,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      {
+       "mean": 0.0,
+       "lo": 0.0,
+       "hi": 0.0
+      }
+     ],
+     "theek_minus_nobody": {
+      "mean": -0.01,
+      "lo": -0.03,
+      "hi": 0.0
+     },
+     "theek_minus_everybody": {
+      "mean": 0.0,
+      "lo": 0.0,
+      "hi": 0.0
+     }
+    },
+    {
+     "measure": "wasted",
+     "better": "low",
+     "values": [
+      {
+       "mean": 13.66,
+       "lo": 12.7,
+       "hi": 14.66
+      },
+      {
+       "mean": 0.67,
+       "lo": 0.4,
+       "hi": 0.97
+      },
+      {
+       "mean": 0.92,
+       "lo": 0.55,
+       "hi": 1.36
+      }
+     ],
+     "theek_minus_nobody": {
+      "mean": -12.74,
+      "lo": -13.81,
+      "hi": -11.69
+     },
+     "theek_minus_everybody": {
+      "mean": 0.25,
+      "lo": -0.24,
+      "hi": 0.76
+     }
+    },
+    {
+     "measure": "extra_km",
+     "better": "low",
+     "values": [
+      {
+       "mean": 38.6,
+       "lo": 35.09,
+       "hi": 42.02
+      },
+      {
+       "mean": 26.03,
+       "lo": 23.09,
+       "hi": 29.06
+      },
+      {
+       "mean": 15.42,
+       "lo": 13.24,
+       "hi": 17.61
+      }
+     ],
+     "theek_minus_nobody": {
+      "mean": -23.18,
+      "lo": -26.43,
+      "hi": -20.1
+     },
+     "theek_minus_everybody": {
+      "mean": -10.62,
+      "lo": -13.92,
+      "hi": -7.34
+     }
+    },
+    {
+     "measure": "kept",
+     "better": "high",
+     "values": [
+      {
+       "mean": 12.2,
+       "lo": 11.7,
+       "hi": 12.7
+      },
+      {
+       "mean": 3.0,
+       "lo": 2.73,
+       "hi": 3.28
+      },
+      {
+       "mean": 11.9,
+       "lo": 11.38,
+       "hi": 12.42
+      }
+     ],
+     "theek_minus_nobody": {
+      "mean": -0.3,
+      "lo": -0.47,
+      "hi": -0.13
+     },
+     "theek_minus_everybody": {
+      "mean": 8.9,
+      "lo": 8.37,
+      "hi": 9.43
+     }
+    }
+   ],
+   "stranded_without_outage": 0.0,
+   "wasted_without_outage": 0.0,
+   "kept_without_outage": 24.24,
+   "late_plans": 0
+  }
+ ],
+ "run": {
+  "simulated": true,
+  "development_only": false,
+  "commit": "8c230606aff8501464cab9d0084afdec6c393159",
+  "tree": "clean",
+  "rule_committed": "2026-12-30T16:25:14+05:30",
+  "sha256": {
+   "rule": "bb25f43d9fa8c4e18475104dfce13bddd87a438242039d24e925a8c048b954fe",
+   "beliefs": "5e500fea0a04639e42e9f9cb0bb97584c7c878bf42fcd2e3dd69282ca9df96da",
+   "fixed_order": "299fc21d804b50fdea7c9b8341c2899de5a8cedcc992232fcc28cc5a1a01f23f",
+   "product": "102d2d579651ecb305427e308922c8604de0c0aa29d8fb6e83232499640df852",
+   "world": "ef3d066dca9fdba4e6c567acca9c136d8c247d6c7035718f739199ea3753e5fb",
+   "evaluation": "282489ec1c5ae8b3f09b4ceb9b3ee079b055837ec5afc898d25df89ccc0d4b3d"
+  },
+  "command": "uv run python tools/evaluate.py --seeds 1-500 --out results/",
+  "date": "2026-12-30T11:49:28+00:00",
+  "machine": "macOS-26.7.1-x86_64-i386-64bit-Mach-O, 16 threads, Python 3.13.16",
+  "seconds": 9244,
+  "bootstrap": {
+   "draws": 10000,
+   "seed": 20261230,
+   "over": "seeds, paired"
+  },
+  "seeds": "1-100",
+  "cpu_seconds": 21153,
+  "failed": 0
+ }
+}

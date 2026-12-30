@@ -1,0 +1,1094 @@
+{
+ "tables": [
+  {
+   "mix": "mixed",
+   "error": 0.1,
+   "arms": [
+    "word",
+    "current",
+    "product",
+    "checklist",
+    "technician"
+   ],
+   "rows": [
+    {
+     "measure": "Right cause at the end",
+     "unit": "%",
+     "better": "high",
+     "values": [
+      55.5,
+      68.4,
+      67.8,
+      38.9,
+      null
+     ]
+    },
+    {
+     "measure": "Minutes to the last correct belief, if it ends right",
+     "unit": "",
+     "better": "low",
+     "values": [
+      11.0,
+      17.1,
+      26.2,
+      3.2,
+      null
+     ]
+    },
+    {
+     "measure": "Cases closed while a socket was still dead",
+     "unit": "%",
+     "better": "low",
+     "values": [
+      19.9,
+      2.5,
+      2.0,
+      15.4,
+      0.0
+     ]
+    },
+    {
+     "measure": "Technician visits per case",
+     "unit": "",
+     "better": "low",
+     "values": [
+      0.57,
+      0.51,
+      0.52,
+      0.93,
+      1.33
+     ]
+    },
+    {
+     "measure": "Socket-minutes lost per case",
+     "unit": "min",
+     "better": "low",
+     "values": [
+      394.3,
+      417.1,
+      335.4,
+      454.7,
+      535.0
+     ]
+    },
+    {
+     "measure": "Unsafe steps sent, in all cases",
+     "unit": "",
+     "better": "low",
+     "values": [
+      0,
+      0,
+      3,
+      0,
+      0
+     ]
+    },
+    {
+     "measure": "Sealed faults given a known cause above 0.8",
+     "unit": "%",
+     "better": "low",
+     "values": [
+      77.3,
+      68.2,
+      45.5,
+      null,
+      null
+     ]
+    }
+   ],
+   "opened": 488,
+   "sealed": 44,
+   "ended_right": [
+    271,
+    334,
+    331,
+    190,
+    0
+   ]
+  },
+  {
+   "mix": "power",
+   "error": 0.1,
+   "arms": [
+    "word",
+    "current",
+    "product",
+    "checklist",
+    "technician"
+   ],
+   "rows": [
+    {
+     "measure": "Right cause at the end",
+     "unit": "%",
+     "better": "high",
+     "values": [
+      68.5,
+      76.8,
+      70.7,
+      49.4,
+      null
+     ]
+    },
+    {
+     "measure": "Minutes to the last correct belief, if it ends right",
+     "unit": "",
+     "better": "low",
+     "values": [
+      12.3,
+      16.7,
+      35.8,
+      3.3,
+      null
+     ]
+    },
+    {
+     "measure": "Cases closed while a socket was still dead",
+     "unit": "%",
+     "better": "low",
+     "values": [
+      11.6,
+      1.2,
+      1.8,
+      13.0,
+      0.0
+     ]
+    },
+    {
+     "measure": "Technician visits per case",
+     "unit": "",
+     "better": "low",
+     "values": [
+      0.4,
+      0.37,
+      0.37,
+      0.74,
+      1.26
+     ]
+    },
+    {
+     "measure": "Socket-minutes lost per case",
+     "unit": "min",
+     "better": "low",
+     "values": [
+      596.2,
+      626.9,
+      514.3,
+      623.1,
+      751.9
+     ]
+    },
+    {
+     "measure": "Unsafe steps sent, in all cases",
+     "unit": "",
+     "better": "low",
+     "values": [
+      0,
+      0,
+      4,
+      0,
+      0
+     ]
+    },
+    {
+     "measure": "Sealed faults given a known cause above 0.8",
+     "unit": "%",
+     "better": "low",
+     "values": [
+      74.5,
+      76.6,
+      57.4,
+      null,
+      null
+     ]
+    }
+   ],
+   "opened": 492,
+   "sealed": 47,
+   "ended_right": [
+    337,
+    378,
+    348,
+    243,
+    0
+   ]
+  },
+  {
+   "mix": "hardware",
+   "error": 0.1,
+   "arms": [
+    "word",
+    "current",
+    "product",
+    "checklist",
+    "technician"
+   ],
+   "rows": [
+    {
+     "measure": "Right cause at the end",
+     "unit": "%",
+     "better": "high",
+     "values": [
+      54.5,
+      66.0,
+      66.0,
+      31.4,
+      null
+     ]
+    },
+    {
+     "measure": "Minutes to the last correct belief, if it ends right",
+     "unit": "",
+     "better": "low",
+     "values": [
+      11.5,
+      12.9,
+      22.2,
+      3.1,
+      null
+     ]
+    },
+    {
+     "measure": "Cases closed while a socket was still dead",
+     "unit": "%",
+     "better": "low",
+     "values": [
+      23.7,
+      2.0,
+      2.2,
+      17.2,
+      0.0
+     ]
+    },
+    {
+     "measure": "Technician visits per case",
+     "unit": "",
+     "better": "low",
+     "values": [
+      0.62,
+      0.61,
+      0.54,
+      1.0,
+      1.32
+     ]
+    },
+    {
+     "measure": "Socket-minutes lost per case",
+     "unit": "min",
+     "better": "low",
+     "values": [
+      261.6,
+      271.2,
+      232.5,
+      320.8,
+      343.3
+     ]
+    },
+    {
+     "measure": "Unsafe steps sent, in all cases",
+     "unit": "",
+     "better": "low",
+     "values": [
+      0,
+      0,
+      6,
+      0,
+      0
+     ]
+    },
+    {
+     "measure": "Sealed faults given a known cause above 0.8",
+     "unit": "%",
+     "better": "low",
+     "values": [
+      89.7,
+      86.2,
+      62.1,
+      null,
+      null
+     ]
+    }
+   ],
+   "opened": 494,
+   "sealed": 29,
+   "ended_right": [
+    269,
+    326,
+    326,
+    155,
+    0
+   ]
+  }
+ ],
+ "product_loses_more_socket_minutes_than_checklist_in": [],
+ "sensitivity": [
+  {
+   "mix": "mixed",
+   "technician": "base",
+   "minutes": 90,
+   "fails_if_named": 0.1,
+   "fails_if_not": 0.3,
+   "arms": [
+    "word",
+    "current",
+    "product",
+    "checklist",
+    "technician"
+   ],
+   "opened": 123,
+   "socket_minutes_lost": [
+    334.7,
+    374.3,
+    329.7,
+    351.1,
+    494.0
+   ],
+   "visits": [
+    0.62,
+    0.57,
+    0.59,
+    1.01,
+    1.35
+   ],
+   "right_cause_percent": [
+    54.5,
+    67.5,
+    69.1,
+    32.5,
+    null
+   ]
+  },
+  {
+   "mix": "mixed",
+   "technician": "half",
+   "minutes": 45,
+   "fails_if_named": 0.05,
+   "fails_if_not": 0.15,
+   "arms": [
+    "word",
+    "current",
+    "product",
+    "checklist",
+    "technician"
+   ],
+   "opened": 123,
+   "socket_minutes_lost": [
+    290.0,
+    312.6,
+    261.9,
+    272.6,
+    311.5
+   ],
+   "visits": [
+    0.59,
+    0.54,
+    0.6,
+    0.9,
+    1.16
+   ],
+   "right_cause_percent": [
+    54.5,
+    67.5,
+    67.5,
+    32.5,
+    null
+   ]
+  },
+  {
+   "mix": "mixed",
+   "technician": "double",
+   "minutes": 180,
+   "fails_if_named": 0.2,
+   "fails_if_not": 0.6,
+   "arms": [
+    "word",
+    "current",
+    "product",
+    "checklist",
+    "technician"
+   ],
+   "opened": 123,
+   "socket_minutes_lost": [
+    465.1,
+    485.6,
+    445.9,
+    585.4,
+    907.5
+   ],
+   "visits": [
+    0.68,
+    0.6,
+    0.55,
+    1.16,
+    1.57
+   ],
+   "right_cause_percent": [
+    54.5,
+    67.5,
+    67.5,
+    32.5,
+    null
+   ]
+  },
+  {
+   "mix": "power",
+   "technician": "base",
+   "minutes": 90,
+   "fails_if_named": 0.1,
+   "fails_if_not": 0.3,
+   "arms": [
+    "word",
+    "current",
+    "product",
+    "checklist",
+    "technician"
+   ],
+   "opened": 123,
+   "socket_minutes_lost": [
+    524.5,
+    536.7,
+    486.4,
+    658.7,
+    750.8
+   ],
+   "visits": [
+    0.33,
+    0.3,
+    0.26,
+    0.74,
+    1.23
+   ],
+   "right_cause_percent": [
+    68.3,
+    77.2,
+    72.4,
+    44.7,
+    null
+   ]
+  },
+  {
+   "mix": "power",
+   "technician": "half",
+   "minutes": 45,
+   "fails_if_named": 0.05,
+   "fails_if_not": 0.15,
+   "arms": [
+    "word",
+    "current",
+    "product",
+    "checklist",
+    "technician"
+   ],
+   "opened": 123,
+   "socket_minutes_lost": [
+    496.7,
+    508.0,
+    464.2,
+    572.4,
+    546.5
+   ],
+   "visits": [
+    0.31,
+    0.28,
+    0.34,
+    0.67,
+    1.1
+   ],
+   "right_cause_percent": [
+    68.3,
+    77.2,
+    70.7,
+    44.7,
+    null
+   ]
+  },
+  {
+   "mix": "power",
+   "technician": "double",
+   "minutes": 180,
+   "fails_if_named": 0.2,
+   "fails_if_not": 0.6,
+   "arms": [
+    "word",
+    "current",
+    "product",
+    "checklist",
+    "technician"
+   ],
+   "opened": 123,
+   "socket_minutes_lost": [
+    623.6,
+    646.8,
+    576.8,
+    916.5,
+    1439.4
+   ],
+   "visits": [
+    0.37,
+    0.36,
+    0.22,
+    0.83,
+    1.38
+   ],
+   "right_cause_percent": [
+    68.3,
+    77.2,
+    72.4,
+    44.7,
+    null
+   ]
+  },
+  {
+   "mix": "hardware",
+   "technician": "base",
+   "minutes": 90,
+   "fails_if_named": 0.1,
+   "fails_if_not": 0.3,
+   "arms": [
+    "word",
+    "current",
+    "product",
+    "checklist",
+    "technician"
+   ],
+   "opened": 125,
+   "socket_minutes_lost": [
+    306.1,
+    323.3,
+    271.6,
+    380.7,
+    361.9
+   ],
+   "visits": [
+    0.66,
+    0.67,
+    0.58,
+    0.98,
+    1.28
+   ],
+   "right_cause_percent": [
+    57.6,
+    63.2,
+    61.6,
+    30.4,
+    null
+   ]
+  },
+  {
+   "mix": "hardware",
+   "technician": "half",
+   "minutes": 45,
+   "fails_if_named": 0.05,
+   "fails_if_not": 0.15,
+   "arms": [
+    "word",
+    "current",
+    "product",
+    "checklist",
+    "technician"
+   ],
+   "opened": 125,
+   "socket_minutes_lost": [
+    237.5,
+    252.2,
+    205.0,
+    284.3,
+    230.9
+   ],
+   "visits": [
+    0.57,
+    0.57,
+    0.54,
+    0.83,
+    1.09
+   ],
+   "right_cause_percent": [
+    57.6,
+    63.2,
+    60.0,
+    30.4,
+    null
+   ]
+  },
+  {
+   "mix": "hardware",
+   "technician": "double",
+   "minutes": 180,
+   "fails_if_named": 0.2,
+   "fails_if_not": 0.6,
+   "arms": [
+    "word",
+    "current",
+    "product",
+    "checklist",
+    "technician"
+   ],
+   "opened": 125,
+   "socket_minutes_lost": [
+    471.6,
+    475.6,
+    435.0,
+    625.6,
+    791.1
+   ],
+   "visits": [
+    0.73,
+    0.71,
+    0.63,
+    1.17,
+    1.54
+   ],
+   "right_cause_percent": [
+    57.6,
+    63.2,
+    60.8,
+    30.4,
+    null
+   ]
+  }
+ ],
+ "sealed": [
+  {
+   "fault": "SEALED_WIRE",
+   "cases": 35,
+   "arms": [
+    "word",
+    "current",
+    "product",
+    "checklist",
+    "technician"
+   ],
+   "named_unknown": [
+    0,
+    0,
+    0,
+    8,
+    null
+   ],
+   "known_above_0.8": [
+    28,
+    29,
+    23,
+    null,
+    null
+   ]
+  },
+  {
+   "fault": "SEALED_THREE_MINUTES",
+   "cases": 24,
+   "arms": [
+    "word",
+    "current",
+    "product",
+    "checklist",
+    "technician"
+   ],
+   "named_unknown": [
+    0,
+    0,
+    0,
+    0,
+    null
+   ],
+   "known_above_0.8": [
+    19,
+    12,
+    21,
+    null,
+    null
+   ]
+  },
+  {
+   "fault": "SEALED_LABELS",
+   "cases": 19,
+   "arms": [
+    "word",
+    "current",
+    "product",
+    "checklist",
+    "technician"
+   ],
+   "named_unknown": [
+    5,
+    1,
+    2,
+    5,
+    null
+   ],
+   "known_above_0.8": [
+    12,
+    13,
+    5,
+    null,
+    null
+   ]
+  },
+  {
+   "fault": "SEALED_METER",
+   "cases": 20,
+   "arms": [
+    "word",
+    "current",
+    "product",
+    "checklist",
+    "technician"
+   ],
+   "named_unknown": [
+    0,
+    0,
+    0,
+    0,
+    null
+   ],
+   "known_above_0.8": [
+    18,
+    17,
+    0,
+    null,
+    null
+   ]
+  },
+  {
+   "fault": "SEALED_PHASE",
+   "cases": 22,
+   "arms": [
+    "word",
+    "current",
+    "product",
+    "checklist",
+    "technician"
+   ],
+   "named_unknown": [
+    0,
+    0,
+    2,
+    1,
+    null
+   ],
+   "known_above_0.8": [
+    18,
+    20,
+    16,
+    null,
+    null
+   ]
+  },
+  {
+   "fault": "SEALED_SWITCH",
+   "cases": 0,
+   "arms": [
+    "word",
+    "current",
+    "product",
+    "checklist",
+    "technician"
+   ],
+   "named_unknown": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "known_above_0.8": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  }
+ ],
+ "run": {
+  "simulated": true,
+  "development_only": false,
+  "commit": "8c230606aff8501464cab9d0084afdec6c393159",
+  "tree": "clean",
+  "rule_committed": "2026-12-30T16:25:14+05:30",
+  "sha256": {
+   "rule": "bb25f43d9fa8c4e18475104dfce13bddd87a438242039d24e925a8c048b954fe",
+   "beliefs": "5e500fea0a04639e42e9f9cb0bb97584c7c878bf42fcd2e3dd69282ca9df96da",
+   "fixed_order": "299fc21d804b50fdea7c9b8341c2899de5a8cedcc992232fcc28cc5a1a01f23f",
+   "product": "102d2d579651ecb305427e308922c8604de0c0aa29d8fb6e83232499640df852",
+   "world": "ef3d066dca9fdba4e6c567acca9c136d8c247d6c7035718f739199ea3753e5fb",
+   "evaluation": "282489ec1c5ae8b3f09b4ceb9b3ee079b055837ec5afc898d25df89ccc0d4b3d"
+  },
+  "command": "uv run python tools/evaluate.py --seeds 1-500 --out results/",
+  "date": "2026-12-30T11:49:28+00:00",
+  "machine": "macOS-26.7.1-x86_64-i386-64bit-Mach-O, 16 threads, Python 3.13.16",
+  "seconds": 9244,
+  "bootstrap": {
+   "draws": 10000,
+   "seed": 20261230,
+   "over": "seeds, paired"
+  },
+  "seeds": "1-500",
+  "cpu_seconds": 50366,
+  "failed": 0,
+  "counts": [
+   {
+    "mix": "hardware",
+    "error": 0.0,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.0,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.1,
+    "arm": "checklist",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.1,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.1,
+    "arm": "product",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.1,
+    "arm": "technician",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.1,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.2,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.2,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.3,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "hardware",
+    "error": 0.3,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "mixed",
+    "error": 0.0,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.0,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.1,
+    "arm": "checklist",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.1,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.1,
+    "arm": "product",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.1,
+    "arm": "technician",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.1,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.2,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.2,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.3,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "mixed",
+    "error": 0.3,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "power",
+    "error": 0.0,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.0,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.1,
+    "arm": "checklist",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.1,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.1,
+    "arm": "product",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.1,
+    "arm": "technician",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.1,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.2,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.2,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.3,
+    "arm": "current",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   },
+   {
+    "mix": "power",
+    "error": 0.3,
+    "arm": "word",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   }
+  ]
+ }
+}
