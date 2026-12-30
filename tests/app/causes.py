@@ -27,13 +27,23 @@ class Room:
         self.code, self.tokens, self.state, self.truth, self.said = made["code"], made["tokens"], None, {}, {}
         world.post("/rooms", json={"code": self.code, "ingest_token": self.tokens["ingest"], "seed": seed,
                                    "speed": speed, "layout": made["layout"]}).raise_for_status()
-        for listen in (self._live, self._truth):
-            threading.Thread(target=listen, daemon=True).start()
+        self.over = False
+        self.ears = [threading.Thread(target=listen, daemon=True) for listen in (self._live, self._truth)]
+        for ear in self.ears:
+            ear.start()
+
+    def leave(self):
+        """Both streams end before the program does: a thread that still prints then makes Python abort."""
+        self.over = True
+        for ear in self.ears:
+            ear.join(30)  # a quiet stream says something every ten seconds
 
     def _states(self, client, path, **headers):
         with client.stream("GET", path, headers=headers, timeout=None) as r:
             r.raise_for_status()
             for text in r.iter_lines():
+                if self.over:
+                    return
                 if text.startswith("data: "):
                     yield json.loads(text[6:])
 
@@ -133,7 +143,11 @@ def main() -> None:
         found = {}
 
         def one(cause):
-            found[cause] = Room(http, world, cause, a.seed, a.speed).play()
+            room = Room(http, world, cause, a.seed, a.speed)
+            try:
+                found[cause] = room.play()
+            finally:
+                room.leave()
 
         games = [threading.Thread(target=one, args=(c,)) for c in a.only or CAUSES]
         for g in games:
