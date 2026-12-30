@@ -1,0 +1,82 @@
+{
+ "what": "Simulated batteries, real HTTP, one server process on this machine",
+ "batteries": 300000,
+ "stations": 10000,
+ "report_every_s": 60,
+ "reports_per_s": 5000,
+ "seconds": 300,
+ "sent": 1500000,
+ "accepted": 1500000,
+ "faults": 60,
+ "cases_seen": 60,
+ "cases_without_fault": 0,
+ "third_reading_to_open_case_s": {
+  "p50": 0.381,
+  "p95": 1.091,
+  "max": 1.868
+ },
+ "post_ms": {
+  "p50": 41,
+  "p95": 91,
+  "max": 906
+ },
+ "feeder_behind_s_max": {
+  "first_round": 0.45,
+  "later": 1.11
+ },
+ "server_cpu_share_of_one_core": 0.64,
+ "server_mb": 349,
+ "server_processes": 1,
+ "load_average_of_the_machine": {
+  "start": 19.6,
+  "max": 30.0
+ },
+ "brain": "stand-in",
+ "words": "stand-in",
+ "machine": "Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz, 16 threads, Darwin 25.6.0",
+ "python": "3.12.13",
+ "commit": "ebce4fd383f48865b1a48074b12043f28b0ef529",
+ "uncommitted_changes": false,
+ "command": "uv run python tests/app/load.py --out results/load.json",
+ "measured": "2026-12-30T00:57:33+00:00",
+ "earlier_runs": [
+  {
+   "what": "Simulated batteries, real HTTP, one server process on this machine",
+   "batteries": 300000,
+   "stations": 10000,
+   "report_every_s": 60,
+   "reports_per_s": 4991,
+   "seconds": 301,
+   "sent": 1500000,
+   "accepted": 1500000,
+   "faults": 60,
+   "cases_seen": 60,
+   "cases_without_fault": 0,
+   "third_reading_to_open_case_s": {
+    "p50": 0.384,
+    "p95": 1.889,
+    "max": 3.547
+   },
+   "post_ms": {
+    "p50": 62,
+    "p95": 122,
+    "max": 1152
+   },
+   "feeder_behind_s_max": {
+    "first_round": 0.52,
+    "later": 1.82
+   },
+   "server_cpu_share_of_one_core": 0.57,
+   "server_mb": 350,
+   "server_processes": 1,
+   "brain": "stand-in",
+   "machine": "Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz, 16 threads, Darwin 25.6.0",
+   "load_average_before": 12.4,
+   "python": "3.12.13",
+   "commit": "b562c9965ea32947d2a220e58e0634d93b143091",
+   "uncommitted_changes": false,
+   "command": "uv run python tests/app/load.py --out results/load.json",
+   "measured": "2026-12-30T00:36:17+00:00"
+  }
+ ]
+}
