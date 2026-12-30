@@ -39,7 +39,7 @@ from theek.brain import (
 )
 from theek.permit import HOT_C, Facts, refusal
 from theek.store import Store
-from theek.texts import PART_HI, Refused, trace
+from theek.texts import PART_HI, Refused, his_word, trace
 from theek.types import Choice, Claim, History, Line, Proof, Reading, Report, Station, Status, Step
 from theek.words import catalogue, say
 
@@ -890,7 +890,8 @@ class Engine:
         what = claim.kind if claim.kind != "answer" else about
         if claim.kind == "where":
             what = about or "shelf"
-        self._trace(case, "heard", "heard", replace(claim, value=about if claim.kind == "answer" else None), what=what)
+        claim = replace(claim, value=about if claim.kind == "answer" else None)
+        self._trace(case, "heard", "heard", claim, what=his_word(what))
 
     def _finish(self, case: Case) -> None:
         case.step, case.wake = None, True
@@ -941,7 +942,7 @@ class Engine:
             case.step = None
         elif case.step:
             self._ask_again(case, case.step)
-        self._trace(case, "heard", "heard", no, what="no")
+        self._trace(case, "heard", "heard", no, what=his_word("no"))
         self.changed = True
         self.store.commit()
 

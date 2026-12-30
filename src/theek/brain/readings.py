@@ -133,13 +133,11 @@ def proof(
 
 
 def _run(readings: list[Reading]) -> tuple[int, str]:
-    """Longest row of charging reports, or nothing if the battery has stopped again since."""
+    """Longest row of charging reports since the battery stopped last. A plug that flickers starts again."""
     best = now = 0
     for r in readings:
         now = now + 1 if r.status is Status.CHARGING else 0
-        best = max(best, now)
-    if readings[-1].status in LOW:
-        best = 0
+        best = 0 if r.status in LOW else max(best, now)
     return best, readings[-1].basis
 
 

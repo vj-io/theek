@@ -55,10 +55,19 @@ def test_current_alone_is_not_danger():
 
 @pytest.mark.parametrize("text,step", [
     ("बत्ती जल रही है", "LOOK_LAMP:4"), ("हाँ जल रही है", "LOOK_LIGHTS"), ("light jal rahi hai", "LOOK_LIGHTS"),
-    ("haan", "LOOK_LAMP:4"), ("the lamp is on", "LOOK_LAMP:4"),
+    ("haan", "LOOK_LAMP:4"), ("the lamp is on", "LOOK_LAMP:4"), ("chota wala lamp jal gaya", "LOOK_LAMP:4"),
+    ("haan light aa gayi", "LOOK_LIGHTS"), ("बत्ती आ गई", "LOOK_LIGHTS"),
 ])
 def test_a_lit_lamp_is_not_a_fire(text, step):
     assert kinds(text, step) == [("answer", "yes")]
+
+
+@pytest.mark.parametrize("step", ["LOOK_LAMP:4", "LOOK_LIGHTS"])
+def test_a_burnt_charger_is_not_a_lit_lamp(step):
+    """Hindi has one word for both. Without a word for the lamp it is a danger, and he is asked back by a tap."""
+    for text in ("charger jal gaya", "sab jal gaya", "switch jal gaya", "jal gaya", "charger jal raha hai",
+                 "चार्जर जल गया", "तीन नंबर चार्जर जल गया है", "चार्जर जल चुका है"):
+        assert kinds(text, step) == [("hazard", None)], text
 
 
 @pytest.mark.parametrize("text,step,value", [
