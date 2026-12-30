@@ -113,8 +113,11 @@ def test_code_that_changes_during_the_run_stops_it(ran, tmp_path, monkeypatch):
 
 
 def test_development_seeds_and_published_ones_do_not_mix(ran, tmp_path):
-    for seeds, more in ((NOW, ["--dev"]), ("100001-100002", []), ("100000-100001", []), ("5-4", [])):
-        with pytest.raises(SystemExit):
+    for seeds, more, why in (
+        (NOW, ["--dev"], "--dev is for"), ("100001-100002", [], "are for development"),
+        ("100000-100001", [], "are for development"), ("5-4", [], "needs a range"),
+    ):  # fmt: skip
+        with pytest.raises(SystemExit, match=why):
             start(tmp_path, seeds, *more)
     with pytest.raises(SystemExit, match="never writes to results"):
         start(evaluate.ROOT / "results/look", "100001-100002", "--dev")

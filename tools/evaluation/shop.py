@@ -301,6 +301,7 @@ class Shop:
     def finish(self, end: str, belief=None) -> None:
         self.end, self.ended, self.ended_dead, self.wanted = end, self.now, self.dead(), end == "person"
         if belief is not None:
+            self.note(belief)
             chances = dict(top(belief, 10**6))
             self.p, self.unknown = chances[self.brief], chances["UNKNOWN"]
             self.known = max(p for c, p in chances.items() if c != "UNKNOWN")

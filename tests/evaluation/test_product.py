@@ -49,7 +49,8 @@ def test_the_engine_hears_of_the_technician_and_goes_on(healthy):
     shop = run(healthy, "CHARGER_DEAD")
     assert shop.sent == shop.visits >= 1 and shop.end == "person"
     assert shop.closings == 1 and shop.steps[-1].split()[1] == "CLOSE" and not shop.dead()
-    assert shop.ended < shop.opened + 60 * float(shop.steps[-1].split()[0])  # the belief was final when he came
+    # the belief was final when he came, although the engine changed its mind after that
+    assert shop.notes[-1][0] <= shop.ended < shop.opened + 60 * float(shop.steps[-1].split()[0])
 
 
 def test_a_mistake_inside_the_engine_stops_the_run(healthy, monkeypatch):

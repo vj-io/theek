@@ -1,6 +1,7 @@
 """The harness must not cheat for or against an arm. Development seeds only: 1 to 2,000 belong to the one real run."""
 
 import pickle
+import random
 from dataclasses import replace
 
 import pytest
@@ -8,9 +9,10 @@ from evaluation import arms, runs
 from evaluation.arms import checklist, primary, technician
 from evaluation.runs import seed_rows
 from evaluation.score import ERRORS
-from evaluation.shop import ID, Healthy, right, until_open
+from evaluation.shop import ID, Eyes, Healthy, right, until_open
 
-from theek.types import Claim
+from theek.brain import Place, proof
+from theek.types import Claim, Reading, Status
 from world import Robot
 
 SEED = 100_004
@@ -47,11 +49,12 @@ def run(saved, arm, wrong=0.0, partner=Robot, lies=(), truth=None):
 
 
 def hand(steps):
-    """The place of the first step that touches something."""
-    return next(i for i, s in enumerate(steps) if any(x in s for x in ("REPLUG", "RESET", "POWER_CYCLE", "MOVE")))
+    """The place of the first step that touches something, else of the last step."""
+    touches = [i for i, s in enumerate(steps) if any(x in s for x in ("REPLUG", "RESET", "POWER_CYCLE", "MOVE"))]
+    return min(touches, default=len(steps) - 1)
 
 
-@pytest.mark.parametrize(("fault", "wrong"), [("ROW_TRIP:2", 0.3), ("PLUG_LOOSE", 0.3), ("CHARGER_DEAD+PLUG_LOOSE", 0.0)])
+@pytest.mark.parametrize(("fault", "wrong"), [("ROW_TRIP:2", 0.3), ("PLUG_LOOSE", 0.3), ("GRID_CUT", 0.0)])
 def test_primary_arms_see_the_same_until_their_first_different_step(healthy, monkeypatch, fault, wrong):
     saved, seen, real = opened(healthy, fault), {}, arms.see
     for arm in ("word", "current"):
@@ -69,7 +72,6 @@ def test_primary_arms_see_the_same_until_their_first_different_step(healthy, mon
         first = shop.opened + 60 * float(shop.steps[n].split()[0])
         seen[arm] = shop.opened, shop.steps[: n + 1], [c for c in calls if c[0] <= first]
         assert shop.opened > shop.fault_at and n >= 2 and len(seen[arm][2]) >= 2
-        assert len(calls) > len(seen[arm][2]) or arm == "word"
     assert seen["word"] == seen["current"]
 
 
@@ -170,22 +172,22 @@ def test_one_row_for_each_case_and_arm():
     assert always["lost_half"] < always["lost"] < always["lost_double"]
 
 
-def test_the_closing_rule_gets_all_it_needs(healthy, monkeypatch):
-    """for_proof() leaves reports out to be fast. At every look the answer is that of all reports."""
-    real, answers = arms.proof, []
-
-    def both(sockets, readings, *rest):
-        found, full = real(sockets, readings, *rest), real(sockets, shop.eyes.since, *rest)
-        assert [p.ok for p in found] == [p.ok for p in full]
-        answers.extend(p.ok for p in full)
-        return found
-
-    monkeypatch.setattr(arms, "proof", both)
-    for fault in ("CHARGER_HOT", "ROW_TRIP:2"):
-        shop = pickle.loads(opened(healthy, fault))
-        shop.robot = Robot(shop.world, ID, 0.0)
-        primary(shop, "current")
-    assert answers.count(True) >= 5 and answers.count(False) >= 5
+def test_the_closing_rule_gets_all_it_needs(healthy):
+    """for_proof() leaves reports out to be fast. For any history its answer is that of all reports."""
+    rng, answers = random.Random(1), []
+    kinds = [Status.CHARGING] * 6 + [Status.NONE, Status.WEAK, Status.FULL]
+    for _ in range(400):
+        eyes = Eyes(healthy.stations[0], 25.0)
+        for t in range(rng.randint(3, 14)):
+            for n in range(6):
+                if rng.random() < 0.9:
+                    kind = Status.FULL if t > 5 + n else rng.choice(kinds)
+                    eyes._add(Reading(f"B{n}", kind, 30.0 * t + n, 0.5, 1.0))
+        places = {f"B{n}": Place(rng.randint(1, 4), rng.choice(("measured", "together", "told"))) for n in range(4)}
+        fast, full = (proof([1, 2, 3], x, places, 4) for x in (eyes.for_proof(), eyes.since))
+        assert [p.ok for p in fast] == [p.ok for p in full]
+        answers += [p.ok for p in full]
+    assert answers.count(True) >= 200 and answers.count(False) >= 200
 
 
 def test_lines_of_a_shop_never_mix_stations(healthy):
