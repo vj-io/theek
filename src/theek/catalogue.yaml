@@ -45,7 +45,7 @@ steps:
                     say_en: "{breaker}: push its lever up, one time only.",
                     tap: [{id: done, hi: "हो गया", en: "Done"}, {id: cannot, hi: "मुझसे नहीं होगा", en: "I cannot"}]}
   SET_ASIDE:      {who: partner, minutes: 1.0, max_times: 1, touches: true, needs: [smell_heat_clear], forbidden_when: [hazard, hot_battery], evidence: current,
-                    say_hi: "{battery}: इसे निकालकर अलग रख दीजिए।",
+                    say_hi: "{battery}: इसे निकालकर एक तरफ़ रख दीजिए।",
                     say_en: "{battery}: take it out and keep it aside.",
                     tap: [{id: done, hi: "हो गया", en: "Done"}, {id: cannot, hi: "मुझसे नहीं होगा", en: "I cannot"}]}
   NEIGHBOURS:     {who: agent, minutes: 0.0, max_times: 99, touches: false, needs: [], forbidden_when: [], evidence: current,

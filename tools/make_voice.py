@@ -140,10 +140,15 @@ def score(said: str, heard: str, lang: str) -> float:
     return difflib.SequenceMatcher(None, norm(said, lang), norm(heard, lang), autojunk=False).ratio()
 
 
-def check(model: str) -> None:
+def passes(name: str, said: str, heard: str, lang: str) -> bool:
+    """The rule: similar enough, and a socket, battery or row label names its own number."""
+    return score(said, heard, lang) >= PASS and (not re.match(r"[sb]\d|row\d", name) or _same_number(name, heard))
+
+
+def check(model: str, langs: list[str]) -> None:
     from faster_whisper import WhisperModel
 
-    whisper = WhisperModel(model, device="cpu", compute_type="int8", local_files_only=True)
+    whisper = WhisperModel(model, device="cpu", compute_type="int8", local_files_only=True, cpu_threads=8)
     texts = json.loads((OUT / "manifest.json").read_text(encoding="utf-8"))
 
     def hear(audio: np.ndarray, lang: str) -> str:
@@ -151,26 +156,33 @@ def check(model: str) -> None:
         parts, _ = whisper.transcribe(audio, language=lang, beam_size=5, condition_on_previous_text=False)
         return "".join(p.text for p in parts).strip()
 
-    for lang in VOICES:
+    for lang in langs:
         heard = {name: hear(decode(OUT / lang / f"{name}.m4a", 16000), lang) for name in texts[lang]}
         labels = {n for n in heard if n in words._labels()}
-        bad = []
-        for name, said in texts[lang].items():
-            ratio = score(said, heard[name], lang)
-            # Numbers matter in labels, where they say which socket and which battery.
-            wrong_number = name in labels and re.match(r"[sb]\d|row\d", name) and not _same_number(name, heard[name])
-            if ratio < PASS or wrong_number:
-                bad.append((name, round(ratio, 2), said, heard[name]))
+        bad = [(n, round(score(t, heard[n], lang), 2), t, heard[n]) for n, t in texts[lang].items()
+               if not passes(n, t, heard[n], lang)]
         sentences = [n for n in texts[lang] if n not in labels]
         print(f"\n== {lang}, whisper {model}: {len(texts[lang]) - len(bad)}/{len(texts[lang])} clips come back "
               f"(sentences {len(sentences) - sum(b[0] in sentences for b in bad)}/{len(sentences)})")
         for row in bad:
             print("  ", *row, sep=" | ")
+        # A failed socket or battery label once more, as it is played: with a sentence after it.
+        numbered = [name for name, *_ in bad if re.match(r"[sb]\d", name)]
+        lost = []
+        for name in numbered:
+            after = "look_lamp" if name[0] == "s" else "where"
+            joined = hear(np.concatenate([decode(OUT / lang / f"{n}.m4a", 16000) for n in (name, after)]), lang)
+            if not _same_number(name, joined):
+                lost.append((name, texts[lang][name], joined))
+        back = len(numbered) - len(lost)
+        print(f"   in a sentence the number comes back for {back} of {len(numbered)} of those; not for:")
+        for row in lost:
+            print("  ", *row, sep=" | ")
         # Positive control: a clip checked against the next clip's text must fail.
         names = list(texts[lang])
         pairs = zip(names, names[1:] + names[:1], strict=True)
-        passes = [n for n, m in pairs if score(texts[lang][m], heard[n], lang) >= PASS]
-        print(f"   control: {len(passes)} of {len(names)} clips also pass against the wrong text {passes[:12]}")
+        fooled = [n for n, m in pairs if passes(m, texts[lang][m], heard[n], lang)]
+        print(f"   control: {len(fooled)} of {len(names)} clips also pass against the next clip's text {fooled}")
 
 
 def _same_number(name: str, heard: str) -> bool:
@@ -183,6 +195,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--measure", action="store_true")
+    ap.add_argument("--lang", choices=["hi", "en"], help="check one language only")
     ap.add_argument("--model", default="small", choices=["small", "base"])
     a = ap.parse_args()
-    check(a.model) if a.check else measure() if a.measure else render()
+    check(a.model, [a.lang] if a.lang else list(VOICES)) if a.check else measure() if a.measure else render()

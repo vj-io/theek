@@ -39,7 +39,7 @@ def test_only_the_three_word_columns_of_the_catalogue_changed():
 def test_say_joins_labels_and_sentence():
     said = words.say(Step("MOVE", ("B-0147", "4")))
     assert said.clips == ("b47", "s04", "move")
-    assert said.hi.startswith("बैटरी सैंतालीस, चार नंबर सॉकेट:")
+    assert said.hi.startswith("सैंतालीस नंबर बैटरी, चार नंबर वाला सॉकेट:")
     assert said.en.startswith("Battery 47, Socket 4:")
     assert words.say(Step("RESET", ("main",))).clips == ("main", "reset")
     assert words.say(Step("RESET", ("row", "2"))).clips == ("row2", "reset")
