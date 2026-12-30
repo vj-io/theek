@@ -75,6 +75,7 @@ Fields of a step in the catalogue: `id, who, minutes, max_times, touches, needs,
 
 ## 6. Case
 **Danger, heard or tapped.** A danger that is tapped, or measured as a hot battery, puts the case into `hazard`; only the control room lifts it. A danger that was only *heard* stops everything at once too, but speech is misheard, so the next step is `SMELL_HEAT` again (whatever `max_times` says) with the words that were heard. A tapped "no" goes on; a tapped "yes", or no answer for two minutes of station time, is `hazard`. No other step is sent in between.
+**Speech may raise a danger, it never clears one.** `SMELL_HEAT` is answered by tap only: when he says "no, nothing", the reply is the phrase `say_tap_please`, and the step stays open. Words about his body or the gear that the rules cannot read also count as a heard danger: asking back costs one tap.
 
 States: `working`, `waiting_power`, `waiting_technician`, `verifying`, `watching`, `closed`, `hazard`, `human`. A case enters `watching` only through the closing rule and becomes `closed` 48 hours of station time later.
 
@@ -91,7 +92,7 @@ Trace: `{n, ts, kind: "saw"|"asked"|"heard"|"measured"|"decided"|"refused"|"sent
 | `POST /rooms` | anyone, rate limited | Section 1 |
 | `GET /rooms/{code}/live` | any role | Server-sent events. Each message is the whole state this role may see, at most four a second, with `v` counting up |
 | `POST /rooms/{code}/partner/{station}/answer` `{step, tap}` | partner | Answer or "done" for the open step. For `WHERE`, `tap` is the socket number; for `SMELL_HEAT`, "yes" is a danger |
-| `POST /rooms/{code}/partner/{station}/say` `{text, lang}` | partner | Free words; returns `{understood: [Claim], reply_hi, reply_en}` |
+| `POST /rooms/{code}/partner/{station}/say` `{text, lang}` | partner | Free words; returns `{understood: [Claim], reply_hi, reply_en}`. The rules answer at once. If a language model is configured it hears every sentence too, may add a danger or an answer where the rules said `unknown`, and may never remove a danger |
 | `POST /rooms/{code}/partner/{station}/report` | partner | "Something is wrong", no details needed |
 | `POST /rooms/{code}/technician/{case}` `{event: "arrived"|"done"|"cannot"}` | technician | |
 | `POST /rooms/{code}/control/{case}` `{event: "take_over"|"hand_back"|"lift_hazard"|"retire_socket", socket?}` | control | |

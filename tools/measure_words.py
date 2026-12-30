@@ -1,6 +1,6 @@
-"""Score the speech rules on tests/utterances.yaml, a set written by someone who never saw the rules.
+"""Score the speech rules on sentences written by people who never saw the rules (docs/EVALUATION.md).
 
-    uv run python tools/measure_words.py [--show]      writes results/words.json
+    uv run python tools/measure_words.py tests/utterances.yaml results/words-practice.json [--show]
 
 A sentence counts as danger if any claim says so; otherwise the first claim counts. Right: kind, value, socket and
 battery agree. Unknown: the rules gave up, so the question is asked again with buttons. Wrong: anything else.
@@ -20,7 +20,6 @@ from theek.types import Claim, Step
 from theek.words import understand
 
 ROOT = Path(__file__).parents[1]
-DATA = ROOT / "tests/utterances.yaml"
 LANG = {"deva": "hi", "latin": "hi", "en": "en", "mix": "hi"}
 
 
@@ -44,11 +43,13 @@ def verdict(want: dict, got: Claim) -> str:
 
 
 def main() -> None:
-    show = argparse.ArgumentParser()
-    show.add_argument("--show", action="store_true")
-    a = show.parse_args()
+    p = argparse.ArgumentParser()
+    p.add_argument("sentences", type=Path)
+    p.add_argument("out", type=Path)
+    p.add_argument("--show", action="store_true", help="print every sentence that was not understood right")
+    a = p.parse_args()
     rows = []
-    for u in yaml.safe_load(DATA.read_text()):
+    for u in yaml.safe_load(a.sentences.read_text()):
         got = decisive(understand(u["text"], LANG[u["form"]], step(u["asked"])))
         rows.append(u | {"got": got, "verdict": verdict(u["want"], got)})
     danger = [r for r in rows if r["want"]["kind"] == "hazard"]
@@ -56,7 +57,7 @@ def main() -> None:
     by = {f: dict(Counter(r["verdict"] for r in rows if r["form"] == f)) for f in LANG}
     out = {
         "what": "speech rules on text written blind; typed sentences, not recorded speech",
-        "set_sha256": hashlib.sha256(DATA.read_bytes()).hexdigest(),
+        "set_sha256": hashlib.sha256(a.sentences.read_bytes()).hexdigest(),
         "rules_commit": subprocess.run(
             ["git", "log", "-1", "--format=%h", "--", "src/theek/words.py"], cwd=ROOT, capture_output=True, text=True
         ).stdout.strip(),
@@ -84,8 +85,7 @@ def main() -> None:
                     g.value,
                     g.socket,
                 )
-    (ROOT / "results").mkdir(exist_ok=True)
-    (ROOT / "results/words.json").write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
+    a.out.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
 
 
 if __name__ == "__main__":

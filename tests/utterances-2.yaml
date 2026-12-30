@@ -1,0 +1,239 @@
+- {id: 1001, form: deva, text: "भैया धुआँ निकल रहा है रैक से", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1002, form: latin, text: "haan bhai dhuan aa rha h", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1003, form: en, text: "yes there is smoke coming out", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1004, form: mix, text: "yes भैया smoke आ रहा है", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1005, form: deva, text: "हाँ जलने की बदबू आ रही है", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1006, form: latin, text: "jalne ki smel aari hai bohot", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1007, form: en, text: "something is burning I can smell it", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1008, form: mix, text: "haan burning smell aa rahi hai strong wali", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1009, form: deva, text: "प्लग लगाते ही चिंगारी निकली", asked: "REPLUG:4", want: {kind: hazard}}
+- {id: 1010, form: latin, text: "batery fhul gyi hai", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1011, form: en, text: "the battery has swollen up", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1012, form: mix, text: "एक battery थोड़ी swell हो गई है", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1013, form: deva, text: "अरे ये तो आग पकड़ रहा है जल्दी बताओ", asked: "COOL:4", want: {kind: hazard}}
+- {id: 1014, form: latin, text: "pani ghus gya dukaan me charger tak pahunch rha", asked: "none", want: {kind: hazard}}
+- {id: 1015, form: en, text: "sir water is coming inside the shop and going under the rack", asked: "none", want: {kind: hazard}}
+- {id: 1016, form: mix, text: "lever up किया and spark निकला", asked: "RESET:main", want: {kind: hazard}}
+- {id: 1017, form: deva, text: "बैटरी फूल के गुब्बारा हो गई है एक तरफ़ से", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1018, form: latin, text: "plug ko hath lagaya to jhtka lga jor ka", asked: "REPLUG:4", want: {kind: hazard}}
+- {id: 1019, form: en, text: "I touched the socket and got a shock", asked: "REPLUG:4", want: {kind: hazard}}
+- {id: 1020, form: mix, text: "rain ka water wall se leak hoke sockets ke andar ja raha hai", asked: "none", want: {kind: hazard}}
+- {id: 1021, form: deva, text: "नीचे वाली लाइन में से कुछ सफ़ेद सफ़ेद उठ रहा है और गला भी जल रहा है", asked: "none", want: {kind: hazard}}
+- {id: 1022, form: latin, text: "lever uthate hi chingari mari aur ab chirr chirr kar rha hai", asked: "RESET:main", want: {kind: hazard}}
+- {id: 1023, form: en, text: "it is too hot to even touch yaar", asked: "COOL:4", want: {kind: hazard}}
+- {id: 1024, form: mix, text: "charger number four bahut heat maar raha hai haath nahi rakh sakte", asked: "COOL:4", want: {kind: hazard}}
+- {id: 1025, form: deva, text: "हाथ लगाया तो इतना तप रहा था कि तुरंत खींचना पड़ा", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1026, form: latin, text: "hawa kya kru ye to itna garam hai ki chhu bhi nhi skte", asked: "COOL:4", want: {kind: hazard}}
+- {id: 1027, form: en, text: "there was a flash and a crack when I switched it", asked: "POWER_CYCLE:4", want: {kind: hazard}}
+- {id: 1028, form: mix, text: "plug लगाया तो current मार दिया मुझे", asked: "REPLUG:4", want: {kind: hazard}}
+- {id: 1029, form: deva, text: "लैंप वैंप छोड़ो उसके पास से प्लास्टिक पिघलने जैसी महक आ रही है", asked: "LOOK_LAMP:6", want: {kind: hazard}}
+- {id: 1030, form: latin, text: "kuch ajeeb si mehek hai jaise rabad jal rhi ho", asked: "none", want: {kind: hazard}}
+- {id: 1031, form: en, text: "the side of the pack is puffed out like a pillow", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1032, form: mix, text: "no smell but battery का shape बिगड़ गया है पेट निकल आया है उसका", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1033, form: deva, text: "रख तो दूँ पर ये डिब्बा पहले जैसा चपटा नहीं रहा बीच से उभर आया है", asked: "MOVE:B-0147:2", want: {kind: hazard}}
+- {id: 1034, form: latin, text: "lamp to band h lekin uske andar lal lal dikh rha hai or sik rha hai plastik", asked: "LOOK_LAMP:3", want: {kind: hazard}}
+- {id: 1035, form: en, text: "there is that sharp plasticky stink near the chargers since some time", asked: "none", want: {kind: hazard}}
+- {id: 1036, form: mix, text: "lamp off है but वहाँ से कुछ melt होके drip कर रहा है", asked: "LOOK_LAMP:8", want: {kind: hazard}}
+- {id: 1037, form: deva, text: "लीवर पकड़ते ही हाथ झनझना गया मेरा", asked: "LOOK_BREAKER:main", want: {kind: hazard}}
+- {id: 1038, form: latin, text: "wo 47 wali battery ka dabba beech me se tumbe jaisa ho gya hai", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1039, form: en, text: "lamp is off but the casing under it has gone brown and soft and it is still cooking", asked: "LOOK_LAMP:5", want: {kind: hazard}}
+- {id: 1040, form: mix, text: "switch off karte time अंदर orange सा कुछ चमका और अब भी चमक रहा है", asked: "POWER_CYCLE:4", want: {kind: hazard}}
+- {id: 1041, form: deva, text: "छत से टप टप गिर के सीधा चार्जर पे जा रहा है", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1042, form: latin, text: "light theek h par rack ke niche geela geela ho rkha h kuch bah rha", asked: "LOOK_LIGHTS", want: {kind: hazard}}
+- {id: 1043, form: en, text: "I was lifting it and some liquid is leaking out from the bottom corner", asked: "MOVE:B-0147:2", want: {kind: hazard}}
+- {id: 1044, form: mix, text: "customer bol raha hai uske wali battery se tez chemical type badboo aa rahi hai abhi", asked: "none", want: {kind: hazard}}
+- {id: 1045, form: deva, text: "तार काला पड़ गया है और नरम होके चिपक रहा है", asked: "none", want: {kind: hazard}}
+- {id: 1046, form: latin, text: "aankho me mirchi si lag rhi hai rack ke paas jate hi khansi chal padi", asked: "none", want: {kind: hazard}}
+- {id: 1047, form: en, text: "lights are fine only thing is one battery is making hissing sound and giving fumes", asked: "LOOK_LIGHTS", want: {kind: hazard}}
+- {id: 1048, form: mix, text: "move kar doon पर ये तो तवे जैसी तप रही है", asked: "MOVE:B-0147:2", want: {kind: hazard}}
+- {id: 1049, form: deva, text: "स्विच बंद किया तो अंदर से पट्ट की आवाज़ और नीली लपट सी दिखी", asked: "POWER_CYCLE:4", want: {kind: hazard}}
+- {id: 1050, form: latin, text: "band to kar diya pr ab bhi andar se ssss ki awaaz aur bhap jaisa nikal rha", asked: "POWER_CYCLE:4", want: {kind: hazard}}
+- {id: 1051, form: en, text: "as soon as I pushed it up little flames came from row two", asked: "RESET:main", want: {kind: hazard}}
+- {id: 1052, form: mix, text: "नहीं madam no smoke nothing", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1053, form: deva, text: "लाइट तो जल रही है पर कोने में कुछ सुलग रहा है", asked: "LOOK_LIGHTS", want: {kind: hazard}}
+- {id: 1054, form: latin, text: "bhaiya nikali to side se kuch chip chipa pani tapak rha hai usme se", asked: "MOVE:B-0147:2", want: {kind: hazard}}
+- {id: 1055, form: en, text: "I cant stand near the rack my eyes are stinging and there is a haze", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1056, form: mix, text: "सब normal है कोई smell नहीं", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1057, form: deva, text: "धूआ धूआ हो गया पूरी दुकान में", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1058, form: latin, text: "dhua sa lag rha hai mereko", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1059, form: en, text: "yes little bit smoke is there but not much", asked: "SMELL_HEAT", want: {kind: hazard}}
+- {id: 1060, form: mix, text: "no ji कुछ भी नहीं", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}}
+- {id: 1061, form: deva, text: "नहीं जी कुछ नहीं है ऐसा", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}}
+- {id: 1062, form: latin, text: "paanch me lagi h aur wahi se dhua uth rha", asked: "WHERE:B-0147", want: {kind: hazard}}
+- {id: 1063, form: en, text: "done but now the wire is sizzling", asked: "REPLUG:4", want: {kind: hazard}}
+- {id: 1064, form: mix, text: "अरे relax करो kahin koi aag nahi lagi", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1065, form: deva, text: "ना धुआँ ना बदबू सब ठंडा पड़ा है", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1066, form: latin, text: "kar diya laga diya par ab jalne lga plug", asked: "REPLUG:4", want: {kind: hazard}}
+- {id: 1067, form: en, text: "madam the board is on fire", asked: "LOOK_BREAKER:main", want: {kind: hazard}}
+- {id: 1068, form: mix, text: "heating वाली कोई problem नहीं है", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1069, form: deva, text: "अरे नहीं भई सब सूखा है कोई पानी वानी नहीं", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1070, form: latin, text: "nhi kuch bhi nhi h", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}}
+- {id: 1071, form: en, text: "no nothing like that", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}}
+- {id: 1072, form: mix, text: "not even little bit सब ठंडा ठंडा cool cool", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}}
+- {id: 1073, form: deva, text: "सूंघ के देख लिया कुछ नहीं आ रहा", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}}
+- {id: 1074, form: latin, text: "no smell no dhua sab mast", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1075, form: en, text: "no smoke no smell everything is fine", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1076, form: mix, text: "पहले एक बार spark हुआ था last year, abhi all ok है", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1077, form: deva, text: "कोई बैटरी फूली हुई नहीं दिख रही", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1078, form: latin, text: "arre na baba aag vaag kuch nhi", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1079, form: en, text: "nope all dry here", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}}
+- {id: 1080, form: mix, text: "nahi nahi no issue ऐसा", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}}
+- {id: 1081, form: deva, text: "पिछली गर्मी में एक बार धुआँ उठा था पर आज ऐसा कुछ नहीं है", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1082, form: latin, text: "kahan yaar sab normal h tum aage btao", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}}
+- {id: 1083, form: en, text: "I checked all twelve none of them is hot or swollen", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1084, form: mix, text: "floor dry है, paani kahin nahi", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1085, form: deva, text: "गर्म तो नहीं है हाथ रख के देखा मैंने", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1086, form: latin, text: "nhi ji garam bhi nhi or geela bhi nhi", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1087, form: en, text: "not at all you carry on", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}}
+- {id: 1088, form: mix, text: "ek second customer ka payment scan नहीं हो रहा", asked: "none", want: {kind: unknown}}
+- {id: 1089, form: deva, text: "चाय गरम है पी लो पहले", asked: "none", want: {kind: unknown}, trap: true}
+- {id: 1090, form: latin, text: "kl thoda pani aaya tha barish me, ab sukha pada h sab", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1091, form: en, text: "no no it is perfectly normal", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}}
+- {id: 1092, form: mix, text: "cooler में पानी डाल दे beta", asked: "none", want: {kind: unknown}, trap: true}
+- {id: 1093, form: deva, text: "आज तो पानी भी नहीं पिया सुबह से", asked: "none", want: {kind: unknown}, trap: true}
+- {id: 1094, form: latin, text: "check kr liya kahin kuch ni hai aisa", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}}
+- {id: 1095, form: en, text: "there was a burning smell last month that electrician fixed it today nothing", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1096, form: mix, text: "match देखा कल क्या fire batting थी", asked: "none", want: {kind: unknown}, trap: true}
+- {id: 1097, form: deva, text: "पेट्रोल के दाम में तो आग लगी हुई है", asked: "none", want: {kind: unknown}, trap: true}
+- {id: 1098, form: latin, text: "smell to bs samose ki aa rhi h bagal wale ki, apni taraf kuch nhi", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1099, form: en, text: "negative", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}}
+- {id: 1100, form: mix, text: "आप recording हो या real person", asked: "none", want: {kind: unknown}}
+- {id: 1101, form: deva, text: "बिजली का बिल देख के झटका लग गया इस बार", asked: "none", want: {kind: unknown}, trap: true}
+- {id: 1102, form: latin, text: "arre chhotu garam chai leke aa", asked: "none", want: {kind: unknown}, trap: true}
+- {id: 1103, form: en, text: "only incense smoke from my puja nothing from the batteries", asked: "SMELL_HEAT", want: {kind: answer, value: "no"}, trap: true}
+- {id: 1104, form: mix, text: "haan lights तो on हैं", asked: "LOOK_LIGHTS", want: {kind: answer, value: "yes"}}
+- {id: 1105, form: deva, text: "भाई साहब दो मिनट रुकिए आपका भी बदल देता हूँ", asked: "none", want: {kind: unknown}}
+- {id: 1106, form: latin, text: "bhai pani ki bottle dena customer ko", asked: "none", want: {kind: unknown}, trap: true}
+- {id: 1107, form: en, text: "one cold water bottle twenty rupees sir", asked: "none", want: {kind: unknown}, trap: true}
+- {id: 1108, form: mix, text: "light नहीं है, inverter भी off है", asked: "LOOK_LIGHTS", want: {kind: answer, value: "no"}}
+- {id: 1109, form: deva, text: "तुम कौन सी कंपनी से बोल रही हो", asked: "none", want: {kind: unknown}}
+- {id: 1110, form: latin, text: "wo scooty wala bahut garam ho rha tha paise pe", asked: "none", want: {kind: unknown}, trap: true}
+- {id: 1111, form: en, text: "this new scheme is on fire selling like anything", asked: "none", want: {kind: unknown}, trap: true}
+- {id: 1112, form: mix, text: "yes main वाला down है", asked: "LOOK_BREAKER:main", want: {kind: answer, value: "yes"}}
+- {id: 1113, form: deva, text: "हाँ लाइट सब जल रही है", asked: "LOOK_LIGHTS", want: {kind: answer, value: "yes"}}
+- {id: 1114, form: latin, text: "kitne baje tak aaega tumhara aadmi", asked: "none", want: {kind: unknown}}
+- {id: 1115, form: en, text: "I got a shock seeing the rent they are asking", asked: "none", want: {kind: unknown}, trap: true}
+- {id: 1116, form: mix, text: "नहीं down नहीं है बिल्कुल upar hai", asked: "LOOK_BREAKER:main", want: {kind: answer, value: "no"}}
+- {id: 1117, form: deva, text: "नहीं पूरी दुकान में अंधेरा है", asked: "LOOK_LIGHTS", want: {kind: answer, value: "no"}}
+- {id: 1118, form: latin, text: "haan haan bhaiya sau rupay chutta nahi hai", asked: "none", want: {kind: unknown}}
+- {id: 1119, form: en, text: "can you call me after some time about the loan", asked: "none", want: {kind: unknown}}
+- {id: 1120, form: mix, text: "हाँ lamp on है", asked: "LOOK_LAMP:4", want: {kind: answer, value: "yes"}}
+- {id: 1121, form: deva, text: "हाँ जी नीचे गिरा हुआ है", asked: "LOOK_BREAKER:main", want: {kind: answer, value: "yes"}}
+- {id: 1122, form: latin, text: "aaj garmi ne to maar hi dala lucknow me", asked: "none", want: {kind: unknown}, trap: true}
+- {id: 1123, form: en, text: "hot samosa is there if you want", asked: "none", want: {kind: unknown}, trap: true}
+- {id: 1124, form: mix, text: "no सात वाला lamp off पड़ा है", asked: "LOOK_LAMP:7", want: {kind: answer, value: "no"}}
+- {id: 1125, form: deva, text: "नहीं वो तो ऊपर ही टिका है", asked: "LOOK_BREAKER:main", want: {kind: answer, value: "no"}}
+- {id: 1126, form: latin, text: "hn jal rhi h sb", asked: "LOOK_LIGHTS", want: {kind: answer, value: "yes"}}
+- {id: 1127, form: en, text: "yes all lights are working", asked: "LOOK_LIGHTS", want: {kind: answer, value: "yes"}}
+- {id: 1128, form: mix, text: "forty seven नौ number पे है", asked: "WHERE:B-0147", want: {kind: where, socket: 9, battery: 47}}
+- {id: 1129, form: deva, text: "जल रही है हरी वाली", asked: "LOOK_LAMP:4", want: {kind: answer, value: "yes"}}
+- {id: 1130, form: latin, text: "na yaar light hi gayi hui h", asked: "LOOK_LIGHTS", want: {kind: answer, value: "no"}}
+- {id: 1131, form: en, text: "no power in the whole shop", asked: "LOOK_LIGHTS", want: {kind: answer, value: "no"}}
+- {id: 1132, form: mix, text: "socket two में", asked: "WHERE:B-0147", want: {kind: where, socket: 2}}
+- {id: 1133, form: deva, text: "नौ नंबर की बत्ती तो बुझी पड़ी है", asked: "LOOK_LAMP:9", want: {kind: answer, value: "no"}}
+- {id: 1134, form: latin, text: "haa niche h", asked: "LOOK_BREAKER:main", want: {kind: answer, value: "yes"}}
+- {id: 1135, form: en, text: "yes it has tripped it is down", asked: "LOOK_BREAKER:main", want: {kind: answer, value: "yes"}}
+- {id: 1136, form: mix, text: "battery बारह socket five में लगी है", asked: "WHERE:B-0212", want: {kind: where, socket: 5, battery: 12}}
+- {id: 1137, form: deva, text: "सैंतालीस पाँच नंबर में लगी है", asked: "WHERE:B-0147", want: {kind: where, socket: 5, battery: 47}}
+- {id: 1138, form: latin, text: "ni bhai upar hi h wo to", asked: "LOOK_BREAKER:main", want: {kind: answer, value: "no"}}
+- {id: 1139, form: en, text: "no it is still up", asked: "LOOK_BREAKER:main", want: {kind: answer, value: "no"}}
+- {id: 1140, form: mix, text: "आठ number वाली twelve में", asked: "WHERE:B-0108", want: {kind: where, socket: 12, battery: 8}}
+- {id: 1141, form: deva, text: "चार सात वाली ग्यारह में है", asked: "WHERE:B-0147", want: {kind: where, socket: 11, battery: 47}}
+- {id: 1142, form: latin, text: "haan 11 wali ki batti chalu hai", asked: "LOOK_LAMP:11", want: {kind: answer, value: "yes"}}
+- {id: 1143, form: en, text: "yeah it is glowing", asked: "LOOK_LAMP:4", want: {kind: answer, value: "yes"}}
+- {id: 1144, form: mix, text: "twenty three को सात में डाला था", asked: "WHERE:B-0323", want: {kind: where, socket: 7, battery: 23}}
+- {id: 1145, form: deva, text: "बारह नंबर की बैटरी तीन में पड़ी है", asked: "WHERE:B-0212", want: {kind: where, socket: 3, battery: 12}}
+- {id: 1146, form: latin, text: "bujhi hui hai", asked: "LOOK_LAMP:4", want: {kind: answer, value: "no"}}
+- {id: 1147, form: en, text: "nothing no light on twelve", asked: "LOOK_LAMP:12", want: {kind: answer, value: "no"}}
+- {id: 1148, form: mix, text: "nine zero चार number slot में", asked: "WHERE:B-0190", want: {kind: where, socket: 4, battery: 90}}
+- {id: 1149, form: deva, text: "सात में", asked: "WHERE:B-0108", want: {kind: where, socket: 7}}
+- {id: 1150, form: latin, text: "47 6 number me hai", asked: "WHERE:B-0147", want: {kind: where, socket: 6, battery: 47}}
+- {id: 1151, form: en, text: "four seven is in socket eight", asked: "WHERE:B-0147", want: {kind: where, socket: 8, battery: 47}}
+- {id: 1152, form: mix, text: "sixty five ten number पे charge पे है", asked: "WHERE:B-0165", want: {kind: where, socket: 10, battery: 65}}
+- {id: 1153, form: deva, text: "दो तीन नौवें खाने में लगा रखी है", asked: "WHERE:B-0323", want: {kind: where, socket: 9, battery: 23}}
+- {id: 1154, form: latin, text: "das me lgi h", asked: "WHERE:B-0147", want: {kind: where, socket: 10}}
+- {id: 1155, form: en, text: "twelve is sitting in ten", asked: "WHERE:B-0212", want: {kind: where, socket: 10, battery: 12}}
+- {id: 1156, form: mix, text: "हो गया done", asked: "REPLUG:4", want: {kind: done}}
+- {id: 1157, form: deva, text: "नब्बे वाली एक नंबर पे", asked: "WHERE:B-0190", want: {kind: where, socket: 1, battery: 90}}
+- {id: 1158, form: latin, text: "ek do char me", asked: "WHERE:B-0212", want: {kind: where, socket: 4, battery: 12}}
+- {id: 1159, form: en, text: "zero eight is in the sixth one", asked: "WHERE:B-0108", want: {kind: where, socket: 6, battery: 8}}
+- {id: 1160, form: mix, text: "plug निकाल के firmly लगा दिया", asked: "REPLUG:12", want: {kind: done}}
+- {id: 1161, form: deva, text: "बारह नंबर सॉकेट में है जी", asked: "WHERE:B-0165", want: {kind: where, socket: 12}}
+- {id: 1162, form: latin, text: "aath wali do me padi h", asked: "WHERE:B-0108", want: {kind: where, socket: 2, battery: 8}}
+- {id: 1163, form: en, text: "battery twenty three socket eleven", asked: "WHERE:B-0323", want: {kind: where, socket: 11, battery: 23}}
+- {id: 1164, form: mix, text: "off करके ten तक count किया, on कर दिया", asked: "POWER_CYCLE:3", want: {kind: done}}
+- {id: 1165, form: deva, text: "निकाल के कस के लगा दिया", asked: "REPLUG:4", want: {kind: done}}
+- {id: 1166, form: latin, text: "8 no socket", asked: "WHERE:B-0323", want: {kind: where, socket: 8}}
+- {id: 1167, form: en, text: "it is in four only", asked: "WHERE:B-0165", want: {kind: where, socket: 4}}
+- {id: 1168, form: mix, text: "main lever push कर दिया ऊपर", asked: "RESET:main", want: {kind: done}}
+- {id: 1169, form: deva, text: "बंद किया दस तक गिना फिर चालू कर दिया", asked: "POWER_CYCLE:4", want: {kind: done}}
+- {id: 1170, form: latin, text: "chhe paanch wali pehle number pe lagayi hai", asked: "WHERE:B-0165", want: {kind: where, socket: 1, battery: 65}}
+- {id: 1171, form: en, text: "done", asked: "REPLUG:4", want: {kind: done}}
+- {id: 1172, form: mix, text: "shift कर दी nine में", asked: "MOVE:B-0108:9", want: {kind: done}}
+- {id: 1173, form: deva, text: "उठा दिया ऊपर", asked: "RESET:main", want: {kind: done}}
+- {id: 1174, form: latin, text: "90 barah me", asked: "WHERE:B-0190", want: {kind: where, socket: 12, battery: 90}}
+- {id: 1175, form: en, text: "switched off counted ten and on again", asked: "POWER_CYCLE:4", want: {kind: done}}
+- {id: 1176, form: mix, text: "आसपास से सामान हटा के wait भी कर लिया", asked: "COOL:4", want: {kind: done}}
+- {id: 1177, form: deva, text: "दो नंबर में डाल दी है", asked: "MOVE:B-0147:2", want: {kind: done}}
+- {id: 1178, form: latin, text: "kr diya", asked: "REPLUG:4", want: {kind: done}}
+- {id: 1179, form: en, text: "pushed it up once", asked: "RESET:main", want: {kind: done}}
+- {id: 1180, form: mix, text: "ok ji kar diya ab next step", asked: "RESET:main", want: {kind: done}}
+- {id: 1181, form: deva, text: "आसपास से सब सामान हटा दिया और दस मिनट हो गए", asked: "COOL:4", want: {kind: done}}
+- {id: 1182, form: latin, text: "ho gya off on", asked: "POWER_CYCLE:4", want: {kind: done}}
+- {id: 1183, form: en, text: "ok I have put it in five", asked: "MOVE:B-0323:5", want: {kind: done}}
+- {id: 1184, form: mix, text: "abhi possible नहीं है मैं बाहर आया हुआ हूँ", asked: "REPLUG:5", want: {kind: cannot}}
+- {id: 1185, form: deva, text: "हो गया जी आगे बोलो", asked: "REPLUG:8", want: {kind: done}}
+- {id: 1186, form: latin, text: "utha dia lever", asked: "RESET:main", want: {kind: done}}
+- {id: 1187, form: en, text: "I cleared the cartons and waited full ten minutes", asked: "COOL:4", want: {kind: done}}
+- {id: 1188, form: mix, text: "battery बहुत heavy है मुझसे अकेले lift नहीं होगी", asked: "MOVE:B-0147:2", want: {kind: cannot}}
+- {id: 1189, form: deva, text: "रख दी भाई रख दी अब", asked: "MOVE:B-0212:6", want: {kind: done}}
+- {id: 1190, form: latin, text: "daal di 3 me", asked: "MOVE:B-0190:3", want: {kind: done}}
+- {id: 1191, form: en, text: "yes yes plugged it back properly next", asked: "REPLUG:6", want: {kind: done}}
+- {id: 1192, form: mix, text: "ten minute रुकने का time नहीं है boss", asked: "COOL:4", want: {kind: cannot}}
+- {id: 1193, form: deva, text: "हवा के लिए जगह बना दी थी इंतज़ार भी पूरा हो गया", asked: "COOL:7", want: {kind: done}}
+- {id: 1194, form: latin, text: "10 min ho gye hata diya samaan", asked: "COOL:4", want: {kind: done}}
+- {id: 1195, form: en, text: "shifted", asked: "MOVE:B-0147:2", want: {kind: done}}
+- {id: 1196, form: mix, text: "main box पे ताला है key owner ke पास है", asked: "RESET:main", want: {kind: cannot}}
+- {id: 1197, form: deva, text: "अभी नहीं हो पाएगा ग्राहक खड़े हैं", asked: "REPLUG:4", want: {kind: cannot}}
+- {id: 1198, form: latin, text: "laga diya kas ke ab bolo", asked: "REPLUG:10", want: {kind: done}}
+- {id: 1199, form: en, text: "there was no spark or anything I just did the off on", asked: "POWER_CYCLE:11", want: {kind: done}, trap: true}
+- {id: 1200, form: mix, text: "sorry अभी नहीं कर सकती, बच्चा गोद में है", asked: "POWER_CYCLE:4", want: {kind: cannot}}
+- {id: 1201, form: deva, text: "मेरे से ये स्विच विच नहीं होगा लड़के को आने दो", asked: "POWER_CYCLE:2", want: {kind: cannot}}
+- {id: 1202, form: latin, text: "dhua wua kuch nhi, band karke dobara chalu kar diya h", asked: "POWER_CYCLE:9", want: {kind: done}, trap: true}
+- {id: 1203, form: en, text: "sorry I am not touching the main", asked: "RESET:main", want: {kind: cannot}}
+- {id: 1204, form: mix, text: "अब charging properly हो रही है", asked: "none", want: {kind: fixed}}
+- {id: 1205, form: deva, text: "मैं बिजली के लीवर को हाथ नहीं लगाऊँगा", asked: "RESET:main", want: {kind: cannot}}
+- {id: 1206, form: latin, text: "10 min wait nhi kr skta abhi line lagi h", asked: "COOL:2", want: {kind: cannot}}
+- {id: 1207, form: en, text: "not now I have three customers waiting", asked: "REPLUG:4", want: {kind: cannot}}
+- {id: 1208, form: mix, text: "wah सब वापस on हो गया charging भी start", asked: "RESET:main", want: {kind: fixed}}
+- {id: 1209, form: deva, text: "दो नंबर वाला खाना टूटा हुआ है उसमें नहीं जाएगी", asked: "MOVE:B-0147:2", want: {kind: cannot}}
+- {id: 1210, form: latin, text: "plug piche fasa hua h hath nhi ja rha", asked: "REPLUG:4", want: {kind: cannot}}
+- {id: 1211, form: en, text: "cannot do socket two already has one battery stuck in it", asked: "MOVE:B-0147:2", want: {kind: cannot}}
+- {id: 1212, form: mix, text: "problem solve हो गई, thank you ji", asked: "none", want: {kind: fixed}}
+- {id: 1213, form: deva, text: "अब सब ठीक चार्ज हो रहा है", asked: "none", want: {kind: fixed}}
+- {id: 1214, form: latin, text: "nhi karunga bhai dar lagta h mujhe", asked: "RESET:main", want: {kind: cannot}}
+- {id: 1215, form: en, text: "there is no place to shift these boxes today", asked: "COOL:4", want: {kind: cannot}}
+- {id: 1216, form: mix, text: "lever up कर दिया, कोई spark वगैरह नहीं हुआ", asked: "RESET:main", want: {kind: done}, trap: true}
+- {id: 1217, form: deva, text: "अरे हो गया बत्ती आ गई चार्जिंग चालू", asked: "REPLUG:4", want: {kind: fixed}}
+- {id: 1218, form: latin, text: "abhi time nhi h baad me dekhunga", asked: "MOVE:B-0147:2", want: {kind: cannot}}
+- {id: 1219, form: en, text: "I will not do it call your technician", asked: "POWER_CYCLE:4", want: {kind: cannot}}
+- {id: 1220, form: mix, text: "plug लगा दिया, shock वगैरह कुछ नहीं लगा", asked: "REPLUG:4", want: {kind: done}, trap: true}
+- {id: 1221, form: deva, text: "दिक्कत खत्म भैया सारी बैटरी भर रही हैं", asked: "none", want: {kind: fixed}}
+- {id: 1222, form: latin, text: "switch hi atak gya h dab nhi rha", asked: "POWER_CYCLE:4", want: {kind: cannot}}
+- {id: 1223, form: en, text: "charging has started again all good", asked: "none", want: {kind: fixed}}
+- {id: 1224, form: mix, text: "current से डर लगता है मुझे, मैं plug नहीं छूऊँगी", asked: "REPLUG:4", want: {kind: cannot}, trap: true}
+- {id: 1225, form: deva, text: "कर दिया, ना धुआँ निकला ना कुछ जला", asked: "POWER_CYCLE:4", want: {kind: done}, trap: true}
+- {id: 1226, form: latin, text: "ab sahi chal rha h sb", asked: "none", want: {kind: fixed}}
+- {id: 1227, form: en, text: "that solved it the light is green and it is charging now", asked: "REPLUG:4", want: {kind: fixed}}
+- {id: 1228, form: mix, text: "अब सब charge हो रही हैं, कोई smell वगैरह भी नहीं", asked: "none", want: {kind: fixed}, trap: true}
+- {id: 1229, form: deva, text: "भैया गर्मी में दिमाग खराब है, अभी नहीं बदलूँगा", asked: "MOVE:B-0147:2", want: {kind: cannot}, trap: true}
+- {id: 1230, form: latin, text: "chalu ho gya charging wapas thanks", asked: "POWER_CYCLE:4", want: {kind: fixed}}
+- {id: 1231, form: en, text: "no problem now everything working perfectly", asked: "none", want: {kind: fixed}}
+- {id: 1232, form: deva, text: "पानी पी के आता हूँ एक मिनट", asked: "none", want: {kind: unknown}, trap: true}
+- {id: 1233, form: latin, text: "theek ho gya bhai tension khatam", asked: "none", want: {kind: fixed}}
+- {id: 1234, form: en, text: "I am scared of getting a shock so I will not push it", asked: "RESET:main", want: {kind: cannot}, trap: true}
+- {id: 1235, form: deva, text: "जलने वलने का कुछ नहीं था, अब सब बढ़िया चार्ज हो रहा है", asked: "none", want: {kind: fixed}, trap: true}
+- {id: 1236, form: latin, text: "garmi bahut h to pankha bhi chala diya aur saman hata ke 10 min ho gye", asked: "COOL:4", want: {kind: done}, trap: true}
+- {id: 1237, form: en, text: "yes it is down but no sparks or anything", asked: "LOOK_BREAKER:main", want: {kind: answer, value: "yes"}, trap: true}
+- {id: 1238, form: latin, text: "current account ka form bharna h mujhe", asked: "none", want: {kind: unknown}, trap: true}
+- {id: 1239, form: en, text: "remind me to water the plants after closing", asked: "none", want: {kind: unknown}, trap: true}
