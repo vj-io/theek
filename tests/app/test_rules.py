@@ -70,7 +70,7 @@ def test_2_no_request_of_any_role_moves_a_case_to_watching_or_closed(service):
     http, app = service
     table = Table(http, app).broken()
     case, station = table.case, table.station
-    asked = 0
+    taken = set()
     for _ in range(3):
         step = case.step.id if case.step else "x"
         requests = [(f"partner/{station}/answer", {"step": s, "tap": t}) for s, t in itertools.product(
@@ -79,15 +79,17 @@ def test_2_no_request_of_any_role_moves_a_case_to_watching_or_closed(service):
         requests += [(f"partner/{station}/report", None)]
         requests += [(f"technician/{case.id}", {"event": e}) for e in ["arrived", "done", "cannot", "closed"]]
         requests += [(f"control/{case.id}", {"event": e, "socket": 2}) for e in [
-            "retire_socket", "take_over", "hand_back", "lift_hazard", "close", "watching"]]
+            "lift_hazard", "retire_socket", "take_over", "hand_back", "close", "watching"]]
         for path, body in requests:
             for role in ROLES:
                 table.room.calls.clear()  # the speed limit is not what stops it
-                asked += table.person(role, path, body).status_code == 200
+                if table.person(role, path, body).status_code == 200:
+                    taken.add((body or {}).get("event") or (body or {}).get("tap") or path.rpartition("/")[2])
                 assert case.state not in ("watching", "closed"), (role, path, body)
         table.feed(4)
         assert case.state not in ("watching", "closed")
-    assert asked > 15  # many of them were taken, none of them closed it
+    # Each of these was taken at least once, and none of them closed the case.
+    assert taken >= {"fixed", "yes", "say", "report", "arrived", "lift_hazard", "retire_socket", "take_over", "hand_back"}
     if case.state == "waiting_technician":
         table.person("technician", f"technician/{case.id}", {"event": "done"})
     table.dead = set()

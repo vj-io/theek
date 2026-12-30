@@ -134,6 +134,23 @@ def test_moving_a_charging_battery_in_words_only_proves_nothing(monkeypatch):
     assert [p.ok for p in shop.case.proof] == [False]
 
 
+def test_a_battery_that_has_proven_one_socket_does_not_prove_the_next_by_his_word(monkeypatch):
+    script(monkeypatch, "SMELL_HEAT", "WHERE:B-0002", "WHERE:B-0003", "REPLUG:2", "MOVE:B-0002:3", "VERIFY")
+    shop = Shop().run(4)
+    shop.dead |= {("T1", 2), ("T1", 3)}
+    shop.run(3)
+    shop.say(NO)
+    shop.say(Claim("where", socket=2))
+    shop.say(Claim("where", socket=3))
+    shop.dead.remove(("T1", 2))
+    shop.say(DONE)
+    shop.run(1)
+    assert "B-0002" in shop.case.started and shop.step.step == Step("MOVE", ("B-0002", "3"))
+    shop.say(DONE)  # it still sits in socket 2 and charges there
+    shop.run(5)
+    assert {p.socket: p.ok for p in shop.case.proof} == {2: False, 3: False}
+
+
 def test_current_that_returns_before_he_presses_done_counts_as_done(monkeypatch):
     script(monkeypatch, "SMELL_HEAT", "REPLUG:2", "VERIFY")
     shop = broken_socket()
@@ -287,6 +304,21 @@ def test_a_retired_socket_makes_a_smaller_station_and_the_case_stays():
     assert shop.site.line.sockets == 3
     assert shop.case.state not in ("watching", "closed")
     assert shop.case.technician["state"] == "sent"
+
+
+def test_a_retired_socket_does_not_hide_the_next_fault(monkeypatch):
+    script(monkeypatch, "SMELL_HEAT", "WHERE:B-0002", "VERIFY")
+    shop = broken_socket()
+    shop.say(NO)
+    shop.say(Claim("where", socket=2))
+    shop.engine.control(shop.case.id, "retire_socket", 2)
+    shop.dead.clear()
+    shop.run(2)
+    shop.dead.add(("T1", 3))
+    shop.run(1)
+    assert [p.ok for p in shop.case.proof] == [True]
+    assert shop.site.line.shortfall == 0  # three sockets in service and three draw
+    assert shop.case.state != "watching"  # but a fourth battery wants current and gets none
 
 
 # Real devices ---------------------------------------------------------------------------------------------------------
