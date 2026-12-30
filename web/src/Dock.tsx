@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import type { BatteryReport, Live } from "./contract";
 import { Plug, SocketPlate } from "./drawings";
+import { StreamLine } from "./Control";
 import { clock, LangButton, useLang } from "./lang";
 import { ingest, liveUrl, type Refused, useRoom, useStream } from "./live";
 import { openCase } from "./Phone";
-import { pageLink, Qr } from "./Stage";
+import { Links, pageLink } from "./Stage";
 
 interface BatteryManager extends EventTarget {
   charging: boolean;
@@ -41,6 +42,14 @@ function useBattery() {
   return b;
 }
 
+function Copy({ text }: { text: string }) {
+  const { t } = useLang();
+  const [done, setDone] = useState(false);
+  // Over plain http there is no clipboard for a page. One press on the command selects all of it.
+  if (!navigator.clipboard) return null;
+  return <button className="rocker" onClick={() => void navigator.clipboard.writeText(text).then(() => setDone(true))}>{done ? t("Copied", "कॉपी हो गया") : t("Copy", "कॉपी कीजिए")}</button>;
+}
+
 /** Page: #/dock or #/dock/ROOM/TOKEN for a second device in the same room */
 export function DockPage({ args: [code, token] }: { args: string[] }) {
   const { t } = useLang();
@@ -67,17 +76,36 @@ export function DockPage({ args: [code, token] }: { args: string[] }) {
     return () => clearInterval(every);
   }, [dock, id, socket, mains, level]);
   useEffect(() => {
-    // A phone that goes to sleep stops reporting.
-    if (socket !== null) void navigator.wakeLock?.request("screen").catch(() => {});
+    // A phone that goes to sleep stops reporting. The browser drops the lock with every look at another tab.
+    if (socket === null) return;
+    const hold = () => document.visibilityState === "visible" && void navigator.wakeLock?.request("screen").catch(() => {});
+    hold();
+    document.addEventListener("visibilitychange", hold);
+    return () => document.removeEventListener("visibilitychange", hold);
   }, [socket]);
 
   const on = !!mains && socket !== null;
+  const news = stream.gone ? null : error ? (
+    <p role="alert">{t(error.en, error.hi)}</p>
+  ) : !c ? (
+    <h2>{t("Now pull the plug. Press nothing.", "अब प्लग निकालिए। कुछ मत दबाइए।")}</h2>
+  ) : c.state === "watching" || c.state === "closed" ? (
+    <h2>{t("Power measured. The case closed by itself.", "बिजली मापी गई। केस अपने आप बंद हुआ।")}</h2>
+  ) : (
+    <>
+      <h2>{t(`A case opened at ${clock(c.opened)}. Nobody reported it.`, `${clock(c.opened)} पर केस खुला। किसी ने बताया नहीं।`)}</h2>
+      {c.step && <p>{t("Theek asks the partner", "Theek पार्टनर से कहता है")}: <b>{t(c.step.say_en, c.step.say_hi)}</b></p>}
+    </>
+  );
+  // The reader program takes the station, the battery and the key from this link. The battery's number is the socket.
+  const command = dock && id && `python3 tools/laptop_dock.py '${window.location.origin}${window.location.pathname}#/dock?station=${id}&battery=B-0001&token=${dock}'`;
   return (
     <div className={on ? "dock on" : "dock"}>
       <header className="top">
         <a className="home" href="#/">Theek</a>
         <span className="rest"><LangButton /></span>
       </header>
+      <StreamLine stream={stream} own={token ? undefined : own} />
       <main>
         {why ? (
           <section className="dock-ask">
@@ -92,8 +120,13 @@ export function DockPage({ args: [code, token] }: { args: string[] }) {
             <h2>{t("Two ways that work", "दो तरीके जो चलते हैं")}</h2>
             <ul className="ways">
               <li>{t("Open this page in Chrome or Edge, on a laptop or an Android phone, over https or on this computer itself.", "यह पेज Chrome या Edge में खोलिए, लैपटॉप या Android फ़ोन पर, https से या इसी कंप्यूटर पर।")}</li>
-              <li>{t("Run the reader program from the README on the laptop. It reads the battery without a browser.", "README वाला रीडर प्रोग्राम लैपटॉप पर चलाइए। वह बिना ब्राउज़र के बैटरी पढ़ता है।")}</li>
+              <li>
+                {t("On a Mac or a Linux laptop, run this in the project folder. It reads the battery without a browser and is socket 1.", "Mac या Linux लैपटॉप पर प्रोजेक्ट फ़ोल्डर में यह चलाइए। यह बिना ब्राउज़र के बैटरी पढ़ता है और सॉकेट 1 बनता है।")}
+                {command && <code className="command">{command}</code>}
+                {command && <Copy text={command} />}
+              </li>
             </ul>
+            {stream.data?.clock && <div className="dock-case">{news}</div>}
           </section>
         ) : socket === null ? (
           <section className="dock-ask">
@@ -102,8 +135,6 @@ export function DockPage({ args: [code, token] }: { args: string[] }) {
             <div className="numbers">
               {[1, 2, 3, 4].map((n) => <button key={n} className="rocker" disabled={!station} onClick={() => setSocket(n)}>{n}</button>)}
             </div>
-            {own.error && !token && <p role="alert">{t(own.error.en, own.error.hi)}</p>}
-            {stream.gone && <p role="alert">{t(stream.gone.en, stream.gone.hi)}</p>}
             {battery?.mains && battery.level === 1 && <p className="note">{t("This device says: full, and on power. A computer without a battery says the same. Pull the plug to find out.", "यह कहता है: पूरा चार्ज, बिजली पर। बिना बैटरी वाला कंप्यूटर भी यही कहता है। प्लग निकालकर देखिए।")}</p>}
           </section>
         ) : (
@@ -112,29 +143,20 @@ export function DockPage({ args: [code, token] }: { args: string[] }) {
             <div>
               <h1 className="wide">{on ? t("Power", "बिजली है") : t("No power", "बिजली नहीं")}</h1>
               <p className="dock-level">{Math.round((level ?? 0) * 100)}%</p>
-              <p>{t(`Socket ${socket}. Theek reads this device once a second.`, `सॉकेट ${socket}। Theek इसे हर सेकंड पढ़ता है।`)}</p>
+              <p>{t(`Socket ${socket}. Measured, not simulated: Theek reads this device once a second.`, `सॉकेट ${socket}। यह मापा हुआ है, नकली नहीं: Theek इसे हर सेकंड पढ़ता है।`)}</p>
             </div>
             <div className="dock-case">
-              {error ? (
-                <p role="alert">{t(error.en, error.hi)}</p>
-              ) : !c ? (
-                <h2>{t("Now pull the plug. Press nothing.", "अब प्लग निकालिए। कुछ मत दबाइए।")}</h2>
-              ) : c.state === "watching" || c.state === "closed" ? (
-                <h2>{t("Power measured. The case closed by itself.", "बिजली मापी गई। केस अपने आप बंद हुआ।")}</h2>
-              ) : (
-                <>
-                  <h2>{t(`A case opened at ${clock(c.opened)}. Nobody reported it.`, `${clock(c.opened)} पर केस खुला। किसी ने बताया नहीं।`)}</h2>
-                  {c.step && <p>{t("Theek asks the partner", "Theek पार्टनर से कहता है")}: <b>{t(c.step.say_en, c.step.say_hi)}</b></p>}
-                </>
-              )}
+              {news}
             </div>
             {own.room && !token && (
               <details>
                 <summary>{t("Add a phone or another laptop", "एक फ़ोन या दूसरा लैपटॉप जोड़िए")}</summary>
-                <div className="codes">
-                  <Qr link={pageLink("partner", own.room.code, own.room.layout.stations[0]!.id, own.room.tokens.partner)}>{t("The partner's phone", "पार्टनर का फ़ोन")}</Qr>
-                  <Qr link={pageLink("dock", own.room.code, own.room.tokens.dock)}>{t("Another socket", "एक और सॉकेट")}</Qr>
-                </div>
+                <Links
+                  links={[
+                    [t("The partner's phone", "पार्टनर का फ़ोन"), pageLink("partner", own.room.code, own.room.layout.stations[0]!.id, own.room.tokens.partner)],
+                    [t("Another socket", "एक और सॉकेट"), pageLink("dock", own.room.code, own.room.tokens.dock)],
+                  ]}
+                />
               </details>
             )}
           </section>

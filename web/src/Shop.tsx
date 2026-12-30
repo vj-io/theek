@@ -1,11 +1,10 @@
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Fault, Hand, TrueBattery, TrueLever, TrueSocket, TrueStation } from "./contract";
 import { Battery, Breaker, Charger, Plug, phaseOf, SocketPlate, Tube } from "./drawings";
-import { type T, useLang } from "./lang";
+import { short, type T, useLang } from "./lang";
 import { Refused, world } from "./live";
 
 type Place = TrueBattery["place"];
-const short = (b: string) => b.replace(/^B-0*/, "").slice(-2).padStart(2, "0");
 const placeOf = (el: Element | null | undefined): Place | null => {
   const d = el?.closest<HTMLElement>("[data-drop]")?.dataset.drop;
   return d === undefined ? null : d === "shelf" || d === "out" ? d : Number(d);
@@ -42,9 +41,10 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
     }
   }, [truth]);
 
+  const zoom = () => root.current?.currentCSSZoom ?? 1; // The pointer counts in pixels of the window, styles in zoomed ones
   const here = (x: number, y: number) => {
     const box = root.current!.getBoundingClientRect();
-    spot.current = { x: x - box.left, y: y - box.top };
+    spot.current = { x: (x - box.left) / zoom(), y: (y - box.top) / zoom() };
   };
   const refuse = (at: string, text: string) => setNote((o) => ({ at, text, n: (o?.n ?? 0) + 1, ...spot.current }));
   useEffect(() => {
@@ -92,7 +92,7 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
       setHeld(battery);
       setNote(null);
     }
-    e.currentTarget.style.translate = `${dx}px ${dy}px`;
+    e.currentTarget.style.translate = `${dx / zoom()}px ${dy / zoom()}px`;
     setOver(placeOf(document.elementFromPoint(e.clientX, e.clientY)));
   };
   const up = (e: PointerEvent<HTMLElement>, battery: string) => {
@@ -233,7 +233,7 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
       <div className="shop-head">
         {children}
         <svg viewBox="0 0 120 30" role="img" aria-label={truth.lights ? t("The room light is on", "कमरे की लाइट जल रही है") : t("The room light is off", "कमरे की लाइट बंद है")}><Tube on={truth.lights} /></svg>
-        <p className="hand" role="status">
+        <p className="hand small" role="status">
           {held
             ? t(`Battery ${short(held)} is in your hand. Press a place to put it down.`, `बैटरी ${short(held)} आपके हाथ में है। जहाँ रखनी हो, वहाँ दबाइए।`)
             : t("Only you see this. Drag a battery, press a plug, tilt a lever.", "यह सिर्फ़ आप देखते हैं। बैटरी खींचिए, प्लग दबाइए, लीवर उठाइए।")}

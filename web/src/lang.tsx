@@ -1,7 +1,7 @@
 import { createContext, type ReactNode, use, useEffect, useState } from "react";
 
 export type Lang = "en" | "hi";
-export type T = (en: string, hi: string) => string;
+export type T = <X>(en: X, hi: X) => X;
 
 const Ctx = createContext<{ lang: Lang; t: T; swap: () => void }>({ lang: "en", t: (en) => en, swap: () => {} });
 export const useLang = () => use(Ctx);
@@ -66,12 +66,15 @@ const ACTIONS: Record<string, [string, string]> = {
   VERIFY: ["Measure again", "फिर से मापना"],
   HUMAN: ["Hand to the control room", "कंट्रोल रूम को देना"],
 };
+/** What is printed large on a battery, and what people say: its last two digits. */
+export const short = (battery: string) => battery.replace(/^B-0*/, "").slice(-2).padStart(2, "0");
+export const some = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const fill = (names: Record<string, [string, string]>, text: string, t: T) => {
   const [head = "", ...args] = text.split(":");
   const pair = names[head];
   if (!pair) return text;
   if (args.length === 0) return t(...pair).split(",")[0]!.replace(" #", "");
-  return args.reduce((s, a) => s.replace("#", a === "main" ? t("main", "मेन") : a.replace(/^B-/, "")), t(...pair));
+  return args.reduce((s, a) => s.replace("#", a === "main" ? t("main", "मेन") : a.startsWith("B-") ? short(a) : a), t(...pair));
 };
 export const causeName = (cause: string, t: T) => cause.split("+").map((c) => fill(CAUSES, c, t)).join(" + ");
 export const actionName = (action: string, t: T) => fill(ACTIONS, action, t);

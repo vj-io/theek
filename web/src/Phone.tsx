@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Case, Live, Reply, Said, Step } from "./contract";
 import { DangerSkull, RackPicture, StepPicture } from "./drawings";
-import { clock, type Lang, LangScope } from "./lang";
+import { clock, type Lang, LangScope, some } from "./lang";
 import { liveUrl, product, Refused, type Stream, useAccess, useStream } from "./live";
-import { Claim, Meter, needle } from "./Meter";
+import { Claim, Meter, unheard, useNeedle } from "./Meter";
 
 type Words = [hi: string, en: string];
 
@@ -35,10 +35,14 @@ async function speak(clips: string[], lang: Lang) {
   }
 }
 
+/** The words of `danger_stop` in phrases.yaml. They stand here because the plate must not wait for the network. */
+const STOP: Words = ["रुक जाइए! अभी किसी भी चीज़ को हाथ मत लगाइए।", "Stop now! Please do not touch anything at all."];
+
 function situation(c: Case | null, line: Live["stations"][number]["line"]): { big: Words; more?: Words } {
   const of = Math.min(line.sockets, line.wanting);
   switch (c?.state) {
     case undefined:
+      if (unheard(line)) return { big: ["बैटरियों की रिपोर्ट का इंतज़ार है।", "Waiting for the batteries."] };
       return of > 0
         ? { big: [`${of} में से ${line.drawing} सॉकेट में करंट है।`, `Current flows in ${line.drawing} of ${of} sockets.`] }
         : { big: ["सब बैटरी भरी हैं।", "Every battery is full."] };
@@ -51,7 +55,7 @@ function situation(c: Case | null, line: Live["stations"][number]["line"]): { bi
       const eta = c.technician?.eta_min;
       return {
         big: ["तकनीशियन आ रहा है।", "A technician is coming."],
-        more: eta == null ? undefined : [`करीब ${eta} मिनट में। बाकी सॉकेट चलाते रहिए।`, `In about ${eta} minutes. Keep using the other sockets.`],
+        more: eta == null ? undefined : [`करीब ${eta} मिनट में। बाकी सॉकेट चलाते रहिए।`, `In about ${some(eta, "minute")}. Keep using the other sockets.`],
       };
     }
     case "human":
@@ -83,16 +87,20 @@ export function Phone({
 }) {
   const [first, setFirst] = useState<Lang>("hi");
   const [said, setSaid] = useState<string | null>(null);
-  const [reply, setReply] = useState<{ on: string | null; w: Words } | null>(null);
+  const [reply, setReply] = useState<{ on: string; w: Words } | null>(null);
   const [answered, setAnswered] = useState<string | null>(null);
-  const [danger, setDanger] = useState<"no" | "sending" | "failed">("no");
+  // A danger that has not gone out yet outlives a reload.
+  const unsent = `theek-danger-${code}-${id}`;
+  const [danger, setDanger] = useState<"no" | "sending" | "failed">(() => (sessionStorage.getItem(unsent) ? "sending" : "no"));
   const [hears, setHears] = useState(false);
   const [listening, setListening] = useState(false);
-  const plate = useRef<HTMLElement>(null);
+  const root = useRef<HTMLElement>(null);
 
   const station = stream.data?.stations.find((s) => s.id === id);
   const c = openCase(stream.data, id);
   const step = c?.step ?? null;
+  // A reply belongs to the moment in which it was given.
+  const moment = [c?.id, c?.state, step?.id, stream.turn].join();
   const base = `/rooms/${code}/partner/${id}`;
   const both = useCallback((w: Words) => (first === "hi" ? w : ([w[1], w[0]] as Words)), [first]);
   const langs: Lang[] = first === "hi" ? ["hi", "en"] : ["en", "hi"];
@@ -117,6 +125,10 @@ export function Phone({
   if (known && danger !== "no") setDanger("no");
   const pressed = danger !== "no";
   useEffect(() => {
+    if (pressed) sessionStorage.setItem(unsent, "yes");
+    else sessionStorage.removeItem(unsent);
+  }, [pressed, unsent]);
+  useEffect(() => {
     if (!pressed) return;
     const tellThem = () =>
       product(`${base}/danger`, token, {}).then(
@@ -130,12 +142,18 @@ export function Phone({
   const hazard = known || pressed;
   useEffect(() => {
     if (!hazard) return;
-    plate.current?.focus();
+    root.current?.focus();
     if (touched) void speak(["danger_stop"], first);
     // oxlint-disable-next-line react/exhaustive-deps
   }, [hazard]);
 
-  const tell = (w: Words) => setReply({ on: step && step.id, w });
+  const busy = c && ["working", "verifying"].includes(c.state);
+  const claim = !!busy && (said === c.id || claimed(c));
+  const now = useNeedle(station?.line, c, claim);
+
+  const tell = (w: Words) => setReply({ on: moment, w });
+  // The pressed button goes away. Without this the keyboard would start again at the top of the page.
+  const stay = () => root.current?.focus({ preventScroll: true });
   const fail = (e: Refused) => {
     setAnswered(null);
     if (e.status !== 409) tell([e.hi, e.en]);
@@ -159,7 +177,12 @@ export function Phone({
   const answer = (s: Step, tap: string) => {
     if (s.action === "SMELL_HEAT" && tap === "yes") return setDanger("sending");
     setAnswered(s.id);
+    stay();
     product(`${base}/answer`, token, { step: s.id, tap }).then(() => onAct?.("answer"), fail);
+  };
+  const report = () => {
+    stay();
+    product(`${base}/report`, token, {}).then(() => onAct?.("answer"), fail);
   };
   const listen = async () => {
     try {
@@ -174,8 +197,9 @@ export function Phone({
       };
       rec.start();
       setListening(true);
-      stopListening.current = () => rec.state === "recording" && rec.stop();
-      setTimeout(() => stopListening.current(), 10_000);
+      const stop = () => rec.state === "recording" && rec.stop();
+      stopListening.current = stop;
+      setTimeout(stop, 10_000); // This recording, not the next one
     } catch {
       tell(["माइक नहीं खुला। बटन दबाकर बताइए।", "The microphone did not open. Please use the buttons."]);
     }
@@ -183,45 +207,45 @@ export function Phone({
   const stopListening = useRef<() => void>(() => {});
 
   if (hazard) {
-    const text: Words = step ? [step.say_hi, step.say_en] : ["रुक जाइए! अभी किसी भी चीज़ को हाथ मत लगाइए।", "Stop now! Please do not touch anything at all."];
     const sent: Words =
-      danger === "failed"
+      pressed && stream.gone
+        ? ["संदेश नहीं जा सकता। कंट्रोल रूम को फ़ोन कीजिए।", "The message cannot be sent. Please phone the control room."]
+        : danger === "failed"
         ? ["संदेश अभी नहीं गया। फिर भेज रहे हैं।", "The message has not gone out yet. Trying again."]
         : !known
           ? ["कंट्रोल रूम को बता रहे हैं।", "Telling the control room."]
           : ["कंट्रोल रूम को बता दिया है। वही इसे हटा सकता है।", "The control room knows. Only they can lift this."];
     return (
-      <section className="phone danger" ref={plate} tabIndex={-1} role="alert">
+      <section className="phone danger" ref={root} tabIndex={-1} role="alert">
         <p className="danger-hi" lang="hi">ख़तरा</p>
         <DangerSkull />
         <p className="danger-en" lang="en">DANGER</p>
-        <p className="say" lang={langs[0]}>{both(text)[0]}</p>
-        <p className="say2" lang={langs[1]}>{both(text)[1]}</p>
+        <p className="say" lang={langs[0]}>{both(STOP)[0]}</p>
+        <p className="say2" lang={langs[1]}>{both(STOP)[1]}</p>
         <p lang={langs[0]}>{both(sent)[0]}</p>
         <p className="small" lang={langs[1]}>{both(sent)[1]}</p>
       </section>
     );
   }
-  if (!station)
+  // A dead link: what stands here is old, and no button would reach anybody.
+  if (!station || !now || stream.gone)
     return (
       <section className="phone">
-        <p className="phone-wait">{stream.gone ? both([stream.gone.hi, stream.gone.en]).join(" ") : both(["स्टेशन से जुड़ रहे हैं।", "Connecting to the station."]).join(" ")}</p>
+        <p className="phone-wait"><Two first={first} w={stream.gone ? [stream.gone.hi, stream.gone.en] : ["स्टेशन से जुड़ रहे हैं।", "Connecting to the station."]} /></p>
       </section>
     );
 
   const waiting = step && answered === step.id;
-  const now = needle(station.line, c);
-  const busy = c && ["working", "verifying"].includes(c.state);
   const view = step && !waiting ? { big: [step.say_hi, step.say_en] as Words, more: undefined } : situation(c, station.line);
   const measured = busy ? c.trace.findLast((x) => x.kind === "measured") : undefined;
   const heard: Words | null = step?.heard && !waiting && !step.say_hi.includes(step.heard) ? [`हमने सुना: “${step.heard}”`, `We heard: “${step.heard}”`] : null;
-  const saw = heard || (reply?.on === (step && step.id) && reply?.w) || (measured && step && !waiting ? [measured.text_hi, measured.text_en] : null);
+  const saw = heard || (reply?.on === moment && reply.w) || (measured && step && !waiting ? [measured.text_hi, measured.text_en] : null);
   // He taps the socket itself. "I cannot" has its own button below, always.
   const numbers = step?.action === "WHERE" ? Array.from({ length: station.line.sockets }, (_, i) => String(i + 1)) : [];
   const taps = [...numbers.map((n) => ({ id: n, hi: n, en: n })), ...(step?.tap.filter((x) => x.id !== "cannot") ?? [])];
-  const claim = !!busy && (said === c.id || claimed(c));
+  const reported = !unheard(station.line);
   return (
-    <section className="phone" aria-label={both([`पार्टनर का फ़ोन, ${station.name}`, `Partner's phone, ${station.name}`])[0]}>
+    <section className="phone" lang={first} ref={root} tabIndex={-1} aria-label={both([`पार्टनर का फ़ोन, ${station.name}`, `Partner's phone, ${station.name}`])[0]}>
       <header className="phone-top">
         <LangScope lang={first}>
           <Meter {...now} label={both(["बैटरियों से मापा हुआ करंट", "Current measured by the batteries"])[0]} />
@@ -230,8 +254,7 @@ export function Phone({
           <Claim side="left"><span lang="en">“It is fine”</span></Claim>
         ) : (
           <dl className="phone-line">
-            <div><dt lang={langs[0]}>{both(["चालू सॉकेट", "Working sockets"])[0]}</dt><dd>{station.line.working}<small>/{station.line.sockets}</small></dd></div>
-            <div><dt lang={langs[0]}>{both(["तैयार जोड़ी", "Pairs ready"])[0]}</dt><dd>{Math.floor(station.line.full / 2)}</dd></div>
+            <div><dt lang={langs[0]}>{both(["तैयार जोड़ी", "Pairs ready"])[0]}</dt><dd>{reported ? Math.floor(station.line.full / 2) : "–"}</dd></div>
           </dl>
         )}
       </header>
@@ -241,7 +264,7 @@ export function Phone({
         </p>
       )}
       <div className="phone-body">
-        <div className="phone-saw" aria-live="polite">{saw && <><strong lang={langs[0]}>{both(saw)[0]}</strong> {!heard && <span className="second small" lang={langs[1]}>{both(saw)[1]}</span>}</>}</div>
+        <div className="phone-saw" aria-live="polite">{saw && <><strong lang={langs[0]}>{both(saw)[0]}</strong> {!heard && <p className="second small" lang={langs[1]}>{both(saw)[1]}</p>}</>}</div>
         <div className="phone-picture">
           {step && !waiting ? <StepPicture step={step} /> : <RackPicture sockets={station.line.sockets} missing={busy ? c.affected : []} />}
           {step && !waiting && (
@@ -253,8 +276,9 @@ export function Phone({
             {first === "hi" ? "English" : "हिन्दी"}
           </button>
         </div>
-        <div aria-live="assertive" className="phone-say">
-          <p className="say" lang={langs[0]}>{both(view.big)[0]}</p>
+        <div className="phone-say">
+          {/* Read out when the step or the state changes. Without a case it holds a number that changes all the time. */}
+          <p className="say" lang={langs[0]} aria-live={c ? "assertive" : "off"}>{both(view.big)[0]}</p>
           <p className="say2" lang={langs[1]}>{both(view.big)[1]}</p>
           {view.more && <p className="phone-more"><Two first={first} w={view.more} /></p>}
         </div>
@@ -270,7 +294,7 @@ export function Phone({
         )}
         {(!c || c.state === "watching") && (
           <div className="answers">
-            <button className="rocker" onClick={() => void product(`${base}/report`, token, {}).then(() => onAct?.("answer"), fail)}>
+            <button className="rocker" onClick={report}>
               <Two first={first} w={["कुछ गड़बड़ है", "Something is wrong"]} />
             </button>
           </div>
@@ -298,7 +322,9 @@ export function PartnerPage({ args: [code, station, token] }: { args: string[] }
   return (
     <main className="phone-page">
       <h1 className="sr">Theek</h1>
-      {access.error && <p>{access.error.hi} {access.error.en}</p>}
+      {access.error && <p className="phone-wait"><Two first="hi" w={[access.error.hi, access.error.en]} /></p>}
+      {/* A table room has no power line, and its sockets are real devices. */}
+      {stream.data?.stations[0]?.feeder && <p className="phone-note small"><Two first="hi" w={["नकली स्टेशन", "Simulated station"]} /></p>}
       {access.code && access.token && <Phone code={access.code} token={access.token} station={id} stream={stream} />}
     </main>
   );

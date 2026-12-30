@@ -1,16 +1,17 @@
 import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
-import type { Driver, Live, Station } from "./contract";
+import type { Driver, Live, Room } from "./contract";
 import { PageTop } from "./Control";
 import { Rickshaw } from "./drawings";
-import { type T, useLang } from "./lang";
+import { some, type T, useLang } from "./lang";
 import { ingest, liveUrl, type Refused, useRoom, useStream, useTell, useWorld } from "./live";
+import { unheard } from "./Meter";
 
 const KM = { lat: 110.57, lon: 111.32 };
 const W = 940;
 const H = 760;
 
 /** True relative places: kilometres on a flat plane around the middle of the city. */
-function projection(stations: Station[]) {
+function projection(stations: { lat: number; lon: number }[]) {
   const lat = stations.map((s) => s.lat);
   const lon = stations.map((s) => s.lon);
   const [north, west] = [Math.max(...lat), Math.min(...lon)];
@@ -43,28 +44,38 @@ interface Mine {
 const far = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => Math.hypot((a.lat - b.lat) * KM.lat, (a.lon - b.lon) * KM.lon * Math.cos((a.lat * Math.PI) / 180));
 const NEED = { redirect: 0, hold: 1, keep: 2 };
 
+const title = (t: T) => t("Drivers. Simulated city, invented people", "ड्राइवर। नकली शहर, बनाए हुए लोग");
+
 /** Page: #/map */
 export function MapPage() {
   const { t } = useLang();
-  const { room, error } = useRoom("city");
-  const stream = useStream<Live>(liveUrl(room?.code), room?.tokens.control);
+  const own = useRoom("city");
+  return own.room ? <City key={own.room.code} room={own.room} own={own} /> : <PageTop title={title(t)} own={own} />;
+}
+
+function City({ room, own }: { room: Room; own: ReturnType<typeof useRoom> }) {
+  const { t } = useLang();
+  const stream = useStream<Live>(liveUrl(room.code), room.tokens.control);
   const base = useWorld();
   const [picked, pick] = useState<string | null>(null);
-  const [mine, setMine] = useState<Mine[]>([]);
+  // They stay on the road when the page is loaded again.
+  const saved = `theek-drivers-${room.code}`;
+  const [mine, setMine] = useState<Mine[]>(() => JSON.parse(sessionStorage.getItem(saved) ?? "[]"));
+  useEffect(() => sessionStorage.setItem(saved, JSON.stringify(mine)), [saved, mine]);
   const [placing, setPlacing] = useState(false);
   const [near, setNear] = useState("");
   const [refused, setRefused] = useState<Refused | null>(null);
   const state = stream.data;
-  const layout = room?.layout.stations as Station[] | undefined;
-  const p = useMemo(() => layout && projection(layout), [layout]);
+  const layout = room.layout.stations;
+  const p = useMemo(() => projection(layout), [layout]);
 
-  useTell(room?.code, !!base, useMemo(() => state?.drivers.filter((x) => !x.id.startsWith("D-9")), [state?.drivers]));
+  useTell(room.code, !!base, useMemo(() => state?.drivers.filter((x) => !x.id.startsWith("D-9")), [state?.drivers]));
 
   // Every second, and at once when the hand rests.
   const clock = useRef("");
   useEffect(() => void (clock.current = state?.clock ?? ""), [state?.clock]);
   useEffect(() => {
-    if (!mine.length || !room || !layout) return;
+    if (!mine.length) return;
     const report = () => {
       const drivers = mine.map((x) => {
         const to = layout.toSorted((a, b) => far(x, a) - far(x, b))[0]!;
@@ -77,7 +88,9 @@ export function MapPage() {
     return () => (clearTimeout(soon), clearInterval(again));
   }, [mine, room, layout]);
   const put = (at: { lat: number; lon: number }) => {
-    const driver = `D-9${String(mine.length + 1).padStart(2, "0")}`;
+    // The next free number. Another page may have put somebody into this city too.
+    const taken = [...mine.map((x) => x.driver), ...(state?.drivers ?? []).map((x) => x.id)].filter((x) => x.startsWith("D-9"));
+    const driver = `D-${Math.max(900, ...taken.map((x) => Number(x.slice(2)))) + 1}`;
     setMine([...mine, { driver, ...at, range_km: 6 }]);
     pick(driver);
   };
@@ -86,10 +99,10 @@ export function MapPage() {
   // Those with a message first
   const all = (state?.drivers ?? []).toSorted((a, b) => NEED[a.decision?.kind ?? "keep"] - NEED[b.decision?.kind ?? "keep"] || a.id.localeCompare(b.id));
   const d = all.find((x) => x.id === picked) ?? all[0];
-  const own = mine.find((x) => x.driver === d?.id);
-  const km = own?.range_km ?? d?.range_km;
+  const his = mine.find((x) => x.driver === d?.id);
+  const km = his?.range_km ?? d?.range_km;
   const place = (e: MouseEvent<SVGSVGElement>) => {
-    if (!placing || !p) return;
+    if (!placing) return;
     const at = new DOMPoint(e.clientX, e.clientY).matrixTransform(e.currentTarget.getScreenCTM()!.inverse());
     setPlacing(false);
     put(p.back(at.x, at.y));
@@ -102,10 +115,9 @@ export function MapPage() {
   ];
   return (
     <>
-      <PageTop title={t("Drivers. Simulated city, invented people", "ड्राइवर। नकली शहर, बनाए हुए लोग")} stream={stream} />
+      <PageTop title={title(t)} stream={stream} own={own} />
       <main className="map">
-        {error && <p role="alert">{t(error.en, error.hi)}</p>}
-        {state && p && (
+        {state && (
           <>
             {/* The list beside the map does the same by keyboard. */}
             {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
@@ -149,7 +161,7 @@ export function MapPage() {
                   return (
                     <g key={s.id} transform={`translate(${p.x(s.lon)} ${p.y(s.lat)})`} className="stop">
                       <text x="0" y={above ? -42 : 35} textAnchor="middle" fontSize="16" fontWeight="600">{s.name}</text>
-                      <text x="0" y={above ? -24 : 53} textAnchor="middle" fontSize="15" fill="var(--ink-2)">{t(`${s.line.working} of ${s.line.sockets}, ${Math.floor(s.line.full / 2)} pairs`, `${s.line.sockets} में ${s.line.working}, ${Math.floor(s.line.full / 2)} जोड़ी`)}</text>
+                      <text x="0" y={above ? -24 : 53} textAnchor="middle" fontSize="15" fill="var(--ink-2)">{unheard(s.line) ? "–" : t(`${s.line.working} of ${s.line.sockets}, ${some(Math.floor(s.line.full / 2), "pair")}`, `${s.line.sockets} में ${s.line.working}, ${Math.floor(s.line.full / 2)} जोड़ी`)}</text>
                     </g>
                   );
                 })}
@@ -157,14 +169,14 @@ export function MapPage() {
             </div>
             <aside>
               {d && km !== undefined && (
-                <div aria-live="polite">
-                  <h2>{d.id}: {verdict(d, name, t)}</h2>
+                <div>
+                  <h2 aria-live="polite">{d.id}: {verdict(d, name, t)}</h2>
                   <p>{d.decision && t(d.decision.reason_en, d.decision.reason_hi)}</p>
-                  <p className="second">{d.heading && t(`Was on the way to ${name(d.heading)}, ${d.eta_min} minutes. Needs ${d.needs}.`, `${name(d.heading)} जा रहे थे, ${d.eta_min} मिनट। ${d.needs} बैटरी चाहिए।`)}</p>
-                  {own ? (
+                  <p className="second">{d.heading && t(`Was on the way to ${name(d.heading)}, ${some(Math.round(d.eta_min), "minute")}. Needs ${d.needs}.`, `${name(d.heading)} जा रहे थे, ${Math.round(d.eta_min)} मिनट। ${d.needs} बैटरी चाहिए।`)}</p>
+                  {his ? (
                     <label className="range">
                       {t("Range left", "बची रेंज")} <b>{km.toFixed(1)} {t("km", "किमी")}</b>
-                      <input type="range" min="0.5" max="12" step="0.5" value={km} onChange={(e) => setMine(mine.map((x) => (x === own ? { ...x, range_km: Number(e.target.value) } : x)))} />
+                      <input type="range" min="0.5" max="12" step="0.5" value={km} onChange={(e) => setMine(mine.map((x) => (x === his ? { ...x, range_km: Number(e.target.value) } : x)))} />
                     </label>
                   ) : (
                     <p>

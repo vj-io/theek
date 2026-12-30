@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import type { Case, Line } from "./contract";
 import { useLang } from "./lang";
 
@@ -11,12 +11,26 @@ export interface Needle {
 /**
  * What the needle shows. While sockets are known to be down: how many of them carry current now. Otherwise, and while
  * nobody knows which sockets are down: the whole station. It reads what batteries reported. No word is an input.
+ * `still` is a scale to keep: the same sockets, or the same number of them.
  */
-export function needle(line: Line, c?: Case | null): Needle {
-  const down = c && c.state !== "closed" && c.state !== "watching" ? c.proof.filter((p) => c.affected.includes(p.socket)) : [];
+export function needle(line: Line, c?: Case | null, still?: Needle | null): Needle {
+  const open = c && c.state !== "closed" && c.state !== "watching" ? c.proof : [];
+  const down = open.filter((p) => (still ? still.sockets?.includes(p.socket) : c!.affected.includes(p.socket)));
   if (down.length > 0) return { value: down.filter((p) => p.reports > 0).length, of: down.length, sockets: down.map((p) => p.socket) };
-  return { value: line.drawing, of: Math.min(line.sockets, line.wanting), sockets: null };
+  const of = still?.of ?? Math.min(line.sockets, line.wanting);
+  return { value: Math.min(line.drawing, of), of, sockets: null };
 }
+/** The same for a page on which his word hangs over the needle: until it goes, the scale stays as it was when it came. */
+export function useNeedle(line: Line | undefined, c: Case | null, claim: boolean): Needle | undefined {
+  const [still, keep] = useState<Needle | null>(null);
+  const now = line && needle(line, c, claim ? still : null);
+  if (claim && !still && now) keep(now);
+  if (!claim && still) keep(null);
+  return now;
+}
+
+/** No battery has reported from this station yet, so nothing is known: not that all is well, and not that it is down. */
+export const unheard = (l: Line) => l.wanting + l.full + l.silent === 0;
 
 const HALF = 52; // degrees from the middle to each end of the scale
 const at = (deg: number, r: number) => {
@@ -53,7 +67,7 @@ export function Meter({ value, of, label, claim }: { value: number; of: number; 
         aria-valuemin={0}
         aria-valuemax={n}
         aria-valuenow={value}
-        aria-valuetext={of > 0 ? t(`${value} of ${of}`, `${of} में से ${value}`) : t("Nothing to measure", "मापने को कुछ नहीं")}
+        aria-valuetext={of > 0 ? t(`${value} of ${of}`, `${of} में से ${value}`) : t("No reading", "कोई माप नहीं")}
       >
         <rect x="1.5" y="1.5" width="237" height="193" rx="3" fill="var(--face)" stroke="var(--ink)" strokeWidth="3" />
         <path d={arc(104)} fill="none" stroke="var(--ink)" strokeWidth="1.5" />
@@ -73,7 +87,7 @@ export function Meter({ value, of, label, claim }: { value: number; of: number; 
           );
         })}
         <g className="needle" style={{ transform: `rotate(${deg(share)}deg)` }}>
-          <path d="M118.4 150 119.5 50h1L121.6 150Z" fill="var(--ink)" />
+          <path d="M116.8 150 119.2 50h1.6L123.2 150Z" fill="var(--ink)" />
         </g>
         <path d="M1.5 150H238.5V191.5a3 3 0 0 1-3 3H4.5a3 3 0 0 1-3-3Z" fill="var(--ink)" />
         <circle cx="120" cy="150" r="11" fill="var(--ink)" stroke="var(--face)" strokeWidth="1.5" />
@@ -82,7 +96,7 @@ export function Meter({ value, of, label, claim }: { value: number; of: number; 
           {of > 0 ? value : "–"}
         </text>
         <text x="224" y="183" fontSize="17" fontWeight="600" textAnchor="end" fill="var(--face)">
-          {of > 0 ? t(`of ${of}`, `${of} में से`) : t("nothing to measure", "मापने को कुछ नहीं")}
+          {of > 0 ? t(<>of {of}<tspan className="unit"> {of > 1 ? "sockets" : "socket"}</tspan></>, <>{of}<tspan className="unit"> सॉकेट</tspan> में से</>) : t("no reading", "कोई माप नहीं")}
         </text>
       </svg>
     </div>

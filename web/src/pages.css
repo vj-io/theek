@@ -27,6 +27,7 @@
   top: 0;
   right: 0;
   padding: 4px 24px;
+  animation: arrive 0.22s ease-out;
 }
 .hero .claim strong {
   font-size: 44px;
@@ -189,6 +190,17 @@
 }
 .codes .qr {
   max-width: 280px;
+}
+.codes > p {
+  flex-basis: 100%;
+}
+.command {
+  display: block;
+  margin: 8px 0;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+  user-select: all;
+  -webkit-user-select: all;
 }
 
 @media (max-width: 700px) {
@@ -360,7 +372,7 @@
 .map-box svg {
   display: block;
   width: 100%;
-  min-width: 640px;
+  min-width: 760px; /* So that its smallest words are 12 px */
 }
 .map-box .placing {
   cursor: crosshair;
@@ -472,6 +484,10 @@
   .page {
     padding: 0;
   }
+  /* One sheet: the last five things tried */
+  .brief .trace li:nth-last-child(n + 6) {
+    display: none;
+  }
 }
 
 /* Results */
@@ -557,4 +573,10 @@ figure svg {
   font-weight: 400;
   font-stretch: 88%;
   color: var(--ink-2);
+}
+/* A projector or a large screen is seen from afar. */
+@media (min-width: 1800px) and (min-height: 950px) {
+  .start {
+    zoom: 1.25;
+  }
 }

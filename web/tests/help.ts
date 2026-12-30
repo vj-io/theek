@@ -1,7 +1,7 @@
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import type { Health, Live, Room, Truth } from "../src/contract";
 
-const base = process.env.THEEK_URL ?? "http://localhost:8000/";
+export const base = process.env.THEEK_URL ?? `http://localhost:${process.env.THEEK_PORT ?? 8000}/`;
 
 // The world works for every room that is not paused, so a worker stops its last one before it makes the next.
 let stopLast = async () => {};
@@ -25,7 +25,7 @@ export async function makeRoom(request: APIRequestContext, kind: Room["kind"] = 
       for await (const part of res.body!.pipeThrough(new TextDecoderStream())) {
         const all = (text + part).split("\n\n");
         text = all.pop()!;
-        const found = all.map((x) => JSON.parse(x.slice(5)) as T).find(fits);
+        const found = all.filter((x) => x.startsWith("data:")).map((x) => JSON.parse(x.slice(5)) as T).find(fits);
         if (found) return found;
       }
       throw new Error(`${url} ended`);
@@ -49,8 +49,8 @@ export async function makeRoom(request: APIRequestContext, kind: Room["kind"] = 
   };
   /** Every battery has said that it charges. One that never did cannot be seen to stop. */
   const reported = async () => {
-    const start = Date.parse((await live((s) => s.clock)).clock);
-    await live((s) => Date.parse(s.clock) >= start + 60_000);
+    const start = Date.parse((await live((s) => s.clock)).clock!);
+    await live((s) => Date.parse(s.clock!) >= start + 60_000);
   };
   // Sockets that charge now, the emptiest battery first
   const shop = kind === "city" ? await look() : null;
@@ -59,6 +59,8 @@ export async function makeRoom(request: APIRequestContext, kind: Room["kind"] = 
   return {
     ...room,
     id,
+    world: world!,
+    clock: (to: object) => post(`/rooms/${code}/clock`, to),
     look,
     live,
     tap,
@@ -123,3 +125,42 @@ export async function openStage(page: Page, room: Room, guide = false) {
   await page.goto("#/stage");
   await page.locator(".cell").nth(11).waitFor();
 }
+
+/** The page's live stream in the hands of the test: a state, a lost connection, or the news that the link is dead. */
+export async function holdLine(page: Page) {
+  await page.addInitScript(() => {
+    const real = window.fetch;
+    const bytes = (s: unknown) => new TextEncoder().encode(`data: ${JSON.stringify(s)}\n\n`);
+    let out: ReadableStreamDefaultController | undefined;
+    let [state, how]: [unknown, string] = [null, "open"];
+    window.fetch = (url, init) => {
+      if (!String(url).includes("/live")) return real(url, init);
+      if (how === "lost") return Promise.reject(new TypeError("test"));
+      const no = { error: { code: "bad_token", message_en: "This link is not valid any more.", message_hi: "यह लिंक अब मान्य नहीं है।" } };
+      if (how === "dead") return Promise.resolve(Response.json(no, { status: 401 }));
+      return Promise.resolve(new Response(new ReadableStream({ start: (c) => ((out = c), state && c.enqueue(bytes(state))) })));
+    };
+    Object.assign(window, {
+      line: (to: string, next?: unknown) => {
+        [state, how] = [next ?? state, to];
+        if (to === "open") out?.enqueue(bytes(state));
+        else if (to !== "back") out = void out?.close();
+      },
+    });
+  });
+  const line = (to: string, next?: unknown) => page.evaluate(([a, b]) => (window as unknown as { line: (a: string, b: unknown) => void }).line(a as string, b), [to, next] as const);
+  return { send: (s: Live) => line("open", s), lose: () => line("lost"), back: () => line("back"), kill: () => line("dead") };
+}
+/** Counts what a screen reader would be told: every change inside a live region. */
+export const listen = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { told: string[] };
+    w.told = [];
+    new MutationObserver((all) => {
+      for (const m of all) {
+        const at = (m.target instanceof Element ? m.target : m.target.parentElement)?.closest("[aria-live],[role=status],[role=alert],[role=log]");
+        if (at && at.getAttribute("aria-live") !== "off") w.told.push(`${at.className || at.tagName}: ${at.textContent}`);
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+export const told = (page: Page) => page.evaluate(() => (window as unknown as { told: string[] }).told);

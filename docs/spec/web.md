@@ -34,31 +34,31 @@ Motion: flowing current is a slow dash moving along the wire (stops with `prefer
 One sentence, one meter, two doors.
 ```
  "ठीक है" is not a measurement.                          [ meter, needle at zero ]
- A station went dark. The partner says it is fixed.
- Batteries know better.
+ A battery swap station went dark. The shopkeeper says "it is fine".
+ Theek asks the batteries.
  [ Break a station ]      [ Make this laptop a socket ]
  How it was measured
 ```
-"Break a station" makes a city room and opens the stage. Below the fold: how it works in four lines with small drawings, what is simulated and what is real, links to results and repository.
+The page plays the idea once: the needle stands at 12, falls to 0, the bubble arrives, the needle stays (with reduced motion: the end at once). "Break a station" makes a city room and opens the stage. Below the fold: how it works in four lines with small drawings, what is simulated and what is real, links to results and repository.
 
 ### 2. `/stage` The judge's table (desktop, 1280 px and wider; stacks below)
 ```
 +-----------------------------+----------------+------------------------------+
 | THE SHOP (only you see it)  |  the needle    | PARTNER'S PHONE              |
-| breakers, wires, 12 sockets |  9 of 12       | same component as page 3     |
-| batteries, shelf, lamp      |                |                              |
-| your hands: drag a battery, |  city strip:   |                              |
-| press a plug, tilt a lever  |  drivers told  |                              |
+| breakers, wires, 12 sockets |  9 of 12       | same component as page 3,    |
+| batteries, shelf, lamp      |                | without its small needle:    |
+| your hands: drag a battery, |  Theek thinks: | there is one on the table    |
+| press a plug, tilt a lever  |  cause, 77%    |                              |
 +-----------------------------+----------------+------------------------------+
 | WHAT THEEK KNOWS (it never sees the shop): causes with probability,         |
-| the options it weighed with minutes, the trace, technician, proof per socket|
+| proof per socket, the trace, the options, technician, drivers told          |
 +-----------------------------------------------------------------------------+
 ```
-A drawer "Hide a fault" holds the faults, known and sealed; it says "Theek was never told about these". A line on top always says: simulated station, invented faults. Speed: 1, 10, 30 times, pause. While a question waits for the judge, the speed falls to 1 by itself, and returns after the answer. A guided start (three hints, skippable) leads to the first lie in under 60 seconds: 1 hide a loose plug, 2 say "theek hai" without touching anything, 3 push the plug in and watch.
+A drawer "Hide a fault" holds the faults, known and sealed; it says "Theek was never told about these". A line on top always says: simulated station, invented faults. Speed: 1, 10, 30 times, pause. The clock belongs to the room: the page shows it, and sets it when somebody presses a control. One exception: while a question waits for a judge who has touched the page, the speed falls to 1 by itself, and returns after the answer. A guided start (five steps, skippable, one big line and one small line each) leads to the first lie in under 60 seconds: 1 drop the main lever, 2 the batteries notice, 3 say "theek hai" without touching anything, 4 do what the phone asks, 5 the current closes the case. Until step 5 the page hides what the guide does not need. In the place where his word stood, the closed case says "Closed by the current". The first shop starts with a battery that wants charge in every socket, and the scale of the needle keeps still while his word hangs over it. From 1800 x 950 px start and stage are 1.25 times as large.
 A button "Let a robot partner do it" plays the steps for people who only watch; the slider beside it sets how often he is wrong.
 
 ### 3. `/partner` Phone
-Status line (12 sockets, 9 working, 4 pairs ready), then one instruction with its drawing (plug, lever, battery to socket), a speaker button (plays by itself after the first touch), the answers, and at the bottom always: "it is fine", "I cannot", "danger". A microphone when `/hear` answers. After each step: "looking at the batteries" with the small needle, then what it saw. "Theek hai" without current: the bubble stays on the screen, the needle stays down, the next step follows. No list of past steps, no jargon, no blame.
+Status line (the needle, 4 pairs ready), then one instruction with its drawing (plug, lever, battery to socket), a speaker button (plays by itself after the first touch), the answers, and at the bottom always: "it is fine", "I cannot", "danger". A microphone when `/hear` answers. After each step: "looking at the batteries" with the small needle, then what it saw. "Theek hai" without current: the bubble stays on the screen, the needle stays down, the next step follows. No list of past steps, no jargon, no blame.
 
 ### 4. `/map` Drivers
 Own drawing: roads are not needed; stations at their true relative places, joined by their feeder lines, drivers as small three-wheelers with a range ring. A judge picks a driver, lowers his range, or drops a new one anywhere and sees the decision and its reason at once. A strip counts arrived well, wasted, stranded, and next to it what would have happened without messages (from the world's ghost run if it exists, otherwise leave it out).
@@ -73,7 +73,7 @@ Asks for nothing but a socket number. Shows the mains state and charge level as 
 Printable, one page: likely cause, how sure, proof, tried already, part, safety notes, "arrived", "done", "cannot".
 
 ### 8. `/results`
-Reads `GET /results`. The first chart: right cause against partner error, two lines (his word, measured current) with intervals, three small panels for the three mixes. Then the table of side effects, including where we are worse. Then the load test and the words test. Every chart has its table. Every number has its file name.
+Reads `GET /results`. The first chart: right cause against partner error, two lines (his word, measured current) with intervals and a thin third one (his word, and we know how reliable he is), three small panels for the three mixes. Under it a table: cases closed while a socket was still dead. While the main run is missing, the page says what was measured so far, and the missing run is one line at the end. Then the table of side effects, including where we are worse. Then the load test and the words test. Every chart has its table. Every number has its file name.
 
 ## Quality floor
 Works at 360 px, at 200 percent zoom, with keyboard alone, with a screen reader (live region for the instruction and for "measured" results), in reduced motion. Contrast 4.5:1 for text, 3:1 for shapes that carry meaning. No layout jump when a state arrives. Reconnects by itself and says "connection lost, last state from 10:42" meanwhile. Hindi text is never cut: allow 1.6 line height.

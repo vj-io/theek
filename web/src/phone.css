@@ -7,11 +7,20 @@
   outline: none;
 }
 .phone-page {
+  display: flex;
+  flex-direction: column;
   max-width: 480px;
+  min-height: 100dvh;
   margin: 0 auto;
 }
 .phone-page .phone {
-  min-height: 100dvh;
+  flex: 1;
+}
+.phone-note {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  line-height: 1.4;
 }
 @media (min-width: 481px) {
   .phone-page .phone {
@@ -22,6 +31,9 @@
 .phone-wait {
   padding: 40px 20px;
 }
+.phone-wait span {
+  display: block;
+}
 .phone-top {
   display: grid;
   grid-template-columns: 148px 1fr;
@@ -29,6 +41,13 @@
   align-items: start;
   padding: 12px;
   border-bottom: 1.5px solid var(--ink);
+}
+/* The drawing is half its size here, its words are not. */
+.phone-top .meter text:not(.wide) {
+  font-size: 23px;
+}
+.phone-top .unit {
+  display: none;
 }
 .phone-top .claim {
   align-self: center;
@@ -125,7 +144,7 @@
   flex: 1 0 auto;
 }
 .say {
-  font-size: 28px;
+  font-size: 30px;
   font-weight: 700;
   line-height: 1.4;
 }
@@ -169,6 +188,7 @@
 /* Beside the shop there is less height, and a mouse. */
 .stage .answers.rack {
   grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
 }
 /* "On the shelf" stands in one line under the numbers. */
 .answers.rack .rocker:has(.small) {
@@ -219,12 +239,19 @@
     min-height: 25px;
     line-height: 1.4;
   }
-  .phone-picture {
-    flex-basis: 118px;
-    min-height: 118px;
+  .phone:has(.speaker) .phone-picture {
+    flex-basis: 66px;
+    min-height: 66px;
+  }
+  .phone:has(.speaker) .swap {
+    top: 0;
+    right: 76px;
+    height: 64px;
+  }
+  .phone:has(.speaker) .step-picture {
+    width: calc(100% - 148px);
   }
   .say {
-    font-size: 24px;
     line-height: 1.35;
   }
   .say:lang(hi) {
@@ -248,6 +275,12 @@
   }
   .phone-always {
     padding: 8px 14px 10px;
+  }
+}
+
+@media (max-height: 700px) {
+  .say {
+    font-size: 24px;
   }
 }
 

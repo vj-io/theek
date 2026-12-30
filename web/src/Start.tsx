@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Battery, Plug, Rickshaw, SocketPlate } from "./drawings";
 import { LangButton, useLang } from "./lang";
 import { Claim, Meter } from "./Meter";
@@ -14,6 +14,13 @@ const Line = ({ art, title, children }: { art: ReactNode; title: string; childre
 /** Page: #/ */
 export function StartPage() {
   const { t } = useLang();
+  // The idea, played once: the current stops, somebody says that all is well, the needle stays. Without motion: its end.
+  const [scene, setScene] = useState(() => (matchMedia("(prefers-reduced-motion: reduce)").matches ? 2 : 0));
+  useEffect(() => {
+    if (scene === 2) return;
+    const next = setTimeout(() => setScene(scene + 1), scene === 0 ? 700 : 1200);
+    return () => clearTimeout(next);
+  }, [scene]);
   return (
     <div className="start">
       <header className="top">
@@ -23,11 +30,11 @@ export function StartPage() {
       <main>
         <section className="hero">
           <div>
-            <h1 className="wide">{t("“ठीक है” is not a measurement.", "“ठीक है” कोई माप नहीं है।")}</h1>
+            <h1 className="wide">{t<ReactNode>(<>“<span lang="hi">ठीक है</span>” is not a measurement.</>, "“ठीक है” कोई माप नहीं है।")}</h1>
             <p>
-              {t("A station went dark. The partner says it is fixed.", "एक स्टेशन बंद हो गया। पार्टनर कहता है, ठीक हो गया।")}
+              {t("A battery swap station went dark. The shopkeeper says “it is fine”.", "बैटरी बदलने का एक स्टेशन बंद हो गया। दुकानदार कहता है, ठीक है।")}
               <br />
-              {t("Batteries know better.", "बैटरियाँ बेहतर जानती हैं।")}
+              {t("Theek asks the batteries.", "Theek बैटरियों से पूछता है।")}
             </p>
             <div className="doors">
               <a className="rocker main" href="#/stage">{t("Break a station", "एक स्टेशन बिगाड़िए")}</a>
@@ -35,7 +42,10 @@ export function StartPage() {
             </div>
             <a href="#/results">{t("How it was measured", "यह कैसे मापा गया")}</a>
           </div>
-          <Meter value={0} of={12} label={t("Sockets with current at the dark station", "बंद स्टेशन के कितने सॉकेट में करंट है")} claim={<Claim />} />
+          <div>
+            <Meter value={scene === 0 ? 12 : 0} of={12} label={t("Sockets with current at the dark station", "बंद स्टेशन के कितने सॉकेट में करंट है")} claim={scene === 2 && <Claim />} />
+            <p className="second small">{t("A simulated station: 12 sockets, no current.", "नकली स्टेशन: 12 सॉकेट, करंट कहीं नहीं।")}</p>
+          </div>
         </section>
 
         <section className="how">

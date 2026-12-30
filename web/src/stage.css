@@ -9,7 +9,7 @@
   align-items: center;
 }
 .controls .rocker {
-  min-height: 40px;
+  min-width: 44px;
   padding: 4px 12px;
 }
 .speed {
@@ -43,12 +43,43 @@
   outline-color: var(--face);
 }
 .guide p {
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 1.35;
+  font-size: 30px;
+  font-weight: 800;
+  font-stretch: 125%;
+  line-height: 1.25;
+}
+.guide p:lang(hi) {
+  line-height: 1.5;
+}
+.guide span {
+  line-height: inherit;
+}
+.guide .small {
+  font-size: 18px;
+  font-weight: 500;
+  font-stretch: 100%;
+}
+/* While the guide leads, only what it needs is there. */
+.guided .controls > :not(:last-child),
+.guided :is(.told, .time, .out, .own-phone) {
+  display: none;
+}
+/* The guide asks for this button, so it leads, and the answers step back. */
+[data-hint="3"] .answers .rocker {
+  color: var(--ink);
+  background: var(--face);
+  box-shadow: 0 2px 0 var(--ink);
+}
+[data-hint="3"] .phone-always .rocker:first-child {
+  color: var(--face);
+  background: var(--ink);
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+[data-hint="3"] .phone-always .rocker:first-child .second {
+  color: var(--face);
 }
 .guide .rocker {
-  min-height: 40px;
   padding: 4px 14px;
   color: var(--ink);
   background: var(--face);
@@ -59,7 +90,7 @@
 }
 .tables {
   display: grid;
-  grid-template-columns: minmax(0, 600fr) minmax(0, 290fr) minmax(0, 350fr);
+  grid-template-columns: minmax(0, 540fr) minmax(0, 400fr) minmax(0, 350fr);
   gap: 20px;
   align-items: start;
   max-width: 1500px;
@@ -68,7 +99,7 @@
 }
 select {
   max-width: 100%;
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 6px;
   font: inherit;
   color: inherit;
@@ -81,12 +112,32 @@ select {
   flex-direction: column;
 }
 .claim-room {
-  height: 92px;
+  height: 112px;
 }
-.middle .claim {
+.middle .claim,
+.proven {
+  display: block;
   width: max-content;
   margin-left: auto;
   animation: arrive 0.22s ease-out;
+}
+.middle .claim {
+  padding: 4px 24px;
+  font-size: 18px;
+}
+.middle .claim strong {
+  font-size: 44px;
+}
+/* The current answers where the word stood. */
+.proven {
+  margin-top: 32px;
+  padding: 6px 22px;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.5;
+  color: var(--face);
+  background: var(--flow);
+  border-radius: 3px;
 }
 @keyframes arrive {
   from {
@@ -98,13 +149,22 @@ select {
 }
 .scope strong {
   display: block;
-  font-size: 22px;
-  line-height: 1.35;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.3;
 }
-.told {
+.thinks {
   margin-top: 14px;
   padding-top: 10px;
   border-top: 1px solid var(--line);
+}
+.thinks p {
+  font-size: 22px;
+  font-weight: 700;
+}
+.options,
+.technician-line {
+  margin-bottom: 18px;
 }
 .told li {
   display: grid;
@@ -116,8 +176,13 @@ select {
 .told svg {
   width: 34px;
 }
+/* The big needle stands beside it, and there is only one. */
+.phone-box .phone-top {
+  display: none;
+}
 .phone-box .phone {
-  min-height: 588px;
+  /* On a 720 px laptop the answers must stand above the edge of the window. */
+  min-height: min(588px, 100dvh - 172px);
   border: 6px solid var(--ink);
   border-radius: 3px;
 }
@@ -135,11 +200,12 @@ select {
   width: 92px;
   margin-top: 10px;
 }
-.own-phone {
-  margin-top: 8px;
-}
 summary {
+  padding: 9px 0;
   cursor: pointer;
+}
+.trace summary {
+  padding: 1px 0;
 }
 .qr {
   display: grid;
@@ -149,6 +215,12 @@ summary {
 }
 .qr svg {
   width: 190px;
+}
+code {
+  padding: 1px 6px;
+  font-size: 15px;
+  background: var(--face);
+  border: 1px solid var(--edge);
 }
 .drawer {
   inset: 60px 20px auto auto;
@@ -245,9 +317,6 @@ th {
   padding: 3px 10px 3px 0;
   vertical-align: top;
 }
-.options {
-  margin-top: 18px;
-}
 .options td {
   text-align: right;
   white-space: nowrap;
@@ -306,8 +375,8 @@ th {
 .pips {
   white-space: nowrap;
 }
-.technician-line {
-  margin: 16px 0 12px;
+.no-case {
+  grid-column: 1 / -2;
 }
 
 @media (max-width: 1120px) {
@@ -322,6 +391,18 @@ th {
   }
   .knows-grid {
     grid-template-columns: 1fr 1fr;
+  }
+}
+/* A projector or a large screen is seen from afar. */
+@media (min-width: 1800px) and (min-height: 950px) {
+  .stage {
+    zoom: 1.25;
+  }
+  .stage .tables {
+    max-width: none;
+  }
+  .stage .drawer {
+    max-height: calc(100dvh / 1.25 - 80px);
   }
 }
 @media (max-width: 700px) {

@@ -1,6 +1,6 @@
 // What Theek knows, from the product's state alone.
-import type { Case, Trace } from "./contract";
-import { actionName, causeName, clock, useLang } from "./lang";
+import type { Case, Option, Trace } from "./contract";
+import { actionName, causeName, clock, some, useLang } from "./lang";
 
 export function Causes({ c }: { c: Case }) {
   const { t } = useLang();
@@ -20,20 +20,39 @@ export function Causes({ c }: { c: Case }) {
 
 export function Options({ c }: { c: Case }) {
   const { t } = useLang();
-  const options = c.trace.findLast((x) => x.options.length > 0)?.options ?? [];
-  if (options.length === 0) return null;
+  // The chosen one, then the others as they come: cheapest first
+  const options = (c.trace.findLast((x) => x.options.length > 0)?.options ?? []).toSorted((a, b) => Number(b.chosen) - Number(a.chosen));
+  const best = options[0];
+  if (!best) return null;
+  /** Against the chosen one. A cheaper one may stand here too: safety or a rule decided against it. */
+  const more = (o: Option) => {
+    const d = o.cost_min - best.cost_min;
+    return `${d < 0 ? "−" : "+"}${Math.abs(d).toFixed(Math.abs(d) < 1 && d !== 0 ? 1 : 0)} ${t("min", "मिनट")}`;
+  };
+  const cheapest = options.every((o) => o.cost_min >= best.cost_min);
+  const rows = (list: Option[]) => (
+    <tbody>
+      {list.map((o) => (
+        <tr key={o.action} className={o.chosen ? "chosen" : undefined}>
+          <th scope="row">{actionName(o.action, t)}</th>
+          <td>{o !== best ? more(o) : cheapest ? t("best", "सबसे अच्छा") : t("chosen", "चुना गया")}</td>
+        </tr>
+      ))}
+    </tbody>
+  );
   return (
-    <table className="options">
-      <caption>{t("Next step, by expected minutes lost", "अगला काम, अनुमानित मिनट के हिसाब से")}</caption>
-      <tbody>
-        {options.map((o) => (
-          <tr key={o.action} className={o.chosen ? "chosen" : undefined}>
-            <th scope="row">{actionName(o.action, t)}{o.chosen && <span className="sr"> {t("(chosen)", "(चुना गया)")}</span>}</th>
-            <td>{o.cost_min.toFixed(1)} {t("min", "मिनट")}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="options">
+      <table>
+        <caption>{t("Next step, by expected minutes lost", "अगला काम, अनुमानित मिनट के हिसाब से")}</caption>
+        {rows(options.slice(0, 4))}
+      </table>
+      {options.length > 4 && (
+        <details>
+          <summary>{t("More", "और")}</summary>
+          <table>{rows(options.slice(4))}</table>
+        </details>
+      )}
+    </div>
   );
 }
 
@@ -84,7 +103,7 @@ export function ProofTable({ c }: { c: Case }) {
               {Array.from({ length: p.needed }, (_, i) => <i key={i} className={i < p.reports ? "on" : undefined} />)}
             </td>
             <td>
-              {!p.ok ? (p.battery ? t("not proven", "साबित नहीं") : t("not proven, no battery to test it", "साबित नहीं, जाँचने को बैटरी नहीं")) : p.basis === "mains" ? t("power measured", "बिजली मापी") : t("current measured", "करंट मापा")}
+              {!p.ok ? t("not proven yet", "अभी साबित नहीं") : p.basis === "mains" ? t("power measured", "बिजली मापी") : t("current measured", "करंट मापा")}
             </td>
           </tr>
         ))}
@@ -95,6 +114,13 @@ export function ProofTable({ c }: { c: Case }) {
           </tr>
         ))}
       </tbody>
+      {c.proof.some((p) => !p.ok && !p.battery) && (
+        <tfoot>
+          <tr>
+            <td colSpan={3} className="second small">{t("Theek does not know which battery stands in which socket.", "Theek को नहीं पता कि कौन सी बैटरी किस सॉकेट में है।")}</td>
+          </tr>
+        </tfoot>
+      )}
     </table>
   );
 }
@@ -105,7 +131,7 @@ export function TechnicianLine({ c }: { c: Case }) {
   if (!k) return null;
   return (
     <div className="technician-line">
-      <h3>{t("Technician", "तकनीशियन")}{k.eta_min != null && `, ${k.eta_min} ${t("minutes away", "मिनट दूर")}`}</h3>
+      <h3>{t("Technician", "तकनीशियन")}{k.eta_min != null && `, ${t(`${some(k.eta_min, "minute")} away`, `${k.eta_min} मिनट दूर`)}`}</h3>
       <p>{t("Brings", "साथ में")}: {k.part}</p>
       <p className="second">{t(k.brief, k.brief_hi)}</p>
     </div>

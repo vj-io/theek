@@ -15,7 +15,7 @@ const listen = (f: () => void) => {
 };
 
 function App() {
-  const [name = "", ...args] = useSyncExternalStore(listen, read).split("/").map(decodeURIComponent);
+  const [name = "", ...args] = useSyncExternalStore(listen, read).split("/"); // Room codes, tokens and case ids need no decoding
   const Page = ROUTES[name] ?? ROUTES[""]!;
   return <Page key={name} args={args} />;
 }
