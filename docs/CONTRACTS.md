@@ -103,8 +103,8 @@ Trace: `{n, ts, kind: "saw"|"asked"|"heard"|"measured"|"decided"|"refused"|"sent
 | `POST /rooms/{code}/partner/{station}/danger` | partner | The danger button: `hazard` at once, also without a case or a step |
 | `POST /rooms/{code}/partner/{station}/say` `{text, lang, step?}` | partner | Free words, at most 300 characters; `step` is the one he saw when he began to speak; returns `{understood: [Claim], reply_hi, reply_en}`. The rules answer at once. If a language model is configured it hears every sentence too, may add a danger or an answer where the rules said `unknown`, and may never remove a danger |
 | `POST /rooms/{code}/partner/{station}/report` | partner | "Something is wrong", no details needed |
-| `POST /rooms/{code}/technician/{case}` `{event: "arrived"|"done"|"cannot"}` | technician | |
-| `POST /rooms/{code}/control/{case}` `{event: "take_over"|"hand_back"|"lift_hazard"|"retire_socket", socket?}` | control | |
+| `POST /rooms/{code}/technician/{case}` `{event: "arrived"\|"done"\|"cannot"}` | technician | |
+| `POST /rooms/{code}/control/{case}` `{event: "take_over"\|"hand_back"\|"lift_hazard"\|"retire_socket", socket?}` | control | |
 | `POST /hear?lang=` (`hi` or `en`) audio, at most 10 s, 1 MB | partner | `{text, lang}` or 501 when no recogniser is installed |
 | `GET /results` | anyone | `{file name: content}` for the files in `results/` |
 | `GET /health` | anyone | `{ok, world}`: `world` is the browser's address of the demo world, or null. Only the pages use it; no logic of the product does |
@@ -121,13 +121,13 @@ Errors: `{error: {code, message_en, message_hi}}` with 400, 401, 403, 404, 409 (
 |---|---|
 | `POST /rooms` | Section 1. Body as given there |
 | `GET /rooms/{code}/truth` | Server-sent events for the stage page: `{v, room, clock, speed, paused, ingest, score, stations, drivers, said}`. The first message is whole, later ones carry only stations and drivers that changed. Shapes: `station_truth` and `driver_truth` in `src/world/server.py` |
-| `POST /rooms/{code}/hands` `{station, act, args}` | What a person does in the shop. `act`: `unplug {socket}`, `plug {socket}`, `move_battery {battery, socket|"shelf"}` (onto a taken socket: the two change places), `lever {which: "main"|row, up}`, `charger_switch {socket, on}`, `clear_air {socket}`, `take_out {battery}`, `close_socket {socket}` (taped off until repaired). What cannot be done gets 409 with the error shape of section 7 |
+| `POST /rooms/{code}/hands` `{station, act, args}` | What a person does in the shop. `act`: `unplug {socket}`, `plug {socket}`, `move_battery {battery, socket\|"shelf"}` (onto a taken socket: the two change places), `lever {which: "main"\|row, up}`, `charger_switch {socket, on}`, `clear_air {socket}`, `take_out {battery}`, `close_socket {socket}` (taped off until repaired). What cannot be done gets 409 with the error shape of section 7 |
 | `POST /rooms/{code}/sabotage` `{station, fault}` | `fault` from `GET /faults`: the known causes in section 4 plus "sealed" ones that the product was never told about |
 | `POST /rooms/{code}/repair` `{station, socket?}` | What a technician's visit repairs |
 | `POST /rooms/{code}/clock` `{speed, paused}` | |
 | `POST /rooms/{code}/robot` `{on, wrong_word: 0..1, obeys: 0..1, station?, step?: {action, args}}` | A simulated partner who does the steps, for films and tests. He receives the step from the browser, not from the product; his answer comes in the truth stream as `said`, and the browser taps it into the product |
-| `POST /rooms/{code}/tell` `{driver, kind: "keep"|"hold"|"redirect", station}` | The stage page passes on what Theek told a driver; returns `{follows}` |
-| `GET /faults` | `[{id, title_en, title_hi, scope: "station"|"row"|"socket"|"battery"|"area", sealed}]` |
+| `POST /rooms/{code}/tell` `{driver, kind: "keep"\|"hold"\|"redirect", station}` | The stage page passes on what Theek told a driver; returns `{follows}` |
+| `GET /faults` | `[{id, title_en, title_hi, scope: "station"\|"row"\|"socket"\|"battery"\|"area", sealed}]` |
 
 `world` can also be used as a library by tests and by the evaluation: `World(layout, seed)`, `.step(seconds)`, `.reports()`, `.drivers()`, `.sabotage(station, fault)`, `.hands(station, act, args)`, `.look(station, what, args) -> bool` (what an honest eye sees), `.truth(station) -> set[str]`, `.where(station, battery)`, `.repair(station, socket)`, `.tell(...)`, `.score`, and `Robot`, `draw(mix, seed)`, `city(n, rows, per_row)`, `table()`, `FAULTS`.
 

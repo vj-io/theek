@@ -137,7 +137,12 @@ class _Choice:
             # it draws, but nothing has shown yet which socket that is
             again = b.hit - shown if b.watched >= self.costs["watch_minutes"] else set()
             to_show = b.down | again
-            prove += [x for x in self.moves(to_show) if int(x.args[1]) in to_show or x.args[0] in self.suspects]
+            # a battery that draws before and after a move does not show where it stands: one try for each socket
+            moved = {x.args[1] for x in self.history.steps if x.action == "MOVE"}
+            for x in self.moves(to_show):
+                known = x.args[1] in moved and b.before.get(x.args[0]) is Status.CHARGING
+                if x.args[0] in self.suspects or int(x.args[1]) in to_show and not known:
+                    prove.append(x)
             prove += [Step("SET_ASIDE", (x,)) for x in self.suspects if self.locked(x) >= self.costs["enough"]]
             prove = [x for x in prove if self.allowed(x)]
             cancel = Step("CANCEL_DISPATCH")

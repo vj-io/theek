@@ -15,7 +15,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-voice = ["faster-whisper>=1.1"]
+voice = [
+  "faster-whisper>=1.1",
+  "onnxruntime<1.24; sys_platform == 'darwin' and platform_machine == 'x86_64'",  # the last one built for Intel Macs
+]
 
 [project.scripts]
 theek = "theek.cli:main"
