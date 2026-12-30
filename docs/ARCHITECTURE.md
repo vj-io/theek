@@ -182,3 +182,5 @@ Every sentence of the agent exists as a recorded clip in Hindi and English, so t
 
 ## 12. What we would not claim
 The shop, the faults and the partners are simulated. The fault mix is invented. A fault that leaves the current normal is not seen. Whether real batteries report often enough for an answer within two minutes depends on the company's telemetry.
+
+Two limits we know from tests: a battery whose clock runs more than two minutes ahead is ignored, so its socket looks empty. And a station of 40 sockets is measured with its normal stock only; with twice as many reporting batteries as sockets, one decision there takes minutes. The product city has 12 sockets a station, where the slowest look took about one second.

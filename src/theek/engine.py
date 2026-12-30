@@ -43,7 +43,7 @@ from theek.brain import (
 )
 from theek.permit import HOT_C, Facts, refusal
 from theek.store import Store
-from theek.texts import PART_HI, Refused, his_word, trace
+from theek.texts import PART_HI, Refused, cure_words, his_word, trace
 from theek.types import Choice, Claim, History, Line, Proof, Reading, Report, Station, Status, Step
 from theek.words import catalogue, say
 
@@ -679,10 +679,10 @@ class Engine:
         came = self._came(site, case, out)
         if came:
             key = "moved_mains" if self._by_mains(came) else "moved"
-            self._trace(case, "measured", key, step=str(step), batteries=_short(came))
+            self._trace(case, "measured", key, step=cure_words(step), batteries=_short(came))
         else:
             case.history.failed.append(step)
-            self._trace(case, "measured", "no_change", step=str(step))
+            self._trace(case, "measured", "no_change", step=cure_words(step))
         if out.fixed:
             self._judge(site, bool(came))
 
@@ -817,7 +817,7 @@ class Engine:
             return False
         if low:
             case.technician["state"] = "arrived"
-            self._trace(case, "measured", "no_change", step="DISPATCH")
+            self._trace(case, "measured", "no_change", step=cure_words(Step("DISPATCH")))
         return True
 
     def _by_mains(self, batteries: Iterable[str]) -> bool:

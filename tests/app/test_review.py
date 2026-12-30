@@ -491,7 +491,8 @@ def test_8_where_only_mains_was_seen_nobody_says_current():
     closed, said = closing_words(shop)
     assert closed.startswith("Power is measured") and said.en.startswith("Power is measured")
     assert "करंट" not in said.hi and said.clips == ()  # no clip says it, so the page shows it
-    assert any(r["text_en"].startswith("Power is measured after") for r in shop.case.trace)
+    assert any(r["text_en"].startswith("Power is measured now") for r in shop.case.trace)
+    assert not re.search(r"[A-Z]{4,}[_:]", str([r["text_en"] for r in shop.case.trace if r["kind"] == "measured"]))
 
 
 def test_8_where_current_was_measured_it_says_so():

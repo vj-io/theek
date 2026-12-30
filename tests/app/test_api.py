@@ -18,7 +18,7 @@ from server import Table, running, states, until
 
 from theek import api, cli, views
 from theek import rooms as rooms_module
-from theek.cli import start_world, stop
+from theek.cli import start_world, stop, wait_for
 from theek.drivers import Driver
 from theek.rooms import ALPHABET, ROLES, Rooms
 from theek.store import Store
@@ -312,6 +312,22 @@ def test_the_world_is_started_with_our_address_and_stopped(tmp_path, stubborn):
     assert child.poll() is not None
 
 
+def test_the_pages_wait_until_the_world_answers():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    late = f"import socket, time; time.sleep(1); s = socket.create_server(('127.0.0.1', {port})); time.sleep(60)"
+    child = start_world(4321, [sys.executable, "-c", late])
+    try:
+        began = time.monotonic()
+        wait_for(child, port)
+        assert time.monotonic() - began > 0.9 and child.poll() is None
+    finally:
+        stop(child)
+    with pytest.raises(SystemExit, match="did not start"):
+        wait_for(start_world(4321, [sys.executable, "-c", "raise SystemExit(1)"]), port)
+
+
 def test_without_built_pages_the_start_command_says_what_to_run(tmp_path, monkeypatch):
     started = []
     monkeypatch.setattr(cli, "HERE", tmp_path)
@@ -343,7 +359,8 @@ def test_one_command_starts_both_and_a_stop_leaves_nothing_behind(tmp_path, sign
     (tmp_path / "world").mkdir()
     (tmp_path / "world/__init__.py").touch()
     (tmp_path / "world/__main__.py").write_text(
-        "import os, pathlib, sys, time\npathlib.Path('pid').write_text(f'{os.getpid()} {sys.argv[1:]}')\ntime.sleep(60)")
+        "import os, pathlib, socket, sys, time\npathlib.Path('pid').write_text(f'{os.getpid()} {sys.argv[1:]}')\n"
+        "s = socket.create_server(('127.0.0.1', int(sys.argv[2])))\ntime.sleep(60)")
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]

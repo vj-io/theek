@@ -112,7 +112,7 @@ def test_the_simulated_partner_does_the_steps_until_current_flows_again(city, fa
             claim, mine = said["claim"], given[said["step"]]
             tap = str(claim["socket"]) if claim["kind"] == "where" else claim["value"] if claim["kind"] == "answer" else claim["kind"]
             answered.append(room.person("partner", "partner/S05/answer", {"step": mine, "tap": tap}).status_code)
-        return any(row["text_en"].startswith("Current flows after") for row in case.trace)
+        return any(row["text_en"].startswith("Current flows now") for row in case.trace)
 
     try:
         until(turn, 60)
