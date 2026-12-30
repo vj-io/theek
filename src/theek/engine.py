@@ -54,6 +54,7 @@ QUIET = 500  # of them in one turn of the loop, so that news never waits long: 3
 BLIND_S = 180  # after a gap in the reports as long as this, idle time is counted from the start again
 ASK_S = 300  # no reaction: ask once more, then a person
 AGAIN_S = 600  # a waiting case is thought about again this often
+CALM_S = 60  # stations on one power line go dark and come back a little apart: wait this long after the last change
 COOL_S = 600
 SILENT_S = 120  # after a step: do not wait longer than this for batteries that say nothing
 WATCH_S = 48 * 3600
@@ -138,6 +139,8 @@ class Case:
     think_at: float = 0.0
     compared: int | None = None  # dark neighbours in the last comparison; None: not compared yet
     thought: tuple = ()  # which stations were dark at the last decision
+    darkness: tuple = ()  # and which are now: this one first, then its neighbours
+    turned: float = float("-inf")  # when that changed while a neighbour was dark
     cause: str = ""  # the likeliest one when the case was proven
     answers: list[tuple[Step, str]] = field(default_factory=list)
     fixed_at: float | None = None
@@ -426,12 +429,16 @@ class Engine:
         if case.state == "watching" and (stopped or idle):
             self._reopen(case)
             self._trace(case, "reopened", "reopened")
+        darkness = (site.dark, *(s.dark for s in self._near(site)))
+        if case.darkness and darkness != case.darkness and any((*darkness[1:], *case.darkness[1:])):
+            case.turned = self.clock
+        case.darkness, calm = darkness, self.clock - case.turned >= CALM_S
         stands = case.state == "hazard" or case.alarm  # only a person goes on from here, but nothing is forgotten
         out = case.step
         if not stands and out and out.done is None and out.waits_for == "current" and self._came(site, case, out):
             self._done(site, case, out, False)  # current is back before he told us
         if case.state != "watching":
-            self._believe(site, case, readings, stopped)
+            self._believe(site, case, readings, stopped, calm)
             self._saw(case, stopped, 0 if stands else idle)
         if stands:
             site.short_since.clear()  # he was told to touch nothing, so no socket is idle by a fault
@@ -462,8 +469,7 @@ class Engine:
             if case.state == "working":
                 case.state = "verifying"
             return
-        darkness = (site.dark, *(s.dark for s in self._near(site)))
-        if case.wake or self.clock >= case.think_at or case.thought != darkness:
+        if calm and (case.wake or self.clock >= case.think_at or case.thought != darkness):
             self._decide(site, case, best, darkness)
 
     # Opening, proving, closing ---------------------------------------------------------------------------------
@@ -492,7 +498,7 @@ class Engine:
         numbers = {b: int(m[0]) for b, m in ends.items() if m}
         return {b: Place(n, "measured") for b, n in numbers.items() if 1 <= n <= site.station.sockets}
 
-    def _believe(self, site: Site, case: Case, readings: dict[str, Reading], stopped: set[str]) -> None:
+    def _believe(self, site: Site, case: Case, readings: dict[str, Reading], stopped: set[str], calm: bool) -> None:
         """Every reading is given to the belief once. Silence is news too, and it is as of now."""
         new = []
         for b, r in readings.items():
@@ -501,11 +507,11 @@ class Engine:
                 case.told[b] = key
                 new += [replace(r, ts=self.clock)] if r.status is Status.SILENT else [
                     x for x in self.batteries[b].last if x.ts > before[0]]
-        near = [] if case.compared is None else self._near(site)
-        dark = sum(s.dark for s in near)
-        if new or dark != (case.compared or 0):
+        near = self._near(site) if calm and case.compared is not None else []
+        dark = sum(s.dark for s in near) if near else case.compared
+        if new or dark != case.compared:
             case.belief = see(case.belief, new, stopped, [s.line for s in near])
-        if near and dark != case.compared:
+        if dark != case.compared:
             case.compared = dark
             self._trace(case, "saw", "neighbours", dark=dark, n=len(near))
 

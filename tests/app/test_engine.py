@@ -499,6 +499,20 @@ def test_a_dark_feeder_waits_for_power_and_sends_nobody_to_the_breaker():
     assert {c.state for c in shop.engine.cases} == {"watching"}
 
 
+@pytest.mark.parametrize("order", [("S02", "S01", "S03"), ("S01", "S02", "S03"), ("S03", "S02", "S01")])
+def test_stations_that_get_their_power_back_one_after_the_other_need_nobody(order):
+    """Seen beside the real world: for 15 seconds one neighbour was lit and one dark, and a technician was sent."""
+    shop = Shop("city").run(4)
+    shop.dark = set(order)
+    shop.run(20)
+    for name in order:
+        shop.dark.discard(name)
+        shop.run(1)
+    shop.run(6)
+    assert {c.state for c in shop.engine.cases} == {"watching"}
+    assert not [r["text_en"] for c in shop.engine.cases for r in c.trace if r["kind"] in ("sent", "asked")]
+
+
 def test_a_breaker_step_that_is_out_is_withdrawn_when_the_area_goes_dark(monkeypatch):
     script(monkeypatch, "SMELL_HEAT", "RESET:main")
     shop = Shop("city").run(4)
