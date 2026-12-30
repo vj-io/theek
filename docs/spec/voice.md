@@ -4,7 +4,7 @@
 Every sentence the partner hears comes from the catalogue, in Hindi and English, 4 to 14 words, one request each, polite "aap". Hindi clips are rendered once with an offline voice, stored as files and joined from parts (sentence, socket number 1 to 12, battery number 00 to 99), so that they play without a network and without a speech engine on the phone. English uses clips as well. Total size under 6 MB. A sentence without a clip still shows as text.
 
 ## Listening
-Taps first: every question has its answers as large buttons, and "done", "I cannot", "it is fixed" and "danger" are always there. Speech is an addition: the page records at most 10 seconds, `POST /hear` turns it into text with `faster-whisper` when the optional extra `voice` is installed, and says 501 when it is not.
+The safety question is answered by tap only (docs/CONTRACTS.md, section 6). Taps first: every question has its answers as large buttons, and "done", "I cannot", "it is fixed" and "danger" are always there. Speech is an addition: the page records at most 10 seconds, `POST /hear` turns it into text with `faster-whisper` when the optional extra `voice` is installed, and says 501 when it is not.
 `understand(text, lang, open_step) -> [Claim]` works by rules on Hindi in Devanagari, Hindi in Latin letters, English and mixtures: yes, no, done, cannot, fixed, socket and battery numbers, and danger words. Danger words win over everything and prefer a false alarm to a miss. What it cannot read becomes `unknown` and the question is asked again with buttons; it never guesses.
 An optional language model (`THEEK_LLM_KEY`) may be asked only when the rules say `unknown`; its answer must fit the same claim schema, may never add a step, and may raise but never lift a hazard.
 
