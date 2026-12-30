@@ -21,7 +21,7 @@ from theek.brain import (
     transition,
 )
 from theek.brain.belief import fold
-from theek.types import History, Report, Step
+from theek.types import History, Report, Station, Step
 
 from .shop import ID, LOW, ROOT, SETTLE_S, WATCH_S, Shop, TimeUp
 
@@ -211,28 +211,36 @@ class Loud(logging.Handler):
         raise RuntimeError(f"the engine failed: {record.getMessage()}") from (record.exc_info or (0, None))[1]
 
 
-def product(shop: Shop, heard: list[tuple[float, list[Report]]]) -> None:
-    """The engine of the service itself. It gets reports and answers; `heard` is the healthy hour before the fault."""
+def start_engine(stations: list[Station]):
     from theek.engine import Engine
     from theek.store import Store
-    from theek.texts import Refused
 
     log = logging.getLogger("theek")
     if not any(isinstance(h, Loud) for h in log.handlers):
         log.addHandler(Loud(logging.ERROR))
-    engine = Engine("EVAL22", [x.station for x in shop.all_eyes.values()], Store(":memory:"))
+    return Engine("EVAL22", stations, Store(":memory:"))
+
+
+def product(shop: Shop, heard: list[tuple[float, list[Report]]]) -> None:
+    """The engine of the service itself. It gets reports and answers; `heard` is the healthy hour before the fault."""
+    from theek.texts import Refused
+
+    engine = start_engine([x.station for x in shop.all_eyes.values()])
     for _, batch in heard:
         engine.take(batch)
         engine.tick()
-    site, p, busy, closed_at = engine.sites[ID], None, None, None
+    site, p, busy, closed_at, taken = engine.sites[ID], None, None, None, False
     while shop.now < shop.limit:
         visits = shop.visits
         engine.take(shop.tick())
         case = site.case
         if shop.visits > visits:
-            for event in ("arrived", "done"):
-                if event == "done" or case.technician["state"] == "sent":
-                    engine.technician(case.id, event)
+            if not taken:  # a person has taken the case over: this belief is the final one. The engine goes on
+                taken = True
+                shop.finish("person", case.belief)
+            if case.technician["state"] == "sent":
+                engine.technician(case.id, "arrived")
+            engine.technician(case.id, "done")
         for said in shop.robot.said():
             out = case.shown
             id = out.id if out and out.step == said.step else busy  # asked twice meanwhile: he answers the last one
@@ -247,7 +255,7 @@ def product(shop: Shop, heard: list[tuple[float, list[Report]]]) -> None:
         if case is None:
             continue
         shop.engine_opened = case.opened
-        if case.belief.p is not p:
+        if case.belief.p is not p and not taken:
             p = case.belief.p
             shop.note(case.belief)
         if case.state == "watching":
@@ -255,14 +263,14 @@ def product(shop: Shop, heard: list[tuple[float, list[Report]]]) -> None:
                 closed_at = shop.now
                 shop.closed_now()
             elif shop.now - closed_at >= WATCH_S:
-                return shop.finish("closed", case.belief)
+                break
             continue
         if closed_at is not None:
             closed_at = None
             shop.log("REOPEN")
             shop.reopened()
         if case.state in ("human", "hazard"):
-            return shop.finish("person", case.belief)
+            break
         coming = case.technician and case.technician["state"] in ("sent", "arrived")
         if coming and shop.arrives is None:
             shop.log("DISPATCH")
@@ -275,5 +283,8 @@ def product(shop: Shop, heard: list[tuple[float, list[Report]]]) -> None:
             busy = out.id
             shop.send(out.step)
     case = site.case
-    state = "not opened" if case is None else "closed" if case.state == "watching" else "time"
-    shop.finish(state, case and case.belief)
+    how = {"watching": "closed", "human": "person", "hazard": "person"}
+    end = how.get(case.state, "time") if case else "not opened"
+    if not taken:
+        shop.finish(end, case and case.belief)
+    shop.wanted = end == "person"

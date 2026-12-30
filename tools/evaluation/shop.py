@@ -143,7 +143,7 @@ class Shop:
         self.robot: Robot | None = None
         self.truth: frozenset[str] = frozenset()
         self.fault_at = self.opened = self.limit = 0.0
-        self.end, self.ended, self.setting = "", 0.0, "base"
+        self.end, self.ended, self.wanted, self.setting = "", 0.0, False, "base"  # wanted: a person must still come
         self.steps: list[str] = []
         self.notes: list[tuple[float, str]] = []  # when the top cause became another one
         self.brief: str | None = None
@@ -164,9 +164,10 @@ class Shop:
     def tick(self) -> list[Report]:
         self.world.step(TICK_S)
         reports = self.world.reports()
-        for eyes in self.all_eyes.values():
-            eyes.take(reports, self.now)
-        self.eyes.watch()
+        if not self.end:  # after the end of a case nobody looks
+            for eyes in self.all_eyes.values():
+                eyes.take(reports, self.now)
+            self.eyes.watch()
         if self.fault_at and (n := self.dead()):
             self.lost += n * TICK_S / 60
             self.last_dead = self.now
@@ -276,7 +277,7 @@ class Shop:
     # the end
 
     def finish(self, end: str, belief=None) -> None:
-        self.end, self.ended, self.ended_dead = end, self.now, self.dead()
+        self.end, self.ended, self.ended_dead, self.wanted = end, self.now, self.dead(), end == "person"
         if belief is not None:
             chances = dict(top(belief, 10**6))
             self.p, self.unknown = chances[self.brief], chances["UNKNOWN"]
@@ -284,9 +285,11 @@ class Shop:
 
     def outcomes(self, settings: Sequence[str]) -> list[dict]:
         """The case is over for the arm. The station goes on to the common limit, once for each kind of technician."""
-        if self.end != "person" or len(settings) == 1:
+        if not self.wanted or len(settings) == 1:
             self.go_on()
             return [self.row()]
+        self.world.robots.clear()  # he has answered everything he was asked
+        self.robot = None
         saved, rows = pickle.dumps(self), []
         for setting in settings:
             shop = pickle.loads(saved)  # noqa: S301  our own bytes
@@ -296,7 +299,7 @@ class Shop:
         return rows
 
     def go_on(self) -> None:
-        if self.end == "person":
+        if self.wanted:
             self.call()
         while self.now < self.limit and (self.arrives is not None or self.world.truth(ID) or self.dead()):
             before = self.visits
@@ -360,6 +363,7 @@ class Healthy:
 def until_open(shop: Shop) -> bool:
     """Runs on until the batteries open a case, at most eight hours."""
     shop.limit = shop.now + CASE_S
+    shop.opened = shop.fault_at
     while not shop.eyes.opens():
         if shop.now >= shop.limit:
             return False
