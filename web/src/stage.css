@@ -122,7 +122,12 @@ select {
   border-radius: 3px;
 }
 .phone-box .phone.danger {
+  padding: 8px 14px;
   border: 14px solid var(--danger);
+}
+.phone-box .skull {
+  width: 92px;
+  margin-top: 10px;
 }
 .own-phone {
   margin-top: 8px;
@@ -166,6 +171,7 @@ summary {
   min-height: 32px;
 }
 .drawer input {
+  flex: none;
   width: 18px;
   height: 18px;
   accent-color: var(--ink);

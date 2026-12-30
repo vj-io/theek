@@ -22,7 +22,7 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
   const [held, setHeld] = useState<string | null>(null);
   const [over, setOver] = useState<Place | null>(null);
   const [note, setNote] = useState<{ text: string; at: string; n: number } | null>(null);
-  const drag = useRef<{ el: HTMLElement; x: number; y: number; moved: boolean } | null>(null);
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const focus = useRef<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const last = useRef(truth);
@@ -62,7 +62,9 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
   };
 
   const down = (e: PointerEvent<HTMLElement>) => {
-    if (e.button === 0) drag.current = { el: e.currentTarget, x: e.clientX, y: e.clientY, moved: false };
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId); // At once: a fast hand is over the next battery already
+    drag.current = { x: e.clientX, y: e.clientY, moved: false };
   };
   const move = (e: PointerEvent<HTMLElement>, battery: string) => {
     const d = drag.current;
@@ -71,19 +73,18 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
     if (!d.moved) {
       if (Math.hypot(dx, dy) < 6) return;
       d.moved = true;
-      d.el.setPointerCapture(e.pointerId);
-      d.el.dataset.drag = "";
+      e.currentTarget.dataset.drag = "";
       setHeld(battery);
       setNote(null);
     }
-    d.el.style.translate = `${dx}px ${dy}px`;
+    e.currentTarget.style.translate = `${dx}px ${dy}px`;
     setOver(placeOf(document.elementFromPoint(e.clientX, e.clientY)));
   };
   const up = (e: PointerEvent<HTMLElement>, battery: string) => {
     const d = drag.current;
     if (!d) return;
-    d.el.style.translate = "";
-    delete d.el.dataset.drag;
+    e.currentTarget.style.translate = "";
+    delete e.currentTarget.dataset.drag;
     if (d.moved) drop(battery, e.type === "pointercancel" ? null : placeOf(document.elementFromPoint(e.clientX, e.clientY)));
     else drag.current = null;
   };
@@ -177,9 +178,9 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
     </button>
   );
   const hidden = truth.faults.map((f) => causeName(f.id, t)).join(", ");
-  const place = (p: "shelf" | "aside", name: string, put: string) => (
+  const place = (p: "shelf" | "aside", name: string) => (
     <div className={`place ${p}${held ? " open" : ""}${over === p ? " over" : ""}`} data-drop={p}>
-      {held ? <button className="put" onClick={() => drop(held, p)}>{put}</button> : <span className="place-name">{name}</span>}
+      {held ? <button className="put" aria-label={t(`${name}: put the battery here`, `${name}: बैटरी यहाँ रखिए`)} onClick={() => drop(held, p)}>{name}</button> : <span className="place-name">{name}</span>}
       {p === "shelf" && hidden && <span className="hidden">{t("Hidden fault", "छिपी ख़राबी")}: <b>{hidden}</b></span>}
       <div>{truth.batteries.filter((b) => b.place === p).map((b) => box(b, p))}</div>
     </div>
@@ -223,8 +224,8 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
           </div>
         );
       })}
-      {place("aside", t("Out of use", "अलग रखी"), t("Take out of use", "अलग रखिए"))}
-      {place("shelf", t("Shelf", "शेल्फ़"), t("Put it on the shelf", "शेल्फ़ पर रखिए"))}
+      {place("aside", t("Out of use", "अलग रखी"))}
+      {place("shelf", t("Shelf", "शेल्फ़"))}
     </div>
   );
 }

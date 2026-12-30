@@ -67,3 +67,16 @@ test("on the map a shorter range changes the decision, and a new driver gets one
   await page.locator(".map-box svg").click({ position: { x: 200, y: 300 } });
   await expect(drivers).toHaveCount(before + 1);
 });
+
+test("a plug pushed in just before the next question is still measured at full speed", async ({ page, request }) => {
+  const room = await makeRoom(request);
+  await openStage(page, room);
+  await room.hide("PLUG_LOOSE:4");
+  await expect(page.locator(".phone .say")).toContainText("धुआँ");
+  await page.getByRole("button", { name: /^ठीक है/ }).click();
+  await page.waitForTimeout(3000); // Two or three reports after his words, before the next question
+  await expect(page.locator(".trace .measured")).toHaveCount(0);
+  await page.getByRole("button", { name: "Plug 4: half out" }).click();
+  await expect(page.locator(".trace .asked")).toHaveCount(2); // The question came in between
+  await expect(page.locator(".trace .closed")).toHaveCount(1, { timeout: 12_000 }); // 90 seconds at 1x
+});

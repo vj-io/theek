@@ -6,7 +6,7 @@ import { Causes, Options, ProofTable, TechnicianLine, TraceList } from "./Knows"
 import { clock, LangButton, useLang } from "./lang";
 import { liveUrl, product, type Refused, useRoom, useStream, world, worldAddress } from "./live";
 import { Claim, Meter, needle } from "./Meter";
-import { claimed, openCase, Phone } from "./Phone";
+import { asked, claimed, openCase, Phone } from "./Phone";
 import { Shop } from "./Shop";
 
 export const pageLink = (...parts: string[]) => `${window.location.origin}${window.location.pathname}#/${parts.join("/")}`;
@@ -99,7 +99,8 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
   const [paused, setPaused] = useState(false);
   const [robot, setRobot] = useState(false);
   const [wrong, setWrong] = useState(20);
-  const [moved, setMoved] = useState<string | null>(null); // The step after which the judge has done something
+  const [answered, setAnswered] = useState<string | null>(null);
+  const [handsUntil, setHandsUntil] = useState(0); // Station time by which the batteries have reported the last move
   const [said, setSaid] = useState<string | null>(null);
   const [guide, setGuide] = useState(() => sessionStorage.getItem("theek-guide") !== "done");
   const [first, setFirst] = useState<string | null>(null); // The case of the guided start
@@ -113,13 +114,14 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
   const busy = !!c && !["watching", "closed"].includes(c.state);
   const claim = busy && c.state !== "hazard" && (said === c.id || claimed(c));
 
-  // While a question waits for the judge, time runs at 1. It returns when he has done something.
-  const asking = !!step && !robot && moved !== step.id;
+  // While a question waits for the judge, time runs at 1. After an answer, or while the batteries report what his
+  // hands did (a delay and three reports), it runs on.
+  const now = state ? Date.parse(state.clock) : 0;
+  const asking = !!step && !robot && answered !== asked(step) && now >= handsUntil;
   const speed = asking ? 1 : wanted;
   useEffect(() => {
     if (base) world(`/rooms/${code}/clock`, { speed, paused }).catch(() => {});
   }, [base, code, speed, paused]);
-  const acted = () => setMoved(step?.id ?? null);
 
   // The robot gets the step from this page, works in the world, and this page passes his word on to the product.
   const stepNow = useRef(step);
@@ -197,7 +199,7 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
       <main className="tables">
         <section className="shop-box" aria-label={t("The shop", "दुकान")}>
           {real ? (
-            <Shop key={id} room={code} rows={here.rows} truth={real} onAct={acted}>
+            <Shop key={id} room={code} rows={here.rows} truth={real} onAct={() => setHandsUntil(now + 150_000)}>
               <h2>
                 <label htmlFor="where">{t("The shop at", "दुकान:")}</label>{" "}
                 <select id="where" value={id} onChange={(e) => setId(e.target.value)}>
@@ -217,7 +219,7 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
             <p className="scope">
               <strong>
                 {flow.sockets
-                  ? flow.sockets.length > 4 ? t(`${flow.sockets.length} sockets with a fault`, `${flow.sockets.length} बिगड़े सॉकेट`) : t(`Socket ${flow.sockets.join(", ")}`, `सॉकेट ${flow.sockets.join(", ")}`)
+                  ? flow.sockets.length > 4 ? t(`${flow.sockets.length} sockets with a fault`, `${flow.sockets.length} बिगड़े सॉकेट`) : t(`${flow.sockets.length > 1 ? "Sockets" : "Socket"} ${flow.sockets.join(", ")}`, `सॉकेट ${flow.sockets.join(", ")}`)
                   : t("The whole shop", "पूरी दुकान")}
               </strong>
               <span className="second">{t(`Current in ${line.drawing} of ${Math.min(line.sockets, line.wanting)} sockets`, `${Math.min(line.sockets, line.wanting)} में से ${line.drawing} सॉकेट में करंट`)}</span>
@@ -246,7 +248,7 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
         </section>
 
         <section className="phone-box" aria-label={t("The partner's phone", "पार्टनर का फ़ोन")}>
-          <Phone key={id} code={code} token={tokens.partner} station={id} stream={stream} onAct={(what) => { acted(); if (what === "fixed") setSaid(c?.id ?? null); }} />
+          <Phone key={id} code={code} token={tokens.partner} station={id} stream={stream} onAct={(what) => { setAnswered(step && asked(step)); if (what === "fixed") setSaid(c?.id ?? null); }} />
           <details className="own-phone">
             <summary>{t("Use your own phone for this", "यह अपने फ़ोन पर खोलिए")}</summary>
             <Qr link={pageLink("partner", code, id, tokens.partner)}>{t("Point your phone's camera here.", "फ़ोन का कैमरा यहाँ रखिए।")}</Qr>

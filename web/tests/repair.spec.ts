@@ -109,7 +109,7 @@ test("a battery moves by mouse, by touch and by keyboard, and a full socket refu
   await page.mouse.move(...mid(await box("Battery 01 in socket 1")));
   await page.mouse.down();
   const shelf = (await page.locator('[data-drop="shelf"]').boundingBox())!;
-  await page.mouse.move(shelf.x + shelf.width - 20, shelf.y + 30, { steps: 6 });
+  await page.mouse.move(shelf.x + shelf.width - 20, shelf.y + 30); // One jump, as a fast hand does
   await page.mouse.up();
   await expect(page.getByRole("button", { name: "Battery 01, on the shelf" })).toBeVisible();
 

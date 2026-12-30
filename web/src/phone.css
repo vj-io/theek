@@ -89,6 +89,20 @@
   max-height: 210px;
   margin: 4px 0 6px;
 }
+/* Twelve numbered buttons are their own picture. */
+.phone:has(.rack) .step-picture {
+  display: none;
+}
+.phone:has(.rack) .phone-picture {
+  flex: none;
+  height: 66px;
+  min-height: 0;
+}
+.phone:has(.rack) .swap {
+  top: 0;
+  right: 76px;
+  height: 64px;
+}
 .step-picture {
   display: block;
   width: calc(100% - 72px);

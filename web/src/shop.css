@@ -31,11 +31,8 @@
 .cell {
   height: calc(var(--u) * 142);
 }
-.board:first-child {
-  height: calc(var(--u) * 78);
-}
-.rack-row .board {
-  height: auto;
+.shop > .board {
+  min-height: calc(var(--u) * 78);
 }
 .wire {
   position: absolute;
@@ -239,7 +236,8 @@
   line-height: 1.6;
 }
 .put {
-  font-weight: 700;
+  font-weight: 600;
+  white-space: nowrap;
   text-align: left;
   text-decoration: underline;
   color: inherit;

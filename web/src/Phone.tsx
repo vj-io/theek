@@ -11,6 +11,9 @@ type Words = [hi: string, en: string];
 export const claimed = (c?: Case | null) =>
   !!c?.trace.some((x) => x.kind === "heard" && /ठीक|theek|fixed|fine/i.test(x.text_hi + x.text_en));
 
+/** One asking of one step: the same step may be asked again later. */
+export const asked = (s: Step) => `${s.id} ${s.asked_at}`;
+
 /** The case that needs somebody, else the one that is only being watched. */
 export const openCase = (state: Live | null, station: string) => {
   const mine = state?.cases.filter((c) => c.station === station && c.state !== "closed") ?? [];
@@ -101,7 +104,7 @@ export function Phone({
     if (step && touched) void speak(step.clips, first);
     // Speak once for a new step, not again when the language is swapped.
     // oxlint-disable-next-line react/exhaustive-deps
-  }, [step?.id]);
+  }, [step && asked(step)]);
 
   // The microphone is offered only where a recogniser answers.
   useEffect(() => {
@@ -146,7 +149,7 @@ export function Phone({
       onAct?.(kinds.includes("fixed") ? "fixed" : "answer");
     }, fail);
   const answer = (s: Step, tap: string) => {
-    setAnswered(s.id);
+    setAnswered(asked(s));
     product(`${base}/answer`, token, { step: s.id, tap }).then(() => onAct?.("answer"), fail);
   };
   const listen = async () => {
@@ -197,7 +200,7 @@ export function Phone({
       </section>
     );
 
-  const waiting = step && answered === step.id;
+  const waiting = step && answered === asked(step);
   const now = needle(station.line, c);
   const busy = c && ["working", "verifying"].includes(c.state);
   const view = step && !waiting ? { big: [step.say_hi, step.say_en] as Words, more: undefined } : situation(c, station.line);
