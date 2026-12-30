@@ -184,6 +184,11 @@ DANGER = _words("|".join((
     r"गरम\S*", r"गर्म\S*", r"ga+ra+m\S*", r"garm\S*", r"तप रह\S*", r"tap rah\S*", r"hot", r"heat\S*", r"overheat\S*",
     r"पिघल\S*", r"pigh(?:al|l)\S*", r"melt\S*", r"जल(?:ा|ी|े|ता|ती|ते|न|ने)?", r"जल (?:गय|रह)\S*", r"झुलस\S*",
     r"ja+l(?:a|i|e|ta|ti|te|ne|an)?", r"ja+l (?:gay|gai|gya|gyi|rah|rhi|rha)\S*", r"jhulas\S*", r"burn\S*",
+    # other words for the same: smoke, a bad smell, a swollen battery, a short, a black mark, acid, a bang
+    r"स्मोक\S*", r"बू", r"boo", r"गुब्बार\S*", r"gubba?a?r\S*", r"(?:ph|f)(?:oo|u)l(?:ne)? (?:gay|gai|rah|lag)\S*",
+    r"(?:शॉर्ट|शार्ट|short|shot) ?(?:सर्किट|circuit)\S*", r"काल[ाी] (?:पड़|हो)\S*", r"kaa?l[ai] (?:pad|ho)\S*",
+    r"तेज़ाब\S*", r"एसिड", r"acid", r"tez(?:a|aa)b", r"बूम", r"boom", r"शोल\S*",
+    r"(?:करंट|current) (?:\S+ ){0,3}(?:बॉडी|हाथ|body|haa?th)\S*", r"(?:को|ko) (?:करंट|current)",
     # said outright
     r"खतर\S*", r"khat(?:a)?r\S*", r"danger\S*", r"बचाओ", r"bachao",
 )))
@@ -248,14 +253,15 @@ _CANNOT = _words(
 _STATE = _words(r"ठीक|चालू|चार्ज\S*|करंट|theek|thik|teek|chalu|charg\S*|current|work\S*|fixed")
 _FIXED_SURE = _words(
     r"(?:ठीक|चालू|शुरू) (?:हो )?(?:गय|चुक)\S*|(?:theek|thik|teek|chalu|shuru|start) (?:ho )?(?:gay|gya|gyi|gai|chuk)\S*|"
-    r"(?:ठीक|चालू|शुरू) हो रह\S*|(?:theek|thik|chalu|shuru|start) ho (?:rah|rha|rhi)\S*|(?:चार्ज|charge) (?:हो|ho) \S+|"
+    r"(?:ठीक|चालू|शुरू) हो रह\S*|(?:सही|sahi) (?:हो|ho) (?:गय|gay|gya)\S*|(?:अब|ab) (?:सही|sahi) (?:है|hai)|"
+    r"(?:theek|thik|chalu|shuru|start) ho (?:rah|rha|rhi)\S*|(?:चार्ज|charge) (?:हो|ho) \S+|"
     r"चार्जिंग (?:हो रह\S*|शुरू\S*|चालू\S*)|charging (?:ho rah\S*|now|shuru\S*|start\S*|again)|started charging|"
     r"is charging|fixed|resolved|solved|working (?:now|again|fine)|works now|back on"
 )
 _FIXED = _words(
     r"(?:सब )?ठीक (?:है|हे|हैं)|(?:sab )?(?:theek|thik|teek) (?:hai|he|h|hain)|"
     r"चल (?:गय|रह|पड़)\S*|chal (?:gay|gya|raha|rahi|pad)\S*|its (?:ok|okay|fine|working)|it is (?:ok|okay|fine|working)|"
-    r"all (?:good|ok|okay|fine)|working"
+    r"(?:all|everything|everything is) (?:good|ok|okay|fine)|working"
 )
 _WILL = _words(r"करता|करती|करते|करूंगा|करूंगी|करेंगे|karta|karti|karte|karunga|karungi|karenge|ill|i will|let me|wait")
 _DONE = _words(

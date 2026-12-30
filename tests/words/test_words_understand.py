@@ -16,7 +16,8 @@ def kinds(text, step=None):
     "paani aa gaya", "current laga mujhe", "bahut garam ho gaya", "plug jal gaya", "jhatka laga", "wire pighal gaya",
     "there is smoke", "something smells burnt", "it is sparking", "the battery is swollen", "water on the floor",
     "I got a shock", "the charger is very hot", "it caught fire", "sir charger से smoke आ रहा है", "socket garam hai",
-    "paani band nahi ho raha", "धुआं बंद नहीं हो रहा", "हो गया पर धुआं है",
+    "short circuit ho gaya", "शॉर्ट सर्किट", "सॉकेट काला हो गया", "बू आ रही है", "battery ful gayi hai", "स्मोक निकल रहा है",
+    "तेज़ाब निकल रहा", "लड़के को करंट", "बैटरी गुब्बारे जैसी हो गई", "paani band nahi ho raha", "धुआं बंद नहीं हो रहा", "हो गया पर धुआं है",
 ])
 def test_danger_words(text):
     for step in (None, "SMELL_HEAT", "REPLUG:4", "LOOK_LAMP:2"):
@@ -70,6 +71,7 @@ def test_answers(text, step, value):
     ("हो गया", "done"), ("laga diya", "done"), ("done", "done"),
     ("मुझसे नहीं होगा", "cannot"), ("प्लग निकल नहीं रहा", "cannot"), ("nahi ho pa raha", "cannot"), ("I can't", "cannot"),
     ("theek hai karta hoon", "unknown"), ("ठीक नहीं हुआ", "unknown"), ("charge nahi ho raha", "unknown"),
+    ("battery full ho gayi", "done"), ("sahi ho gaya", "fixed"),
     ("पता नहीं", "unknown"), ("kal aana", "unknown"), ("", "unknown"),
 ])
 def test_action_step(text, kind):
@@ -104,3 +106,9 @@ def test_taps():
     assert from_tap("yes", "LOOK_LAMP:1") == Claim("answer", "yes")
     assert from_tap("4", "WHERE:B-0147").socket == 4
     assert from_tap("13").kind == "unknown"
+
+
+def test_a_lit_lamp_named_outside_the_lamp_steps_is_not_a_fire():
+    for text in ("लाल बत्ती जल रही है", "light jal rahi hai"):
+        assert kinds(text, "REPLUG:4") == [("unknown", None)], text
+    assert kinds("लाइट के पास कुछ जल रहा है", "REPLUG:4") == [("hazard", None)]
