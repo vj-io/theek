@@ -39,5 +39,6 @@ Where the rule is silent this program reads it as follows. Written before the fi
 17. The product runs from the moment of the fault, because its engine opens its own case. Times are counted from the
     common opening, and the engine's own minute stands in the raw rows. When the technician comes, a person has taken
     the case over: the belief of that moment is the final one. The engine goes on and is told what happens.
-18. Measures beside the primary one are means over the cases of a mix that opened, with 95 percent intervals over seeds.
+18. The measures beside the primary one are plain means over the opened cases of a mix. Only the primary comparison and
+    the drivers have intervals.
 """
