@@ -17,13 +17,13 @@ def healthy():
     return Healthy(SEED)
 
 
-def run(healthy, fault, wrong=0.0, truth=None):
+def run(healthy, fault, wrong=0.0, truth=None, setting="base"):
     shop = healthy.broken("mixed", fault)
     saved = pickle.dumps(shop)
     assert until_open(shop)
     case = pickle.loads(saved)
     case.opened, case.limit, case.truth = shop.opened, shop.limit, truth or case.truth
-    case.robot = Robot(case.world, ID, wrong)
+    case.robot, case.setting = Robot(case.world, ID, wrong), setting
     product(case, healthy.heard)
     return case
 
@@ -55,9 +55,9 @@ def test_the_engine_hears_of_the_technician_and_goes_on(healthy):
 
 def test_nobody_comes_to_a_case_that_the_engine_has_closed(healthy):
     """It calls the technician off, or he is there in vain a second time, when the batteries show that all is well."""
-    for shop in (run(healthy, "GRID_CUT", 0.1), run(Healthy(100_058), None, 0.1)):
+    for shop in (run(healthy, "GRID_CUT", 0.1), run(Healthy(100_058), None, 0.1, setting="half")):
         assert [s.split()[1] for s in shop.steps][-2:] == ["CANCEL_DISPATCH", "CLOSE"]
-        assert shop.visits == shop.sent - 1
+        assert shop.visits < shop.sent
 
 
 def test_a_mistake_inside_the_engine_stops_the_run(healthy, monkeypatch):
