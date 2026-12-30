@@ -188,11 +188,11 @@ def test_the_two_word_arms_differ_only_in_the_reliability_they_were_given(monkey
         touched += "REPLUG" in word["steps"]
     assert touched >= 2  # his word about a step did count in these cases
     for error, mean in ((0.0, 0.99), (0.1, 0.9), (0.3, 0.7)):
-        word, told = arm_rows(SEED, error)
-        assert word["p"] != told["p"]
+        word, told = arm_rows(SEED + 1, error)
+        assert word["p"] != told["p"] and "REPLUG" in word["steps"]
         with monkeypatch.context() as m:
             m.setattr(arms, "TRUST", Reliability(mean, 1 - mean))
-            told_by_hand, same = arm_rows(SEED, error)
+            told_by_hand, same = arm_rows(SEED + 1, error)
         assert told_by_hand == told == same
 
 

@@ -64,7 +64,7 @@ def test_nobody_comes_to_a_case_that_the_engine_has_closed(healthy, monkeypatch,
             shop.world.repair(ID)
 
     monkeypatch.setattr(Shop, "call", call)
-    monkeypatch.setitem(TECHNICIAN, "base", (200, 1.0, 1.0))  # he takes long and never repairs anything
+    monkeypatch.setitem(TECHNICIAN, "base", (60, 1.0, 1.0))  # he never repairs anything
     shop = run(healthy, "CHARGER_DEAD")
     assert shop.steps[-1].endswith("CLOSE") and not shop.dead()
     assert shop.sent == calls and shop.visits == calls - 1
