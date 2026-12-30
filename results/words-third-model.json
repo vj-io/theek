@@ -1,0 +1,43 @@
+{
+ "what": "speech rules on text written blind; typed sentences, not recorded speech",
+ "set_sha256": "a86e5e68b868baf9e878fb57bef5bb2ecc3753ff1046f0bda6d63017fa1be402",
+ "rules_commit": "f92b311",
+ "language_model": true,
+ "changed_by_model": 53,
+ "sentences": 252,
+ "by_form": {
+  "deva": {
+   "right": 52,
+   "unknown": 1,
+   "wrong": 12
+  },
+  "latin": {
+   "right": 52,
+   "wrong": 8,
+   "unknown": 2
+  },
+  "en": {
+   "right": 52,
+   "unknown": 1,
+   "wrong": 11
+  },
+  "mix": {
+   "right": 50,
+   "unknown": 2,
+   "wrong": 9
+  }
+ },
+ "all": {
+  "right": 206,
+  "unknown": 6,
+  "wrong": 40
+ },
+ "danger": {
+  "sentences": 96,
+  "missed": 0
+ },
+ "false_alarm": {
+  "sentences": 156,
+  "raised": 34
+ }
+}

@@ -1,6 +1,6 @@
 """Score the speech rules on sentences written by people who never saw the rules (docs/EVALUATION.md).
 
-    uv run python tools/measure_words.py tests/utterances.yaml results/words-practice.json [--show]
+    uv run python tools/measure_words.py tests/utterances.yaml results/words-practice.json [--show] [--model]
 
 A sentence counts as danger if any claim says so; otherwise the first claim counts. Right: kind, value, socket and
 battery agree. Unknown: the rules gave up, so the question is asked again with buttons. Wrong: anything else.
@@ -12,10 +12,12 @@ import json
 import re
 import subprocess
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import yaml
 
+from theek.listener import available, listen
 from theek.types import Claim, Step
 from theek.words import understand
 
@@ -47,11 +49,20 @@ def main() -> None:
     p.add_argument("sentences", type=Path)
     p.add_argument("out", type=Path)
     p.add_argument("--show", action="store_true", help="print every sentence that was not understood right")
+    p.add_argument("--model", action="store_true", help="let the language model listen too (src/theek/listener.py)")
     a = p.parse_args()
-    rows = []
-    for u in yaml.safe_load(a.sentences.read_text()):
-        got = decisive(understand(u["text"], LANG[u["form"]], step(u["asked"])))
-        rows.append(u | {"got": got, "verdict": verdict(u["want"], got)})
+    if a.model and not available():
+        raise SystemExit("No language model is configured: set THEEK_LLM_KEY or THEEK_LLM=claude.")
+
+    def one(u: dict) -> dict:
+        lang, asked = LANG[u["form"]], step(u["asked"])
+        rules = understand(u["text"], lang, asked)
+        claims = listen(u["text"], lang, asked, rules) if a.model else rules
+        got = decisive(claims)
+        return u | {"got": got, "verdict": verdict(u["want"], got), "changed": claims is not rules}
+
+    with ThreadPoolExecutor(6 if a.model else 1) as pool:
+        rows = list(pool.map(one, yaml.safe_load(a.sentences.read_text())))
     danger = [r for r in rows if r["want"]["kind"] == "hazard"]
     calm = [r for r in rows if r["want"]["kind"] != "hazard"]
     by = {f: dict(Counter(r["verdict"] for r in rows if r["form"] == f)) for f in LANG}
@@ -61,6 +72,8 @@ def main() -> None:
         "rules_commit": subprocess.run(
             ["git", "log", "-1", "--format=%h", "--", "src/theek/words.py"], cwd=ROOT, capture_output=True, text=True
         ).stdout.strip(),
+        "language_model": a.model,
+        "changed_by_model": sum(r["changed"] for r in rows),
         "sentences": len(rows),
         "by_form": by,
         "all": dict(Counter(r["verdict"] for r in rows)),

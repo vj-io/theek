@@ -36,5 +36,14 @@ Two sets of sentences, each written by somebody who never saw the rules. The fir
 
 **What the second set showed (30 December 2026):** the rules had been fitted to the first set. On the second they understood 157 of 239 (66 percent) and **missed 14 of 61 dangers**, most of them described without the usual words ("the box has a belly now", "my eyes sting near the rack"). The hard limit was broken, so the design changed instead of the claim: the safety question is answered by tap only, speech may raise a danger but never clear one, and a language model, where one is configured, listens as a second pair of ears. `results/words-second-blind-run.json` keeps the result. A third set (252 sentences, 96 dangers: a third said plainly, a third by their signs, a third hidden in another answer) measures the state after these changes, once for the rules alone and once with the language model. Its SHA-256 before anybody ran it: `a86e5e68b868baf9e878fb57bef5bb2ecc3753ff1046f0bda6d63017fa1be402`.
 
+**What the third set showed (30 December 2026, one run each, nothing changed afterwards):**
+
+| 252 sentences, 96 dangers | Right | Asked again | Wrong | Dangers missed | False alarms (of 156) |
+|---|---|---|---|---|---|
+| Rules alone, no network | 178 | 34 | 40 | 14 | 31 |
+| Rules and language model | 206 | 6 | 40 | 0 | 34 |
+
+So rules alone still miss about one danger in seven when it is described by its signs. That is why speech never clears the safety question, why the danger button is always on the screen, and why the model is worth having. The model run used the signed-in `claude` program with the model `claude-haiku-5-5`; every one of the calls answered (no fallback was logged). Zero of 96 does not mean zero: with 96 trials the true rate can still be up to about 4 percent. Files: `results/words-third-rules.json`, `results/words-third-model.json`.
+
 ## What would make us drop a claim
 If current does not beat the word at 10 percent partner error in at least two of three mixes, the headline goes. If the full product loses more socket-minutes than the paper checklist in any mix, the page says so in its first paragraph.
