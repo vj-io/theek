@@ -45,7 +45,7 @@ def see(belief, readings, stopped, siblings):
     if siblings is not None:
         dark = [x.wanting > 0 and x.drawing == 0 for x in siblings]
         return replace(belief, near_dark=bool(dark) and all(dark))
-    flowing = any(r.status is Status.CHARGING for r in readings)
+    flowing = any(r.status is Status.CHARGING for r in readings) if readings else belief.flowing
     return replace(belief, stopped=frozenset(stopped), flowing=flowing)
 
 
