@@ -50,6 +50,7 @@ KEEP_REPORTS = 60  # per battery since the last step, for the proof
 IDLE_S, IDLE_LARGE_S, LARGE = 600, 900, 24  # way (b) of opening a case; the longer time above 24 sockets
 ALARM_S = 120  # a danger that was heard and not answered by a tap is one
 LOOK_S = 15  # a quiet station is looked at this often
+QUIET = 500  # of them in one turn of the loop, so that news never waits long. Enough for 30,000 stations
 BLIND_S = 180  # after a gap in the reports as long as this, idle time is counted from the start again
 ASK_S = 300  # no reaction: ask once more, then a person
 AGAIN_S = 600  # a waiting case is thought about again this often
@@ -338,11 +339,14 @@ class Engine:
             self.rate_at = self.clock
             self._learn_rate([b.top_a for b in self.batteries.values()])
             yield
+        quiet = 0
         for site in sorted(self.sites.values(), key=lambda s: not s.event):  # where something happened comes first
             case = site.case
             busy = case and (case.alarm or case.state != "watching")
-            wake = case and case.wake or self.clock - site.looked >= (1 if busy else LOOK_S)  # the brain needs 4 ms
-            if site.event or real or wake:
+            wake = case and case.wake or busy and self.clock - site.looked >= 1  # one look of the brain is 4 ms
+            old = quiet < QUIET and self.clock - site.looked >= LOOK_S
+            if site.event or real or wake or old:
+                quiet += old
                 self.look(site)
                 if site.case is not case:
                     self.v += 1  # a new case is shown at once

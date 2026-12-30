@@ -672,6 +672,21 @@ def test_the_station_where_something_happened_is_looked_at_first_and_shown_at_on
     assert seen == [last] and shop.engine.cases and shop.engine.v == v + 1
 
 
+def test_quiet_stations_take_turns_and_none_is_forgotten(monkeypatch):
+    monkeypatch.setattr(engine_module, "QUIET", 5)
+    shop = Shop("city").run(4)
+    seen = []
+    monkeypatch.setattr(shop.engine, "look", lambda s, look=shop.engine.look: (seen.append(s.station.id), look(s)))
+    shop.t += 30
+    shop.engine.take(shop.reports())
+    shop.engine.tick()
+    assert len(seen) == 5
+    for _ in range(len(shop.engine.sites) // 5):
+        shop.engine.changed = True
+        shop.engine.tick()
+    assert sorted(seen) == sorted(shop.engine.sites)
+
+
 def test_a_full_battery_says_nothing_about_a_socket_when_the_case_opens():
     shop = Shop()
     shop.soc["B-0003"] = 1.0
