@@ -172,6 +172,13 @@ def test_a_case_that_is_the_same_at_two_error_rates_runs_once(monkeypatch):
         ran.clear()
 
 
+@pytest.mark.parametrize("fault", ["MAIN_TRIP", "GRID_CUT", "ROW_TRIP:2", "PLUG_LOOSE"])
+def test_the_checklist_is_no_straw_man(healthy, fault):
+    """With an honest partner it names and ends every simple fault that he can repair, and it waits for the power."""
+    shop = run(opened(healthy, fault), "checklist")
+    assert right(shop.brief, shop.truth) and shop.end == "closed" and not shop.dead() and shop.sent == 0
+
+
 def test_one_row_for_each_case_and_arm():
     rows = seed_rows(SEED + 1, mixes=("mixed",), errors=(0.0, 0.1), use=("word", "current", "checklist", "technician"))
     assert sorted((r["arm"], r["error"]) for r in rows) == sorted([

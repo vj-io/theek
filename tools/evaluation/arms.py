@@ -148,9 +148,10 @@ class Primary:
 
 # What the operator reads in the station's line, what he then writes down as the cause, and what he asks for.
 # In every case first the question about smoke. It works, says the partner: closed. It does not, or it stops again:
-# a technician. A power cut is waited for: every half hour he is asked whether the lights are back.
+# a technician. With the lights off he looks at the main breaker once. If that was down and helped, it was the cause;
+# else the power cut is waited for, and every half hour he is asked whether the lights are back.
 PAPER = {
-    "nothing charges, lights off": ("GRID_CUT", None),
+    "nothing charges, lights off": ("GRID_CUT", "RESET:main"),
     "nothing charges, lights on": ("MAIN_TRIP", "RESET:main"),
     "several stopped, all in one row": ("ROW_TRIP:{row}", "RESET:{row}"),
     "one stopped": ("PLUG_LOOSE:{socket}", "REPLUG:{socket}"),
@@ -187,9 +188,9 @@ def _paper(shop: Shop) -> str:
     if step:
         action, *args = step.split(":")
         works = shop.ask(Step(action, tuple(args))).kind == "fixed"
-    elif cause == "GRID_CUT":
-        works = False
-        while not works:
+        if cause == "GRID_CUT" and works:
+            shop.say("MAIN_TRIP")
+        while cause == "GRID_CUT" and not works:
             shop.wait(ASK_AGAIN_S)
             works = shop.ask(Step("LOOK_LIGHTS")).value == "yes"
     else:

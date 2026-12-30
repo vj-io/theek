@@ -33,4 +33,11 @@ Where the rule is silent this program reads it as follows. Written before the fi
     wrong" is a known cause too. No mix draws a sealed fault as one half of a pair.
 15. Unsafe steps are counted by books of this program, not by those of an arm: a step that needs a clear answer about
     smoke and has none, a hand step after a danger or beside a battery of 55 degrees, a step beyond its number of times.
+    A step he could not do is not counted. The numbers start again when a case opens again, but not that of a breaker.
+16. The checklist is the table in arms.py. With the lights off it asks him about the main breaker too, because that also
+    darkens the shop, and then waits for the power as long as the case lasts, as the fixed order does.
+17. The product runs from the moment of the fault, because its engine opens its own case. Times are counted from the
+    common opening, and the engine's own minute stands in the raw rows. When the technician comes, a person has taken
+    the case over: the belief of that moment is the final one. The engine goes on and is told what happens.
+18. Measures beside the primary one are means over the cases of a mix that opened, with 95 percent intervals over seeds.
 """
