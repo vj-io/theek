@@ -13,7 +13,7 @@ test("time runs at 1 while the phone asks, and returns after the answer", async 
   await expect(page.locator(".time")).toContainText("at 1× while the phone asks");
   await page.getByRole("button", { name: FINE }).click();
   await expect(page.locator(".time")).toContainText("running at 30×");
-  expect(speeds.filter((s, i) => s !== speeds[i - 1]).slice(0, 3)).toEqual([30, 1, 30]);
+  await expect.poll(() => speeds.filter((s, i) => s !== speeds[i - 1]).slice(0, 3)).toEqual([30, 1, 30]);
 });
 
 test("the guide leads from a hidden fault over a lie to a measured repair in under 60 seconds", async ({ page, request }) => {
@@ -76,7 +76,7 @@ test("a dead charger ends with a technician, whose word does not close the case 
   const room = await makeRoom(request);
   await openStage(page, room);
   await room.hide(`CHARGER_DEAD:${room.n}`);
-  for (const text of ["धुआँ", `सॉकेट ${room.n}`, `चार्जर ${room.n}`]) {
+  for (const text of ["धुआं", "प्लग", "चार्जर"]) {
     await expect(page.locator(".phone .say")).toContainText(text);
     await page.getByRole("button", { name: /I cannot/ }).click();
   }
@@ -131,7 +131,7 @@ test("a plug pushed in just before the next question is still measured at full s
   const room = await makeRoom(request);
   await openStage(page, room);
   await room.pull();
-  await expect(page.locator(".phone .say")).toContainText("धुआँ");
+  await expect(page.locator(".phone .say")).toContainText("धुआं");
   await page.getByRole("button", { name: FINE }).click();
   await page.waitForTimeout(3000); // Two or three reports after his words, before the next question
   await expect(page.locator(".trace .measured")).toHaveCount(0);

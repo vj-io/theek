@@ -38,7 +38,7 @@ const STATES: Record<string, State> = {
       // Three safe steps, each refused, and the technician is sent.
       for (const n of [0, 1, 2]) {
         await p.locator(".answers .main").first().waitFor();
-        await p.locator(".say").filter({ hasText: ["धुआँ", `सॉकेट ${r.n}`, `चार्जर ${r.n}`][n]! }).waitFor();
+        await p.locator(".say").filter({ hasText: ["धुआं", "प्लग", "चार्जर"][n]! }).waitFor();
         await p.locator(".phone-always .rocker").nth(1).click();
       }
       await p.locator(".say").filter({ hasText: "तकनीशियन" }).waitFor();

@@ -67,6 +67,51 @@ test("a danger message that cannot be sent keeps the plate and is sent again", a
   expect(sent).toBe(2);
 });
 
+test("a danger that was only heard is asked back in his words; only a tap decides", async ({ page, request }) => {
+  const room = await makeRoom(request);
+  const hear = () => request.post(`/api/rooms/${room.code}/partner/${room.id}/say`, { data: { text: "धुआँ आ रहा है", lang: "hi" }, headers: { authorization: `Bearer ${room.tokens.partner}` } });
+  await hear();
+  await page.goto(`#/partner/${room.code}/${room.id}/${room.tokens.partner}`);
+  await expect(page.locator(".phone-saw")).toContainText("हमने सुना: “धुआँ आ रहा है”");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.getByRole("button", { name: /No, all fine/ }).click();
+  await expect(page.locator(".phone-saw")).not.toContainText("धुआँ");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  await hear();
+  await page.route("**/answer", async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  await page.getByRole("button", { name: /Yes, something/ }).click();
+  await expect(page.getByRole("alert")).toContainText("DANGER", { timeout: 500 });
+  await expect(page.getByRole("alert")).toContainText("The control room knows");
+});
+
+test("a step is spoken with its own clips", async ({ page, request }) => {
+  const room = await makeRoom(request);
+  await room.pull();
+  await page.goto(`#/partner/${room.code}/${room.id}/${room.tokens.partner}`);
+  const clip = page.waitForResponse(/voice/);
+  await page.getByRole("button", { name: "फिर से सुनिए" }).click();
+  expect((await clip).url()).toMatch(/voice\/hi\/smell_heat\.m4a$/);
+  expect((await clip).headers()["content-type"]).toContain("audio"); // Not the page that stands in for a missing file
+});
+
+test("he taps the socket a battery is in; the service lists only what he cannot do", async ({ page, request }) => {
+  const room = await makeRoom(request);
+  await room.pull();
+  const state = await room.live((s) => s.cases[0]?.step);
+  Object.assign(state.cases[0]!.step!, { id: "WHERE:B-0086", action: "WHERE", args: ["B-0086"], tap: [{ id: "cannot", hi: "पता नहीं चल रहा", en: "I cannot tell" }] });
+  await page.route("**/live", (r) => r.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(state)}\n\n` }));
+  await page.route("**/answer", (r) => r.fulfill({ json: {} }));
+  await page.goto(`#/partner/${room.code}/${room.id}/${room.tokens.partner}`);
+  await expect(page.locator(".answers .rocker")).toHaveCount(13);
+  const sent = page.waitForRequest("**/answer");
+  await page.getByRole("button", { name: "7", exact: true }).click();
+  expect((await sent).postDataJSON()).toEqual({ step: "WHERE:B-0086", tap: "7" });
+});
+
 test("one repair with the keyboard alone", async ({ page, request }) => {
   const room = await makeRoom(request);
   await openStage(page, room);
@@ -81,8 +126,8 @@ test("one repair with the keyboard alone", async ({ page, request }) => {
     throw new Error(`Tab never reached ${name}`);
   };
   await press(`Plug ${room.n}: in`); // Out it comes
-  await press(/^नहीं No$/);
-  await expect(page.locator(".phone .say")).toContainText(`सॉकेट ${room.n}`);
+  await press(/No, all fine/);
+  await expect(page.locator(".phone .say")).toContainText("प्लग");
   await press(`Plug ${room.n}: out`);
   await expect(page.locator(".trace .closed")).toHaveCount(1);
 });

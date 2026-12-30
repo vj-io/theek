@@ -11,6 +11,9 @@ type Words = [hi: string, en: string];
 export const claimed = (c?: Case | null) =>
   !!c?.trace.some((x) => x.kind === "heard" && /ठीक|theek|fixed|fine/i.test(x.text_hi + x.text_en));
 
+/** What "ठीक है" stands for: it is repaired. The bare words would also answer "no" to the question about smoke. */
+export const FIXED = "ठीक हो गया";
+
 /** One asking of one step: the same step may be asked again later. */
 export const asked = (s: Step) => `${s.id} ${s.asked_at}`;
 
@@ -27,7 +30,7 @@ async function speak(clips: string[], lang: Lang) {
   voice?.pause();
   const mine = (voice = new Audio());
   for (const clip of clips) {
-    mine.src = `./voice/${lang}/${clip}.mp3`;
+    mine.src = `./voice/${lang}/${clip}.m4a`;
     try {
       await mine.play();
       await new Promise((r) => (mine.onended = mine.onpause = r));
@@ -88,7 +91,7 @@ export function Phone({
   const [said, setSaid] = useState<string | null>(null);
   const [reply, setReply] = useState<{ on: string | null; w: Words } | null>(null);
   const [answered, setAnswered] = useState<string | null>(null);
-  const [danger, setDanger] = useState<"no" | "sending" | "failed" | "sent">("no");
+  const [danger, setDanger] = useState<"no" | "sending" | "failed">("no");
   const [hears, setHears] = useState(false);
   const [listening, setListening] = useState(false);
   const plate = useRef<HTMLElement>(null);
@@ -118,21 +121,27 @@ export function Phone({
   // Danger shows at once and stays. From the moment the server knows, only the control room can lift it.
   const known = c?.state === "hazard";
   if (known && danger !== "no") setDanger("no");
-  const sendDanger = useCallback(() => {
-    setDanger("sending");
-    product(`${base}/say`, token, { text: "ख़तरा", lang: "hi" }).then(
-      () => setDanger("sent"),
-      () => setDanger("failed"),
-    );
-  }, [base, token]);
+  // The service asks back when it only heard of a danger. This one was pressed, so the page says yes by itself.
+  const smell = step?.action === "SMELL_HEAT" ? step.id : null;
+  const smellAsked = smell && asked(step!);
+  const pressed = danger !== "no";
   useEffect(() => {
-    if (danger !== "failed") return;
-    const again = setTimeout(sendDanger, 3000);
-    return () => clearTimeout(again);
-  }, [danger, sendDanger]);
-  const hazard = known || danger !== "no";
+    if (!pressed) return;
+    const tellThem = () =>
+      (smell ? product(`${base}/answer`, token, { step: smell, tap: "yes" }) : product(`${base}/say`, token, { text: "ख़तरा", lang: "hi" })).then(
+        () => setDanger((d) => (d === "failed" ? "sending" : d)),
+        () => setDanger((d) => (d === "sending" ? "failed" : d)),
+      );
+    void tellThem();
+    const again = setInterval(tellThem, 3000);
+    return () => clearInterval(again);
+  }, [pressed, base, token, smell, smellAsked]);
+  const hazard = known || pressed;
   useEffect(() => {
-    if (hazard) plate.current?.focus();
+    if (!hazard) return;
+    plate.current?.focus();
+    if (touched) void speak(["danger_stop"], first);
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [hazard]);
 
   const tell = (w: Words) => setReply({ on: step && asked(step), w });
@@ -144,11 +153,11 @@ export function Phone({
     product<Said>(`${base}/say`, token, { text, lang }).then((r) => {
       tell([r.reply_hi, r.reply_en]);
       const kinds = r.understood.map((u) => u.kind);
-      if (kinds.includes("hazard")) setDanger("sent");
       if (kinds.includes("fixed")) setSaid(c?.id ?? null);
       onAct?.(kinds.includes("fixed") ? "fixed" : "answer");
     }, fail);
   const answer = (s: Step, tap: string) => {
+    if (s.action === "SMELL_HEAT" && tap === "yes") return setDanger("sending");
     setAnswered(asked(s));
     product(`${base}/answer`, token, { step: s.id, tap }).then(() => onAct?.("answer"), fail);
   };
@@ -174,11 +183,11 @@ export function Phone({
   const stopListening = useRef<() => void>(() => {});
 
   if (hazard) {
-    const text: Words = step ? [step.say_hi, step.say_en] : ["दूर हट जाइए। कुछ मत छुइए।", "Step away. Touch nothing."];
+    const text: Words = step ? [step.say_hi, step.say_en] : ["रुक जाइए! अभी किसी भी चीज़ को हाथ मत लगाइए।", "Stop now! Please do not touch anything at all."];
     const sent: Words =
       danger === "failed"
         ? ["संदेश अभी नहीं गया। फिर भेज रहे हैं।", "The message has not gone out yet. Trying again."]
-        : danger === "sending"
+        : !known
           ? ["कंट्रोल रूम को बता रहे हैं।", "Telling the control room."]
           : ["कंट्रोल रूम को बता दिया है। वही इसे हटा सकता है।", "The control room knows. Only they can lift this."];
     return (
@@ -205,7 +214,10 @@ export function Phone({
   const busy = c && ["working", "verifying"].includes(c.state);
   const view = step && !waiting ? { big: [step.say_hi, step.say_en] as Words, more: undefined } : situation(c, station.line);
   const measured = busy ? c.trace.findLast((x) => x.kind === "measured") : undefined;
-  const saw = (reply?.on === (step && asked(step)) && reply?.w) || (measured && step && !waiting ? [measured.text_hi, measured.text_en] : null);
+  const heard: Words | null = step?.heard && !waiting ? [`हमने सुना: “${step.heard}”`, `We heard: “${step.heard}”`] : null;
+  const saw = heard || (reply?.on === (step && asked(step)) && reply?.w) || (measured && step && !waiting ? [measured.text_hi, measured.text_en] : null);
+  // He taps the socket itself. What he cannot do has its own button below, always.
+  const taps = !step ? [] : step.action === "WHERE" ? [...Array.from({ length: station.line.sockets }, (_, i) => String(i + 1)).map((n) => ({ id: n, hi: n, en: n })), ...step.tap.filter((x) => !Number(x.id))] : step.tap.filter((x) => x.id !== "cannot");
   const claim = !!busy && (said === c.id || claimed(c));
   return (
     <section className="phone" aria-label={both([`पार्टनर का फ़ोन, ${station.name}`, `Partner's phone, ${station.name}`])[0]}>
@@ -246,8 +258,8 @@ export function Phone({
           {view.more && <p className="phone-more"><Two first={first} w={view.more} /></p>}
         </div>
         {step && !waiting && (
-          <div className={step.tap.length > 6 ? "answers rack" : "answers"}>
-            {step.tap.map((x) => (
+          <div className={step.action === "WHERE" ? "answers rack" : "answers"}>
+            {taps.map((x) => (
               <button key={x.id} className="rocker main" onClick={() => answer(step, x.id)}>
                 <span lang={langs[0]}>{both([x.hi, x.en])[0]}</span>
                 {x.hi !== x.en && <span className="small" lang={langs[1]}>{both([x.hi, x.en])[1]}</span>}
@@ -264,9 +276,9 @@ export function Phone({
         )}
       </div>
       <footer className="phone-always">
-        <button className="rocker" onClick={() => void send("ठीक है", "hi")}><Two first={first} w={["ठीक है", "It is fine"]} /></button>
-        <button className="rocker" onClick={() => void send("नहीं कर सकता", "hi")}><Two first={first} w={["नहीं होगा", "I cannot"]} /></button>
-        <button className="rocker is-danger" onClick={sendDanger}><Two first={first} w={["ख़तरा", "Danger"]} /></button>
+        <button className="rocker" onClick={() => void send(FIXED, "hi")}><Two first={first} w={["ठीक है", "It is fine"]} /></button>
+        <button className="rocker" onClick={() => (step?.tap.some((x) => x.id === "cannot") && !waiting ? answer(step, "cannot") : void send("मुझसे नहीं होगा", "hi"))}><Two first={first} w={["नहीं होगा", "I cannot"]} /></button>
+        <button className="rocker is-danger" onClick={() => setDanger("sending")}><Two first={first} w={["ख़तरा", "Danger"]} /></button>
         {hears && (
           <button className="rocker mic" aria-pressed={listening} onClick={() => (listening ? stopListening.current() : void listen())}>
             <Two first={first} w={listening ? ["सुन रहे हैं। रोकिए", "Listening. Stop"] : ["बोलकर बताइए", "Say it"]} />

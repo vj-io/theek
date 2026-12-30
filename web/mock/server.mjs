@@ -1,6 +1,7 @@
 // A scripted stand-in for the service (/api/...), so that the pages can be built before it is merged. Then it is thrown away.
 // The world is the real one: `python -m world` with THEEK_INGEST_URL=http://127.0.0.1:5181/api/ingest.
 // It reads currents from the reports, but takes from the world's truth which socket a battery is in. The service may not.
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 
 const PORT = Number(process.env.PORT ?? 5181);
@@ -55,9 +56,19 @@ function charges(r, s) {
 const rowOf = (n) => Math.floor((n - 1) / 4);
 
 // ---- the product's side ----
-const say = (action, args, say_en, say_hi, waits_for, tap) => ({ action, args: args.map(String), say_en, say_hi, waits_for, tap, clips: [] });
-const DONE = [{ id: "done", en: "Done", hi: "कर दिया" }];
-const YESNO = [{ id: "yes", en: "Yes", hi: "हाँ" }, { id: "no", en: "No", hi: "नहीं" }];
+// Sentences, buttons and clip names as src/theek/words.py gives them.
+const CLIPS = JSON.parse(await readFile(new URL("../public/voice/manifest.json", import.meta.url), "utf8"));
+const cap = (x) => x[0].toUpperCase() + x.slice(1);
+function say(action, args, waits_for, tap) {
+  const label = action === "LOOK_BREAKER" || action === "RESET" ? (args[0] === "main" ? "main" : `row${args[0]}`) : args.length ? `s${String(args[0]).padStart(2, "0")}` : null;
+  const clips = [label, action.toLowerCase()].filter(Boolean);
+  const text = (l) => (label ? `${CLIPS[l][label]}: ${CLIPS[l][clips[1]][0].toLowerCase()}${CLIPS[l][clips[1]].slice(1)}` : CLIPS[l][clips[0]]);
+  return { action, args: args.map(String), say_en: text("en"), say_hi: text("hi"), waits_for, tap, clips };
+}
+const DONE = [{ id: "done", en: "Done", hi: "हो गया" }, { id: "cannot", en: "I cannot", hi: "मुझसे नहीं होगा" }];
+const CLEAR = [{ id: "no", en: "No, all fine", hi: "नहीं, सब ठीक" }, { id: "yes", en: "Yes, something", hi: "हाँ, कुछ है" }];
+const DOWN = [{ id: "yes", en: "Yes, down", hi: "हाँ, नीचे है" }, { id: "no", en: "No, up", hi: "नहीं, ऊपर है" }];
+const smell = () => say("SMELL_HEAT", [], "word", CLEAR);
 /** What has stopped: every socket that could charge, every one of a row, or single ones. */
 function extent(r, aff) {
   const could = r.sockets.filter((s) => charges(r, s) !== null).map((s) => s.socket);
@@ -65,16 +76,14 @@ function extent(r, aff) {
   return all(could) ? "main" : all(could.filter((n) => rowOf(n) === rowOf(aff[0]))) ? "row" : "socket";
 }
 function plan(aff, table, size) {
-  const smell = say("SMELL_HEAT", [], "Is there any smoke, smell or heat?", "क्या धुआँ, गंध या गर्मी है?", "word", YESNO);
   const n = aff[0];
-  if (table) return [say("REPLUG", [n], `Push the plug at socket ${n} in firmly.`, `सॉकेट ${n} का प्लग ज़ोर से लगाइए।`, "current", DONE)];
-  if (size === "main") return [smell, say("RESET", ["main"], "Push the main lever up, once.", "मेन लीवर एक बार ऊपर कीजिए।", "current", DONE)];
+  if (table) return [say("REPLUG", [n], "current", DONE)];
+  if (size === "main") return [smell(), say("RESET", ["main"], "current", DONE)];
   if (size === "row") {
     const row = rowOf(n) + 1;
-    return [smell, say("LOOK_BREAKER", [row], `Is lever ${row} down?`, `क्या लीवर ${row} नीचे है?`, "word", YESNO), say("RESET", [row], `Push lever ${row} up, once.`, `लीवर ${row} एक बार ऊपर कीजिए।`, "current", DONE)];
+    return [smell(), say("LOOK_BREAKER", [row], "word", DOWN), say("RESET", [row], "current", DONE)];
   }
-  return [smell, say("REPLUG", [n], `Pull out plug ${n}, then push it in firmly.`, `सॉकेट ${n} का प्लग निकालकर ज़ोर से लगाइए।`, "current", DONE),
-    say("POWER_CYCLE", [n], `Switch charger ${n} off, count to ten, switch it on.`, `चार्जर ${n} बंद कीजिए, दस गिनिए, फिर चालू कीजिए।`, "current", DONE)];
+  return [smell(), say("REPLUG", [n], "current", DONE), say("POWER_CYCLE", [n], "current", DONE)];
 }
 function believe(aff, failed, size) {
   const n = aff[0];
@@ -153,6 +162,7 @@ function answer(r, step, tap) {
   const t = c.step.tap.find((x) => x.id === tap);
   if (!t) return [400, { error: { code: "tap", message_en: "No such answer.", message_hi: "ऐसा जवाब नहीं है।" } }];
   if (c.step.action === "SMELL_HEAT" && tap === "yes") return hazard(r, c), [200, {}];
+  if (tap === "cannot") return words(r, "नहीं"), [200, {}];
   trace(r, c, "heard", `Partner: ${t.en}.`, `पार्टनर: ${t.hi}।`);
   if (c.step.waits_for === "word") c.at++, ask(r, c);
   else (c.step = null), (c.measuring = 1);
@@ -162,8 +172,17 @@ function words(r, text) {
   const kind = /ख़तरा|खतरा|danger|smoke|धुआँ/i.test(text) ? "hazard" : /नहीं|cannot|can't/i.test(text) ? "cannot" : /ठीक|theek|fine/i.test(text) ? "fixed" : "unknown";
   let c = live(r);
   if (kind === "hazard") {
+    // Only heard: everything stops, and the question comes back with his words.
     if (!c) open(r, [], "partner"), (c = live(r));
-    hazard(r, c);
+    if (c.state !== "hazard") {
+      c.state = "working";
+      trace(r, c, "heard", `Partner: “${text}”.`, `पार्टनर: “${text}”।`);
+      c.plan.splice(c.at, 0, { ...smell(), heard: text });
+      ask(r, c);
+    }
+  } else if (c?.step?.action === "SMELL_HEAT" && text === "ठीक है") {
+    answer(r, c.step.id, "no"); // "It is fine" answers this question. words.py reads it so too
+    return { understood: [{ kind: "answer", value: "no", confidence: 1 }], reply_en: "", reply_hi: "" };
   } else if (c?.state === "working" && kind === "fixed") {
     trace(r, c, "heard", "Partner: “theek hai”.", "पार्टनर: “ठीक है”।");
     c.retry = c.step?.waits_for === "word";
@@ -174,7 +193,7 @@ function words(r, text) {
     c.at++;
     ask(r, c);
   }
-  const reply = { fixed: ["Looking at the batteries.", "बैटरियाँ देख रहे हैं।"], cannot: ["Fine, we try something else.", "ठीक, कुछ और करते हैं।"], hazard: ["Step away.", "दूर हट जाइए।"], unknown: ["Please use the buttons.", "बटन दबाकर बताइए।"] }[kind];
+  const reply = { fixed: [CLIPS.en.still_no_current, CLIPS.hi.still_no_current], cannot: ["Fine, we try something else.", "ठीक, कुछ और करते हैं।"], hazard: ["Step away.", "दूर हट जाइए।"], unknown: ["Please use the buttons.", "बटन दबाकर बताइए।"] }[kind];
   return { understood: [{ kind, value: null, confidence: 1 }], reply_en: reply[0], reply_hi: reply[1] };
 }
 
@@ -205,7 +224,7 @@ function decide(r, d, trouble) {
   return { kind: "redirect", station: "S02", reason_en: "Mill Gate has more full batteries and you can reach it.", reason_hi: "मिल गेट पर ज़्यादा बैटरी हैं, आप वहाँ पहुँच सकते हैं।" };
 }
 
-const SAMPLE = JSON.parse(await (await import("node:fs/promises")).readFile(new URL("./results.json", import.meta.url), "utf8"));
+const SAMPLE = JSON.parse(await readFile(new URL("./results.json", import.meta.url), "utf8"));
 
 createServer(async (q, a) => {
   const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };

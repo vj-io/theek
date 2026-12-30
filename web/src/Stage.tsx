@@ -6,7 +6,7 @@ import { Causes, Options, ProofTable, TechnicianLine, TraceList } from "./Knows"
 import { clock, LangButton, useLang } from "./lang";
 import { liveUrl, product, type Refused, useRoom, useStream, useTell, useTruth, world } from "./live";
 import { Claim, Meter, needle } from "./Meter";
-import { asked, claimed, openCase, Phone } from "./Phone";
+import { asked, claimed, FIXED, openCase, Phone } from "./Phone";
 import { Shop } from "./Shop";
 
 export const pageLink = (...parts: string[]) => `${window.location.origin}${window.location.pathname}#/${parts.join("/")}`;
@@ -87,11 +87,11 @@ function HideFault({ room, station, rows, batteries }: { room: string; station: 
   );
 }
 
-const SAY: Record<RobotSaid["claim"]["kind"], string> = { fixed: "ठीक है", cannot: "नहीं कर सकता", hazard: "ख़तरा", done: "कर दिया", where: "शेल्फ़ पर है", answer: "पता नहीं", unknown: "पता नहीं" };
+const SAY: Record<RobotSaid["claim"]["kind"], string> = { fixed: FIXED, cannot: "मुझसे नहीं होगा", hazard: "ख़तरा", done: "कर दिया", where: "शेल्फ़ पर है", answer: "पता नहीं", unknown: "पता नहीं" };
 /** The robot's answer as the partner would give it: a button of the step if there is one, else words. */
 function press(step: Step, { claim }: RobotSaid): { tap: string } | { text: string } {
-  const wish = claim.kind === "where" ? String(claim.socket ?? claim.value) : claim.kind === "answer" ? claim.value : claim.kind;
-  return step.tap.some((x) => x.id === wish) ? { tap: wish! } : { text: SAY[claim.kind] };
+  const wish = claim.kind === "where" ? String(claim.socket ?? "cannot") : claim.kind === "answer" ? claim.value : claim.kind === "hazard" && step.action === "SMELL_HEAT" ? "yes" : claim.kind;
+  return claim.socket || step.tap.some((x) => x.id === wish) ? { tap: wish! } : { text: SAY[claim.kind] };
 }
 
 function Table({ room, renew }: { room: Room; renew: () => void }) {

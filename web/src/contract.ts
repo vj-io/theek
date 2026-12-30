@@ -61,7 +61,8 @@ export interface Step {
   args: string[];
   say_hi: string;
   say_en: string;
-  clips: string[];
+  clips: string[]; // voice/{hi|en}/{name}.m4a, one after the other
+  heard?: string | null; // A danger that was only heard: the words, asked back
   tap: Tap[];
   asked_at: string;
   waits_for: "word" | "current";
