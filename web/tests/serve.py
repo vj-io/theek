@@ -1,4 +1,4 @@
-"""`uv run theek` for the page tests: the real service and the real world. Every test makes a room, so no limit on rooms.
+"""`uv run theek` for the page tests: real service, real world. Every test makes a room, so no limit on rooms.
 
 THEEK_PORT and THEEK_WORLD_PORT move both to other ports.
 """
