@@ -58,6 +58,10 @@ def point(rows: list[dict], mix: str, error: float, arms: Sequence[str] = PRIMAR
     if "word_told" in arms:
         out |= {"told": found["word_told"], "diff_told": found["over word_told"]}
         out["says_told"] = says(out["diff_told"])
+    dead = [[float(r["closed_dead"] > 0) for r in by_arm[arm]] for arm in ("word", "current")]
+    spared = [x - y for x, y in zip(*dead, strict=True)]
+    out["closed_dead"] = dict(zip(("word", "current", "diff"), intervals([*dead, spared]), strict=True))
+    out["closed_dead"]["says"] = says(out["closed_dead"]["diff"])
     return out | {"opened": len(by_arm["word"]), "beside": beside}
 
 

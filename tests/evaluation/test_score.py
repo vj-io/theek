@@ -65,6 +65,19 @@ def test_a_gain_is_claimed_only_where_it_is_shown():
     assert not score.comparison(better, 100, (0.0, 0.1))["headline_holds"]
 
 
+def test_cases_closed_with_a_dead_socket_get_a_paired_interval_and_decide_nothing():
+    rows = made(range(100), {"word": 0.5, "current": 0.5, "word_told": 0.5})
+    before = score.comparison(rows, 100, (0.1,))
+    assert before["mixes"][0]["points"][0]["closed_dead"]["says"] == "no difference shown"
+    for r in rows:
+        r["closed_dead"] = 2 if r["arm"] == "word" and r["seed"] % 5 == 0 else 0  # two dead sockets are one case
+    after = score.comparison(rows, 100, (0.1,))
+    found = after["mixes"][0]["points"][0]["closed_dead"]
+    assert found["word"]["share"] == found["diff"]["share"] == 0.2 and found["current"]["share"] == 0
+    assert found["diff"]["lo"] > 0 and found["says"] == "current is better"
+    assert not after["headline_holds"]
+
+
 def test_the_arm_that_was_told_stands_beside_and_decides_nothing():
     """Its own paired interval against "current". The headline stays with "word", as the rule says."""
     rows = made(range(100), {"word": 0.3, "current": 0.7, "word_told": 0.7})

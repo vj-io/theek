@@ -20,7 +20,7 @@ Same detection, same inference, same fixed order of steps (`docs/spec/fixed_orde
 Partner error 0, 10, 20 and 30 percent. Primary measure: share of cases whose top cause at the end is the true one. For doubles, both must be named. For sealed faults, "unknown" is the right answer. 95 percent intervals by bootstrap over seeds, paired. We claim a gain only where the interval of the difference excludes zero. At 0 percent we expect little: an honest partner can still miss a second dead socket, and Word does not know that he is honest.
 
 ## Shown beside it, always
-Minutes to the last correct belief; cases closed while a socket was still dead; visits; socket-minutes lost until really repaired; unsafe steps sent (must be 0); share of sealed faults given a known cause with more than 0.8.
+Minutes to the last correct belief; cases closed while a socket was still dead; visits; socket-minutes lost until really repaired; unsafe steps sent (must be 0); share of sealed faults given a known cause with more than 0.8. "Cases closed while a socket was still dead" also gets a paired interval for Word against Current at every partner error (`closed_dead`), because it is the question of the statement: is the station really back? This interval was added on 30 December 2026, after development seeds and before the published run. It decides nothing about the claim above.
 
 ## Secondary arms
 At 10 percent partner error, on the same seeds and mixes. The full product is the engine of the service itself (`src/theek/engine.py`), fed with the world's reports, not a copy of its rules.
