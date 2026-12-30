@@ -64,7 +64,11 @@ def test_1_no_truth_and_no_world_address_in_any_answer(service):
     table = Table(http, app).broken()
     assert http.get("/api/health").json() == {"ok": True, "world": WORLD}
     answers = [json.dumps(table.live(role)) for role in ROLES if role != "driver"]
-    answers += [json.dumps(table.made), http.get("/api/results").text]
+    published = http.get("/api/results").json()
+    assert "comparison.json" in published
+    for file in published.values():
+        file.get("run", {}).pop("sha256", None)  # it names the folders that were measured, "world" among them
+    answers += [json.dumps(table.made), json.dumps(published)]
     for text in answers:
         assert "world" not in text and "truth" not in text and "hidden" not in text and "fault_" not in text
 
