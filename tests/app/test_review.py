@@ -5,6 +5,7 @@ import re
 import socket
 import sys
 import time
+import wave
 from dataclasses import replace
 from functools import partial
 
@@ -14,7 +15,7 @@ from feeder import Shop
 from server import Table, running
 from test_engine import DONE, FIXED, NO, broken_socket, script
 
-from theek import cli
+from theek import api, cli
 from theek.api import create_app as theek_app
 from theek.brain.belief import B
 from theek.drivers import Driver, minutes_to_full
@@ -561,3 +562,26 @@ def test_23_one_battery_is_not_batteries():
         "One battery stopped charging: 02.", "एक बैटरी में करंट रुक गया: 02।")
     assert trace("opened_stopped", n=2, batteries="02, 03")[0] == "2 batteries stopped charging: 02, 03."
     assert trace("opened_idle", n=1)[0].startswith("One socket has stayed")
+
+
+# 16 What is uploaded as a recording -----------------------------------------------------------------------------------
+
+
+def test_16_a_playlist_is_no_recording_and_nothing_it_names_is_opened(tmp_path):
+    pytest.importorskip("av")
+    sound = tmp_path / "secret.wav"
+    with wave.open(str(sound), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16_000)
+        w.writeframes(b"\1\2" * 16_000)
+    assert len(api._samples(sound.read_bytes())) > 15_000  # as a recording it is read
+    with socket.create_server(("127.0.0.1", 0)) as other:
+        other.settimeout(0.3)
+        there = f"http://127.0.0.1:{other.getsockname()[1]}/a"
+        for playlist in (f"ffconcat version 1.0\nfile '{sound}'\n", f"ffconcat version 1.0\nfile '{there}.wav'\n",
+                         f"#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXTINF:5,\n{there}.ts\n#EXT-X-ENDLIST\n"):
+            with pytest.raises(Refused, match="bad_request"):
+                api._samples(playlist.encode())
+        with pytest.raises(TimeoutError):
+            other.accept()

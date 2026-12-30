@@ -36,6 +36,7 @@ from theek.words import from_tap, understand
 MAX_BODY = 1_000_000
 MAX_STREAMS = 200  # per room
 MAX_AUDIO_S = 10.5
+RECORDINGS = "matroska,webm,mov,mp4,ogg,wav"  # a playlist could make this server open what it names
 EARS = 4  # sentences of one station that wait for a language model
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE.parents[1] / "results"
@@ -339,12 +340,12 @@ def _samples(audio: bytes) -> Any:
     rate, found, length = 16_000, [], 0
     to = av.AudioResampler(format="flt", layout="mono", rate=rate)
     try:
-        with av.open(io.BytesIO(audio)) as recording:
+        with av.open(io.BytesIO(audio), options={"format_whitelist": RECORDINGS}) as recording:
             for frame in recording.decode(recording.streams.audio[0]):
-                found += [part.to_ndarray()[0] for part in to.resample(frame)]
                 length += frame.samples / frame.sample_rate
                 if length > MAX_AUDIO_S:
                     raise Refused(413, "too_large")
+                found += [part.to_ndarray()[0] for part in to.resample(frame)]
     except (av.FFmpegError, IndexError) as e:  # not a recording, or one without sound
         raise Refused(400, "bad_request") from e
     if not found:
