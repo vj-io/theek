@@ -54,14 +54,14 @@ Expected current by charge level: full rate up to 0.80, then falling in a straig
 |---|---|---|---|
 | `SMELL_HEAT` | partner | Smoke, smell, swelling, heat, water? Always before the first touch | his word |
 | `LOOK_LIGHTS` | partner | Do the room lights work? | his word |
-| `LOOK_BREAKER:main` or `:row` | partner | Is the lever down? | his word |
+| `LOOK_BREAKER:main` or `LOOK_BREAKER:2` (a row's number) | partner | Is the lever down? | his word |
 | `LOOK_LAMP:socket` | partner | Is the charger's lamp on? | his word |
 | `WHERE:battery` | partner | Tap the socket this battery is in | his tap, confirmed by the next measured step |
 | `REPLUG:socket` | partner | Pull the plug, push it in firmly | current |
 | `POWER_CYCLE:socket` | partner | Charger off, count to ten, on | current |
 | `COOL:socket` | partner | Free the air around it, wait ten minutes | current |
 | `MOVE:battery:socket` | partner | Put this battery into that socket | current of that battery |
-| `RESET:main` or `:row` | partner | Lever up, once only | current |
+| `RESET:main` or `RESET:2` | partner | Lever up, once only | current |
 | `SET_ASIDE:battery` | partner | Take this battery out of use | nothing left to charge there |
 | `NEIGHBOURS` | agent | Are stations on the same feeder dark too? | their batteries |
 | `WAIT_POWER` | agent | The area has no power: tell people, watch, act when it returns | current |
@@ -74,12 +74,15 @@ Expected current by charge level: full rate up to 0.80, then falling in a straig
 Fields of a step in the catalogue: `id, who, minutes, max_times, touches, needs, forbidden_when, evidence, say_hi, say_en, tap (list of answers)`.
 
 ## 6. Case
+**Danger, heard or tapped.** A danger that is tapped, or measured as a hot battery, puts the case into `hazard`; only the control room lifts it. A danger that was only *heard* stops everything at once too, but speech is misheard, so the next step is `SMELL_HEAT` again (whatever `max_times` says) with the words that were heard. A tapped "no" goes on; a tapped "yes", or no answer for two minutes of station time, is `hazard`. No other step is sent in between.
+
 States: `working`, `waiting_power`, `waiting_technician`, `verifying`, `watching`, `closed`, `hazard`, `human`. A case enters `watching` only through the closing rule and becomes `closed` 48 hours of station time later.
 
 **Closing rule.** Every affected socket has shown `charging` in three reports in a row since the last step, and no open way (a) or (b) is left. A socket nobody can test, because no battery has room to charge, is listed as "not proven" and keeps the case open. A socket whose charger is dead may be taken out of service by the control room or left for the technician; the station is then re-rated and the case stays with the technician. No person's word is an input.
 
 Case JSON: `{id, station, opened, state, opened_by: "batteries"|"partner"|"driver", affected: [socket], belief: [{cause, p}], unknown_p, step: Step|null, trace: [Trace], proof: [{socket, battery, reports, needed, ok}], technician: {state, part, brief, eta_min}|null, line, reliability}`
-Step: `{id, action, args, say_hi, say_en, clips: [name], tap: [{id, hi, en}], asked_at, waits_for: "word"|"current", seconds_left}`
+Step: `{id, action, args, say_hi, say_en, clips: [name], heard?: text, tap: [{id, hi, en}], asked_at, waits_for: "word"|"current", seconds_left}`
+`clips` are names without a language; the file is `voice/{hi|en}/{name}.m4a`, played in order.
 Trace: `{n, ts, kind: "saw"|"asked"|"heard"|"measured"|"decided"|"refused"|"sent"|"closed"|"reopened", text_en, text_hi, belief: [{cause, p}], options: [{action, cost_min, chosen}]}`
 
 ## 7. Product API (all under `/api`, JSON)
@@ -87,7 +90,7 @@ Trace: `{n, ts, kind: "saw"|"asked"|"heard"|"measured"|"decided"|"refused"|"sent
 |---|---|---|
 | `POST /rooms` | anyone, rate limited | Section 1 |
 | `GET /rooms/{code}/live` | any role | Server-sent events. Each message is the whole state this role may see, at most four a second, with `v` counting up |
-| `POST /rooms/{code}/partner/{station}/answer` `{step, tap}` | partner | Answer or "done" for the open step |
+| `POST /rooms/{code}/partner/{station}/answer` `{step, tap}` | partner | Answer or "done" for the open step. For `WHERE`, `tap` is the socket number; for `SMELL_HEAT`, "yes" is a danger |
 | `POST /rooms/{code}/partner/{station}/say` `{text, lang}` | partner | Free words; returns `{understood: [Claim], reply_hi, reply_en}` |
 | `POST /rooms/{code}/partner/{station}/report` | partner | "Something is wrong", no details needed |
 | `POST /rooms/{code}/technician/{case}` `{event: "arrived"|"done"|"cannot"}` | technician | |
@@ -99,6 +102,7 @@ Trace: `{n, ts, kind: "saw"|"asked"|"heard"|"measured"|"decided"|"refused"|"sent
 State for control: `{v, room, clock, speed, stations: [{id, name, lat, lon, feeder, line, status: "ok"|"smaller"|"down"|"dark"|"hazard", case?}], cases: [Case], drivers: [{id, lat, lon, heading, range_km, eta_min, needs, decision: {kind, station, reason_hi, reason_en}}], learned: {mix: [{cause, n}], partners: [{station, right, asked}]}, score: {arrived_ok, wasted, stranded}}`.
 Partner sees his station, its line, his step and the short trace. Driver sees his own decision (`#token` plus `driver` in the path). Technician sees his briefs.
 
+`battery` in a claim is what was said, the last two digits; the service matches it to a battery of this station.
 Claim: `{kind: "answer"|"done"|"cannot"|"fixed"|"hazard"|"where"|"unknown", value, socket?, battery?, confidence}`.
 Errors: `{error: {code, message_en, message_hi}}` with 400, 401, 403, 404, 409 (step already answered), 413, 429.
 

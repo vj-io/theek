@@ -1,0 +1,29 @@
+# Every sentence outside the catalogue that the partner, driver or technician hears or reads.
+# A {placeholder} is a leading label (words.py). The sentence after it is one voice clip.
+say:
+  # The reply when somebody says "theek hai" and no current flows. It blames nobody.
+  still_no_current:   {hi: "जी, शुक्रिया। पर अभी करंट नहीं आ रहा, एक बार और देखते हैं।", en: "Thank you. The current is not flowing yet, let's check again."}
+  danger_stop:        {hi: "रुक जाइए! अभी किसी भी चीज़ को हाथ मत लगाइए।", en: "Stop now! Please do not touch anything at all."}
+  danger_away:        {hi: "सबको दूर रखिए, आग दिखे तो एक सौ एक पर फ़ोन कीजिए।", en: "Keep everyone away. If you see fire, call one-zero-one."}
+  danger_told:        {hi: "कंट्रोल रूम को बता दिया है, उनके फ़ोन का इंतज़ार कीजिए।", en: "The control room knows. Please wait for their call."}
+  not_understood:     {hi: "माफ़ कीजिए, समझ नहीं आया। नीचे वाला बटन दबाइए।", en: "Sorry, I did not get that. Please tap a button."}
+  repeat_request:     {hi: "जब भी समय मिले, यह काम करके हमें बताइए।", en: "When you get a moment, please do this and tell us."}
+  case_closed:        {hi: "करंट आ रहा है, काम हो गया। आपका बहुत शुक्रिया!", en: "The current is flowing and the job is done. Thank you!"}
+  area_power_out:     {hi: "पूरे इलाके में बिजली गई है, आपके स्टेशन की गलती नहीं।", en: "The power is out in your area, not just here."}
+  technician_coming:  {hi: "टेक्नीशियन आ रहे हैं, आप कुछ मत खोलिए।", en: "A technician is coming, please do not open anything."}
+  driver_keep:        {hi: "{station}: आ जाइए, यहाँ आपको चार्ज बैटरी मिलेगी।", en: "{station}: come in, a charged battery will be there."}
+  driver_hold:        {hi: "{station}: आइए, आपके लिए बैटरी रोक कर रखी है।", en: "{station}: come in, your battery is being held."}
+  driver_redirect:    {hi: "{station}: अब यहाँ जाइए, पहले वाले स्टेशन पर बैटरी कम है।", en: "{station}: go here now, your first station is short."}
+  technician_new_job: {hi: "{station}: नया काम है, स्क्रीन पर वजह और पुर्ज़ा देखिए।", en: "{station}: new job, see the cause and part on screen."}
+
+# Buttons that are read, not spoken. partner: always on the screen beside the answers of the step.
+buttons:
+  partner:
+    - {id: done, hi: "हो गया", en: "Done"}
+    - {id: cannot, hi: "मुझसे नहीं होगा", en: "I cannot"}
+    - {id: fixed, hi: "ठीक हो गया", en: "It is fixed"}
+    - {id: hazard, hi: "खतरा है", en: "Danger"}
+  technician:
+    - {id: arrived, hi: "पहुँच गए", en: "Arrived"}
+    - {id: done, hi: "काम हो गया", en: "Done"}
+    - {id: cannot, hi: "नहीं हो पाया", en: "Could not fix"}
