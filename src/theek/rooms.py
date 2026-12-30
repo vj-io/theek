@@ -7,7 +7,7 @@ import hmac
 import json
 import secrets
 import time
-from collections import deque
+from collections import defaultdict, deque
 from dataclasses import dataclass, field
 
 from theek.engine import Engine
@@ -37,6 +37,7 @@ class Room:
     used: float  # last call by a person; reports do not count, or a forgotten room would live for ever
     calls: dict[str, tuple[int, int]] = field(default_factory=dict)  # role: (second, calls in it)
     streams: int = 0
+    ears: defaultdict[str, deque[asyncio.Task[None]]] = field(default_factory=lambda: defaultdict(deque))
     task: asyncio.Task[None] | None = None
     seen: dict[tuple[str, str | None], tuple[int, str]] = field(default_factory=dict)  # view: (v, its JSON)
 

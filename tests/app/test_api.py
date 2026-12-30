@@ -7,6 +7,7 @@ import sys
 import threading
 import time
 from collections import Counter
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -88,7 +89,7 @@ def test_errors_have_the_shape_of_the_contract(service):
         (table.person("partner", "partner/T9/report"), 404),
         (table.person("control", "control/none", {"event": "take_over"}), 404),
         (http.get("/api/nothing"), 404),
-        (table.person("partner", "partner/T1/answer", {"step": "x", "tap": "done"}), 409),
+        (table.person("partner", "partner/T1/answer", {"step": "x", "tap": "yes"}), 409),
         (table.post("partner", "/api/hear"), 501),
     ]:
         assert answer.status_code == status, answer.text
@@ -168,18 +169,41 @@ def test_a_dock_speaks_for_one_real_battery_in_a_table_room(service):
     assert table.post("dock", "/ingest", {"reports": [], "drivers": [driver]}).status_code == 403
 
 
+def test_drivers_in_one_post_do_not_remove_those_of_another(service):
+    """The judge's own driver comes from the page with the room's ingest token, beside the drivers of the world."""
+    city = Table(*service, kind="city")
+    city.feed(1)
+
+    def post(name, range_km, at=0):
+        d = {"driver": name, "ts": datetime.fromtimestamp(city.t + at, UTC).isoformat(), "lat": 28.56, "lon": 77.14,
+             "heading": "S01", "range_km": range_km, "eta_min": 5, "needs": 2}
+        return city.post("ingest", "/ingest", {"reports": [], "drivers": [d]}).json()
+
+    assert post("D-001", 9) == post("D-901", 9) == {"accepted": 1, "dropped": 0}
+    city.feed(1)
+    assert [d["id"] for d in city.live("control")["drivers"]] == ["D-001", "D-901"]
+    assert post("D-901", 3, at=1)["accepted"] == 1
+    city.feed(1)
+    assert [d["range_km"] for d in city.live("control")["drivers"]] == [9, 3]
+
+
 # Live stream -----------------------------------------------------------------------------------------------------------
 
-MARKS = {"RELIABILITY", "DECIDED", "HEARD", "BELIEF", "PART", "DRIVER-A", "DRIVER-B"}
-SEES = {"control": MARKS, "technician": {"BELIEF", "PART"}, "partner": set(), "driver": {"DRIVER-A"}, "dock": set(),
-        "ingest": set()}
+MARKS = {"RELIABILITY", "DECIDED", "ASKED", "HEARD", "BELIEF", "PART", "DRIVER-A", "DRIVER-B"}
+SEES = {"control": MARKS, "technician": {"BELIEF", "PART", "ASKED", "HEARD"}, "partner": {"HEARD"}, "driver": {"DRIVER-A"},
+        "dock": {"HEARD"}, "ingest": set()}
+WHOLE = {"v", "room", "clock", "speed", "stations", "cases", "drivers", "learned", "score"}
+CASE = {"id", "station", "opened", "state", "opened_by", "affected", "belief", "unknown_p", "step", "trace", "proof",
+        "retired", "technician", "line", "reliability"}
+ROW = {"n", "ts", "kind", "text_en", "text_hi", "belief", "options"}
 
 
 @pytest.mark.parametrize("role", ROLES)
 def test_no_field_reaches_the_wrong_role(role, monkeypatch):
-    """Every sensitive place holds a marked value; each role sees exactly the ones in SEES."""
-    shop = Shop("city").run(4)
-    shop.dead = {("S01", 2)}
+    """Every sensitive place holds a marked value; each role sees exactly the ones in SEES, all in one shape."""
+    shop = Shop("table" if role == "dock" else "city").run(4)
+    home = next(iter(shop.engine.sites))
+    shop.dead = {(home, 2)}
     shop.run(3)
     engine, case = shop.engine, shop.case
     monkeypatch.setattr(views, "reliability", lambda site: "RELIABILITY")
@@ -189,14 +213,20 @@ def test_no_field_reaches_the_wrong_role(role, monkeypatch):
         n: Driver(n, engine.clock, 28.6, 77.2, "S02", 9.0, 5.0, 1) for n in ("DRIVER-A", "DRIVER-B")
     }
     for kind in ("decided", "refused", "heard", "asked"):
-        mark = "HEARD" if kind == "heard" else "DECIDED"
+        mark = "DECIDED" if kind == "refused" else kind.upper()
         case.trace.append({**case.trace[0], "kind": kind, "text_en": mark, "text_hi": mark,
                            "belief": [{"cause": "BELIEF", "p": 0.5}], "options": [{"action": "DECIDED"}]})
-    name = {"partner": "S01", "driver": "DRIVER-A"}.get(role)
+    name = {"partner": home, "driver": "DRIVER-A"}.get(role)
     text = json.dumps(views.view(engine, "ROOM", 1, role, name))
     assert {m for m in MARKS if m in text} == SEES[role]
-    if role in ("dock", "ingest"):
-        assert set(json.loads(text)) == {"v", "room", "clock"}
+    state = json.loads(text)
+    assert WHOLE <= set(state) <= WHOLE | {"dropped"}
+    for case in state["cases"]:
+        assert set(case) == CASE and all(ROW <= set(row) <= ROW | {"claim"} for row in case["trace"])
+    if role in ("partner", "dock"):
+        assert [s["id"] for s in state["stations"]] == [home] and len(state["cases"]) == 1
+    if role in ("driver", "ingest"):
+        assert not state["stations"] and not state["cases"]
 
 
 def test_a_stream_sends_whole_states_with_rising_v_and_a_new_connection_starts_whole(service):
@@ -238,7 +268,7 @@ def test_partner_and_driver_must_say_who_they_are(service):
         assert r.status_code == 404
     with city.stream("driver", driver="D9") as r:
         assert r.status_code == 404
-    assert city.live("partner", station="S03")["station"]["id"] == "S03"
+    assert [s["id"] for s in city.live("partner", station="S03")["stations"]] == ["S03"]
 
 
 def test_two_people_answer_at_once(service):
@@ -281,7 +311,8 @@ def test_every_text_exists_in_both_languages():
     pairs = [*ERRORS.values(), *TRACE.values(), *((s.en, s.hi) for s in said)]
     assert len(pairs) > 50
     for en, hi in pairs:
-        assert en.isascii() and any("\u0900" <= c <= "\u097f" for c in hi)
+        assert en.isascii() or en.startswith("“")  # his word stands in these marks
+        assert any("\u0900" <= c <= "\u097f" for c in hi)
 
 
 def test_the_hazard_works_before_any_report():

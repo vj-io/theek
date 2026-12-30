@@ -110,7 +110,7 @@ def measure(batteries: int, every: float, faults: int, db: Path) -> dict:
                     assert stream.status_code == 200, stream.status_code
                     connected.append(battery)
                     for text in stream.iter_lines():
-                        if text.startswith("data: ") and json.loads(text[6:])["case"]:
+                        if text.startswith("data: ") and json.loads(text[6:])["cases"]:
                             seen_at[battery] = time.perf_counter()
                             return
 

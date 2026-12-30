@@ -4,7 +4,6 @@ import asyncio
 import io
 import json
 import logging
-import re
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
@@ -34,11 +33,10 @@ from theek.words import from_tap, understand
 MAX_BODY = 1_000_000
 MAX_STREAMS = 200  # per room
 MAX_AUDIO_S = 10.5
-EARS = 8  # sentences that a language model hears at the same time
+EARS = 4  # sentences of one station that wait for a language model
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE.parents[1] / "results"
 log = logging.getLogger(__name__)
-ears: set[asyncio.Task[None]] = set()
 CODES = {401: "bad_token", 403: "not_yours", 404: "not_found", 409: "not_now", 413: "too_large", 429: "too_fast"}
 
 
@@ -70,14 +68,13 @@ class ControlIn(BaseModel):
 class Guard:
     """Body limit and security headers, for every answer including errors and static files."""
 
-    def __init__(self, app: Any):
-        self.app = app
+    def __init__(self, app: Any, headers: list[tuple[bytes, bytes]]):
+        self.app, self.headers = app, headers
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        headers = dict(scope["headers"])
         size = 0
 
         async def limited() -> Any:
@@ -90,18 +87,16 @@ class Guard:
 
         async def guarded(message: Any) -> None:
             if message["type"] == "http.response.start":
-                message["headers"] = [*message["headers"], *_security(headers.get(b"host", b"").decode("latin-1"))]
+                message["headers"] = [*message["headers"], *self.headers]
             await send(message)
 
         await self.app(scope, limited, guarded)
 
 
-def _security(host: str) -> list[tuple[bytes, bytes]]:
-    """The pages may talk to this server and to other programs on the same machine (the demo world), to nobody else."""
-    name = host.rpartition(":")[0] or host
-    same = f"http://{name}:*" if re.fullmatch(r"[A-Za-z0-9.-]{1,253}", name) else ""
+def _security(also: str | None) -> list[tuple[bytes, bytes]]:
+    """The pages may talk to this server and to the one other address they are given, to nobody else."""
     policy = (
-        f"default-src 'self'; connect-src 'self' http://localhost:* http://127.0.0.1:* {same}; img-src 'self' data:; "
+        f"default-src 'self'; connect-src 'self' {also or ''}; img-src 'self' data:; "
         "media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     )
     return [
@@ -122,9 +117,12 @@ def tapped(step: Step | None, tap: str) -> Claim:
 
 
 async def listen_again(
-    engine: Engine, station: str, step_id: str | None, body: SayIn, step: Step | None, rules: list[Claim]
+    engine: Engine, station: str, step_id: str | None, body: SayIn, step: Step | None, rules: list[Claim],
+    before: asyncio.Task[None] | None,
 ) -> None:
     """The second pair of ears. It may only add, and what it adds counts as heard, like every spoken word."""
+    if before:  # one call at a time for a station, in the order in which he spoke
+        await asyncio.wait([before])
     claims = await asyncio.to_thread(listen, body.text, body.lang, step, rules)
     if claims != rules:
         with suppress(Refused):  # the step is over: then only a danger still counts
@@ -144,15 +142,14 @@ def create_app(db: str | Path = "theek.db", world: str | None = None) -> FastAPI
     @asynccontextmanager
     async def life(_: FastAPI) -> AsyncIterator[None]:
         yield
-        for ear in ears:
-            ear.cancel()
         for room in rooms.rooms.values():
-            if room.task:
-                room.task.cancel()
+            for task in [room.task, *(ear for ears in room.ears.values() for ear in ears)]:
+                if task:
+                    task.cancel()
         store.close()
 
     app = FastAPI(lifespan=life, docs_url=None, redoc_url=None, openapi_url=None)
-    app.add_middleware(Guard)
+    app.add_middleware(Guard, headers=_security(world))
     app.state.rooms = rooms
 
     @app.exception_handler(Refused)
@@ -231,7 +228,8 @@ def create_app(db: str | Path = "theek.db", world: str | None = None) -> FastAPI
 
     @app.post("/api/rooms/{code}/partner/{station}/say")
     async def say(code: str, station: str, body: SayIn, request: Request) -> dict[str, Any]:
-        engine = who(request, ("partner",), code)[0].engine
+        room, _ = who(request, ("partner",), code)
+        engine = room.engine
         case = engine.site(station).case
         out = case.shown if case else None
         if body.step and (out is None or out.id != body.step):
@@ -239,13 +237,21 @@ def create_app(db: str | Path = "theek.db", world: str | None = None) -> FastAPI
         step, step_id = out.step if out else None, body.step or (out.id if out else None)
         claims = understand(body.text, body.lang, step)
         if available():  # the rules answer now, the model later and about the same step
+            ears = room.ears[station]
             if len(ears) < EARS:
-                ears.add(ear := asyncio.create_task(listen_again(engine, station, step_id, body, step, claims)))
-                ear.add_done_callback(ears.discard)
+                before = ears[-1] if ears else None
+                ear = asyncio.create_task(listen_again(engine, station, step_id, body, step, claims, before))
+                ears.append(ear)
+                ear.add_done_callback(ears.remove)
             else:
                 log.warning("too many sentences at once: the rules stand alone for one")
         key = engine.claims(station, claims, step_id, body.text)
         return {"understood": [asdict(c) for c in claims], **replied(key)}
+
+    @app.post("/api/rooms/{code}/partner/{station}/danger")
+    async def danger(code: str, station: str, request: Request) -> dict[str, str]:
+        """The danger button: pressed, not heard, so there is nothing to ask back."""
+        return replied(who(request, ("partner",), code)[0].engine.claims(station, [Claim("hazard")]))
 
     @app.post("/api/rooms/{code}/partner/{station}/report")
     async def report(code: str, station: str, request: Request) -> dict[str, str]:

@@ -221,6 +221,76 @@ def test_the_second_answer_to_one_step_is_refused():
     assert len(shop.case.trace) == n
 
 
+@pytest.mark.parametrize("claim", [DONE, Claim("cannot"), FIXED])
+def test_done_cannot_and_fixed_are_taken_at_any_time_but_act_only_on_their_own_step(claim):
+    shop = broken_socket()
+    first = shop.step.id
+    shop.say(NO)
+    now = shop.step
+    shop.say(claim, step=first)  # his button is older than the step
+    shop.say(claim, step=None)
+    assert shop.step is now and now.done is None and now.step not in shop.case.history.refused
+    said = [r["claim"]["kind"] for r in shop.case.trace if r["kind"] == "heard"]
+    assert said == ["answer", claim.kind, claim.kind]
+    healthy = Shop().run(4)
+    assert healthy.say(claim) == ("all_well" if claim == FIXED else "noted") and healthy.case is None
+
+
+def test_fixed_at_the_safety_question_is_heard_answered_by_the_batteries_and_changes_nothing():
+    """The moment of the demo: he presses "theek hai" while the question about smoke is open."""
+    shop = broken_socket()
+    question, asked = shop.step, shop.step.asked
+    shop.run(1)
+    assert shop.say(FIXED) == "no_current"
+    row = shop.case.trace[-1]
+    assert (row["kind"], row["claim"]["kind"], row["claim"]["value"]) == ("heard", "fixed", None)
+    assert shop.step is question and question.asked == asked and not shop.case.smell_clear
+    shop.run(3)
+    row = shop.case.trace[-1]
+    assert row["kind"] == "measured" and "no current" in row["text_en"]  # his word was compared
+    assert shop.site.judged == 1 and shop.site.right == 0 and shop.step is question
+
+
+def test_fixed_while_a_danger_is_asked_back_is_written_down_and_buys_no_time():
+    shop = broken_socket()
+    shop.say(SMOKE, heard="smoke")
+    question = shop.run(3).step
+    assert shop.say(FIXED) == "no_current" and shop.step is question
+    assert shop.case.trace[-1]["claim"]["kind"] == "fixed"
+    assert shop.run(1).case.state == "hazard"
+
+
+def test_a_step_has_a_new_id_each_time_it_is_asked(monkeypatch):
+    script(monkeypatch, "SMELL_HEAT", "RESET:main")
+    shop = broken_socket()
+    first = shop.step.id
+    shop.run(11)
+    assert shop.step.again and shop.step.id != first
+    with pytest.raises(Refused):
+        shop.say(NO, step=first)
+    assert shop.say(YES, step=first) == "danger"  # but an old yes to this question is still a danger
+
+
+def test_a_step_restarts_the_proof_only_where_it_touched(monkeypatch):
+    script(monkeypatch, "SMELL_HEAT", "WHERE:B-0002", "WHERE:B-0003", "REPLUG:2", "REPLUG:3")
+    shop = broken_socket()
+    shop.dead.add(("T1", 3))
+    shop.run(3)
+    shop.say(NO)
+    shop.say(Claim("where", socket=2))
+    shop.say(Claim("where", socket=3))
+    shop.dead.discard(("T1", 2))
+    shop.say(DONE)
+    shop.run(4)
+    assert shop.step.step == Step("REPLUG", ("3",))
+    assert [(p.socket, p.reports) for p in shop.case.proof] == [(3, 0), (2, 3)]
+    shop.dead.clear()
+    shop.say(DONE)
+    shop.run(1)
+    assert [(p.socket, p.reports) for p in shop.case.proof] == [(3, 1), (2, 3)]
+    assert shop.run(1).case.state != "watching" and shop.run(1).case.state == "watching"
+
+
 SMOKE = Claim("hazard", "smoke")
 
 
@@ -416,8 +486,9 @@ def test_a_breaker_step_that_is_out_is_withdrawn_when_the_area_goes_dark(monkeyp
     shop.run(3)
     assert shop.step is None
     assert "RESET:main (area_dark)" in next(r["text_en"] for r in shop.case.trace if r["kind"] == "refused")
-    with pytest.raises(Refused):
-        shop.say(DONE, step=out.id)
+    asked = shop.case.trace[-1]["n"]
+    shop.say(DONE, step=out.id)  # taken, and nothing comes of it
+    assert shop.step is None and [r["kind"] for r in shop.case.trace if r["n"] > asked] == ["heard"]
 
 
 # Technician ----------------------------------------------------------------------------------------------------------

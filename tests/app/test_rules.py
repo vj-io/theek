@@ -47,10 +47,15 @@ def test_1_no_world_address_outside_the_start_command():
         text = path.read_text("utf-8")
         assert not re.search(r"/truth|/sabotage|/hands|/repair", text), path
         assert ("8020" in text) == (path.name == "cli.py"), path
-    # api.py gets the address as a parameter and only passes it on: the parameter and the answer of /api/health.
+    # api.py gets the address as a parameter and only passes it on: to /api/health and into the headers of the pages.
     api = ast.parse((ROOT / "src/theek/api.py").read_text("utf-8"))
     used = [n for n in ast.walk(api) if isinstance(n, ast.Name) and n.id == "world"]
-    assert len(used) == 1
+    assert len(used) == 2
+
+
+def test_1_the_pages_may_only_talk_to_this_server_and_to_the_world_they_were_given(service):
+    policy = service[0].get("/api/health").headers["content-security-policy"]
+    assert [part.split() for part in policy.split("; ") if part.startswith("connect-src")] == [["connect-src", "'self'", WORLD]]
 
 
 def test_1_no_truth_and_no_world_address_in_any_answer(service):
@@ -118,7 +123,7 @@ def test_3_after_a_tapped_danger_only_the_stop_script_until_the_control_room_lif
     http, app = service
     table = Table(http, app).broken()
     case, station = table.case, table.station
-    assert table.live("partner")["step"]["action"] == "SMELL_HEAT"  # it does send steps before
+    assert table.live("partner")["cases"][0]["step"]["action"] == "SMELL_HEAT"  # it does send steps before
     assert table.person("partner", f"partner/{station}/answer", {"step": None, "tap": "hazard"}).status_code == 200
     asked = [r["n"] for r in case.trace if r["kind"] == "asked"]
     for turn in range(6):
@@ -135,14 +140,29 @@ def test_3_after_a_tapped_danger_only_the_stop_script_until_the_control_room_lif
         table.dead = {2} if turn % 2 else set()  # not even current lifts it
         table.feed(4)
         assert case.state == "hazard"
-        assert table.live("partner")["step"]["action"] == "STOP"
+        assert table.live("partner")["cases"][0]["step"]["action"] == "STOP"
         assert table.live("control")["cases"][-1]["step"]["action"] == "STOP"
     assert [r["n"] for r in case.trace if r["kind"] == "asked"] == asked
     table.dead = {2}
     assert table.person("partner", f"control/{case.id}", {"event": "lift_hazard"}).status_code == 403
     assert table.person("control", f"control/{case.id}", {"event": "lift_hazard"}).status_code == 200
     table.feed(3)
-    assert table.live("partner")["step"]["action"] == "SMELL_HEAT"  # asked again before the first touch
+    assert table.live("partner")["cases"][0]["step"]["action"] == "SMELL_HEAT"  # asked again before the first touch
+
+
+def test_3_the_danger_button_stops_at_once_also_without_a_case_or_a_step(service):
+    http, app = service
+    quiet, broken = Table(http, app), Table(http, app).broken()
+    quiet.feed(3)
+    for table in (quiet, broken):
+        path = f"partner/{table.station}/danger"
+        assert {table.person(role, path).status_code for role in ROLES if role != "partner"} == {403}
+        assert table.case is None or table.case.state == "working"
+        said = table.person("partner", path)
+        assert said.status_code == 200 and "Stop now" in said.json()["reply_en"]
+        assert table.case.state == "hazard" and table.live("partner")["cases"][0]["step"]["action"] == "STOP"
+    assert quiet.case.opened_by == "partner"
+    assert quiet.person("partner", "partner/S99/danger").status_code == 404
 
 
 def test_3_after_a_danger_that_was_heard_only_its_question_until_he_taps(service):
@@ -151,17 +171,18 @@ def test_3_after_a_danger_that_was_heard_only_its_question_until_he_taps(service
     case, station = table.case, table.station
     table.person("partner", f"partner/{station}/answer", {"step": case.step.id, "tap": "no"})
     table.feed(1)
-    before = table.live("partner")["step"]
+    before = table.live("partner")["cases"][0]["step"]
     assert before["action"] != "SMELL_HEAT" and "heard" not in before
     text = "there is smoke here"
     said = table.person("partner", f"partner/{station}/say", {"text": text, "lang": "en"}).json()
     assert said["understood"][0]["kind"] == "hazard" and "Stop now" in said["reply_en"]
-    until(lambda: "heard" in table.live("partner")["step"])
-    question = table.live("partner")["step"]
+    until(lambda: "heard" in table.live("partner")["cases"][0]["step"])
+    question = table.live("partner")["cases"][0]["step"]
     assert (question["action"], question["heard"]) == ("SMELL_HEAT", text)
     assert "smoke here: that is what I heard" in question["say_en"] and question["clips"] == ["heard_danger"]
     for role, path, body, status in [
-        ("partner", f"partner/{station}/answer", {"step": before["id"], "tap": "done"}, 409),
+        ("partner", f"partner/{station}/answer", {"step": before["id"], "tap": "yes"}, 409),
+        ("partner", f"partner/{station}/answer", {"step": before["id"], "tap": "done"}, 200),
         ("partner", f"partner/{station}/answer", {"step": question["id"], "tap": "done"}, 200),
         ("partner", f"partner/{station}/say", {"text": "no", "lang": "en"}, 200),  # spoken: it may be misheard too
         ("partner", f"partner/{station}/say", {"text": "theek hai", "lang": "hi"}, 200),
@@ -177,7 +198,7 @@ def test_3_after_a_danger_that_was_heard_only_its_question_until_he_taps(service
     assert spoken["reply_en"] == "Please tap your answer."
     table.dead = set()  # nor does current close the case meanwhile
     table.feed(3)
-    assert table.live("partner")["step"]["id"] == question["id"] and case.state not in ("watching", "closed")
+    assert table.live("partner")["cases"][0]["step"]["id"] == question["id"] and case.state not in ("watching", "closed")
     table.feed(1)
     until(lambda: case.state == "hazard")  # two minutes without an answer
 

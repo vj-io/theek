@@ -9,8 +9,10 @@ from theek.texts import PART_HI, Refused, join, reply
 from theek.words import phrase, say
 
 MEASURE_S = 90  # three reports
-SHORT_TRACE = 6
+SHORT_TRACE = 20
 LONG_TRACE = 200
+TECHNICIAN_SEES = ("saw", "asked", "heard", "measured", "sent", "closed", "reopened")
+PARTNER_SEES = ("saw", "heard", "measured", "sent", "closed", "reopened")
 ALWAYS = [
     {"id": "done", "hi": "हो गया", "en": "Done"},
     {"id": "cannot", "hi": "मुझसे नहीं होगा", "en": "I cannot"},
@@ -47,8 +49,8 @@ def step(engine: Engine, case: Case | None) -> dict[str, Any] | None:
         return None
     if case.state == "hazard":
         stop = reply("danger")
-        return {"id": f"{case.id}-stop", "action": "STOP", "args": [], "say_hi": stop.hi, "say_en": stop.en,
-                "clips": stop.clips, "tap": [], "asked_at": iso(engine.clock), "waits_for": "word",
+        return {"id": case.stop_id, "action": "STOP", "args": [], "say_hi": stop.hi, "say_en": stop.en,
+                "clips": stop.clips, "tap": [], "asked_at": iso(case.stop_at), "waits_for": "word",
                 "seconds_left": None}
     out = case.shown
     if out is None:
@@ -70,7 +72,7 @@ def step(engine: Engine, case: Case | None) -> dict[str, Any] | None:
 
 def _seconds_left(engine: Engine, out: Open) -> int:
     if out.done is None:
-        end = out.asked + (ALARM_S if out.heard else ASK_S)
+        end = out.quiet + (ALARM_S if out.heard else ASK_S)
     else:
         end = out.done + MEASURE_S + (COOL_S if out.step.action == "COOL" else 0)
     return max(0, round(end - engine.clock))
@@ -90,7 +92,7 @@ def technician(engine: Engine, case: Case) -> dict[str, Any] | None:
     if t is None:
         return None
     en, hi = brief(case)
-    eta = max(0, round(VISIT_MIN - (engine.clock - t["sent"]) / 60)) if t["state"] == "sent" else 0
+    eta = max(0, round(VISIT_MIN - (engine.clock - t["sent"]) / 60)) if t["state"] == "sent" else None
     return {"state": t["state"], "part": t["part"], "brief": en, "brief_hi": hi, "eta_min": eta}
 
 
@@ -108,17 +110,29 @@ def brief(case: Case) -> tuple[str, str]:
     )
 
 
-def case_full(engine: Engine, case: Case) -> dict[str, Any]:
+def case_view(engine: Engine, case: Case) -> dict[str, Any]:
+    """What everybody may see who has to do with this case at all."""
     site = engine.sites[case.station]
-    ranked = top(case.belief, 5000)
     return {
         "id": case.id, "station": case.station, "opened": iso(case.opened), "state": case.state,
-        "opened_by": case.opened_by, "affected": sorted(p for p in case.places if p > 0),
-        "belief": [{"cause": c, "p": round(float(p), 4)} for c, p in ranked[:5]],
-        "unknown_p": next((round(float(p), 4) for c, p in ranked if c == "UNKNOWN"), 0.0), "step": step(engine, case),
-        "trace": [{**row, "ts": iso(row["ts"])} for row in case.trace[-LONG_TRACE:]], "proof": proof(case),
-        "technician": technician(engine, case), "line": line(site), "reliability": reliability(site),
+        "opened_by": case.opened_by, "affected": sorted(p for p in case.places if p > 0), "belief": [],
+        "unknown_p": None, "step": step(engine, case), "trace": [], "proof": proof(case),
+        "retired": sorted(site.retired), "technician": technician(engine, case), "line": line(site),
+        "reliability": None,
     }
+
+
+def rows(case: Case, kinds: tuple[str, ...] | None, number: int) -> list[dict[str, Any]]:
+    """The last rows of these kinds without what stood behind them, or of all kinds with it."""
+    shown = [row for row in case.trace if kinds is None or row["kind"] in kinds]
+    return [row | {"ts": iso(row["ts"])} | ({} if kinds is None else {"belief": [], "options": []})
+            for row in shown[-number:]]
+
+
+def ranked(case: Case) -> dict[str, Any]:
+    causes = top(case.belief, 5000)
+    return {"belief": [{"cause": c, "p": round(float(p), 4)} for c, p in causes[:5]],
+            "unknown_p": next((round(float(p), 4) for c, p in causes if c == "UNKNOWN"), 0.0)}
 
 
 def reliability(site: Site) -> float:
@@ -131,15 +145,19 @@ def driver(d: Any) -> dict[str, Any]:
             "needs": d.needs, "decision": d.decision}
 
 
-def control(engine: Engine, speed: float) -> dict[str, Any]:
+def station(s: Site) -> dict[str, Any]:
+    return {"id": s.station.id, "name": s.station.name, "lat": s.station.lat, "lon": s.station.lon,
+            "feeder": s.station.feeder, "line": line(s), "status": status(s), "case": s.case.id if s.case else None}
+
+
+def control(engine: Engine) -> dict[str, Any]:
     return {
-        "speed": speed,
-        "stations": [
-            {"id": s.station.id, "name": s.station.name, "lat": s.station.lat, "lon": s.station.lon,
-             "feeder": s.station.feeder, "line": line(s), "status": status(s), "case": s.case.id if s.case else None}
-            for s in engine.sites.values()
+        "stations": [station(s) for s in engine.sites.values()],
+        "cases": [
+            case_view(engine, c) | ranked(c)
+            | {"trace": rows(c, None, LONG_TRACE), "reliability": reliability(engine.sites[c.station])}
+            for c in engine.cases
         ],
-        "cases": [case_full(engine, c) for c in engine.cases],
         "drivers": [driver(d) for d in engine.drivers.known.values()],
         "learned": {
             "mix": [{"cause": c, "n": n} for c, n in engine.mix.most_common()],
@@ -154,40 +172,43 @@ def control(engine: Engine, speed: float) -> dict[str, Any]:
 def partner(engine: Engine, site: Site) -> dict[str, Any]:
     """His station, its line, his step and the short trace. Not: beliefs, options, refusals, how far we trust him."""
     case = site.case
-    shown = [r for r in case.trace if r["kind"] in ("saw", "measured", "sent", "closed", "reopened")] if case else []
-    return {
-        "station": {"id": site.station.id, "name": site.station.name, "sockets": site.station.sockets,
-                    "rows": site.station.rows, "status": status(site)},
-        "line": line(site),
-        "case": {"id": case.id, "state": case.state, "proof": proof(case)} if case else None,
-        "step": step(engine, case),
-        "trace": [{"n": r["n"], "ts": iso(r["ts"]), "kind": r["kind"], "text_en": r["text_en"], "text_hi": r["text_hi"]}
-                  for r in shown[-SHORT_TRACE:]],
-    }
+    if case is None:
+        return {"stations": [station(site)]}
+    seen = case_view(engine, case) | {"trace": rows(case, PARTNER_SEES, SHORT_TRACE)}
+    if case.technician:  # who comes and when, not the brief
+        seen["technician"] |= {"part": "", "brief": "", "brief_hi": ""}
+    return {"stations": [station(site)], "cases": [seen]}
 
 
 def briefs(engine: Engine) -> dict[str, Any]:
-    return {"briefs": [
-        {"case": c.id, "station": c.station, "name": engine.sites[c.station].station.name,
-         "lat": engine.sites[c.station].station.lat, "lon": engine.sites[c.station].station.lon, "state": c.state,
-         "belief": c.trace[-1]["belief"][:3], "tried": [str(s) for s in c.history.steps],
-         "failed": [str(s) for s in c.history.failed], "proof": proof(c), "technician": technician(engine, c)}
-        for c in engine.cases if c.technician
-    ]}
+    """Cases with a visit: where, what is likely, what was tried and what is not proven."""
+    cases = [c for c in engine.cases if c.technician]
+    return {
+        "stations": [station(engine.sites[name]) for name in dict.fromkeys(c.station for c in cases)],
+        "cases": [case_view(engine, c) | ranked(c) | {"trace": rows(c, TECHNICIAN_SEES, LONG_TRACE)} for c in cases],
+    }
 
 
 def view(engine: Engine, code: str, speed: float, role: str, name: str | None) -> dict[str, Any]:
-    """The whole state one role may see. `name` is the station of a partner or the code of a driver."""
-    head = {"v": engine.v, "room": code, "clock": iso(engine.clock)}
+    """The whole state one role may see. `name` is the station of a partner or the code of a driver.
+
+    Every role gets the same shape. What it may not see is empty.
+    """
+    state = {
+        "v": engine.v, "room": code, "clock": iso(engine.clock), "speed": speed, "stations": [], "cases": [],
+        "drivers": [], "learned": {"mix": [], "partners": []}, "score": {"arrived_ok": 0, "wasted": 0, "stranded": 0},
+    }
     if role == "control":
-        return head | control(engine, speed)
+        return state | control(engine)
     if role == "partner":
-        return head | partner(engine, engine.site(name or next(iter(engine.sites))))
+        return state | partner(engine, engine.site(name or next(iter(engine.sites))))
+    if role == "dock" and len(engine.sites) == 1:  # a socket on the table: its page shows the partner's step
+        return state | partner(engine, next(iter(engine.sites.values())))
     if role == "technician":
-        return head | briefs(engine)
+        return state | briefs(engine)
     if role == "driver":
         d = engine.drivers.known.get(name or "")
         if d is None:
             raise Refused(404, "not_found")
-        return head | {"driver": driver(d)}
-    return head  # dock and ingest: the clock, nothing else
+        return state | {"drivers": [driver(d)]}
+    return state

@@ -15,8 +15,12 @@ def service():
         yield http, app
 
 
+def listening(service):
+    return [ear for room in service[1].state.rooms.rooms.values() for ears in room.ears.values() for ear in ears]
+
+
 @pytest.fixture
-def model(monkeypatch):
+def model(service, monkeypatch):
     """A model that answers when it is told to."""
     class Model:
         asked, says, go = [], {"kind": "unknown"}, threading.Event()
@@ -31,7 +35,7 @@ def model(monkeypatch):
     monkeypatch.setattr(listener, "_ask_key", ask)
     yield Model
     Model.go.set()
-    until(lambda: not api.ears)
+    until(lambda: not listening(service))
 
 
 UNCLEAR = "well what do i know"  # the rules cannot read it
@@ -72,7 +76,7 @@ def test_the_model_answers_only_the_step_that_was_open_when_he_spoke(service, mo
     until(lambda: table.case.step and table.case.step is not question)
     after = table.case.step
     model.go.set()
-    until(lambda: not api.ears)
+    until(lambda: not listening(service))
     assert table.case.step is after and after.step not in table.case.history.refused
     say(table, UNCLEAR)  # now it is about this step
     until(lambda: after.step in table.case.history.refused)
@@ -83,7 +87,7 @@ def test_the_model_does_not_clear_the_safety_question(service, model):
     question, model.says = table.case.step, {"kind": "answer", "value": "no"}
     model.go.set()
     say(table, UNCLEAR)
-    until(lambda: model.asked and not api.ears)
+    until(lambda: model.asked and not listening(service))
     assert table.case.step is question and not table.case.smell_clear
 
 
@@ -96,9 +100,16 @@ def test_a_danger_counts_also_in_a_sentence_that_came_too_late(service, model):
     until(lambda: table.case.alarm)
 
 
-def test_sentences_beyond_the_limit_stand_on_the_rules(service, model):
-    table = Table(*service).broken()
-    for _ in range(api.EARS + 3):
-        assert say(table, UNCLEAR)["understood"][0]["kind"] == "unknown"
-    until(lambda: len(model.asked) == api.EARS)
-    assert len(api.ears) == api.EARS
+def test_one_sentence_of_a_station_is_heard_at_a_time_and_only_a_few_wait(service, model):
+    table, other = Table(*service).broken(), Table(*service).broken()
+    for n in range(api.EARS + 3):
+        assert say(table, f"{UNCLEAR} {n}")["understood"][0]["kind"] == "unknown"
+    say(other, UNCLEAR)  # another shop does not wait for this one
+    until(lambda: len(model.asked) == 2)
+    assert len(listening(service)) == api.EARS + 1
+    table.feed(1)
+    assert len(model.asked) == 2
+    model.go.set()
+    until(lambda: not listening(service))
+    heard = [a["sentence"] for a in model.asked if a["sentence"] != UNCLEAR]
+    assert heard == [f"{UNCLEAR} {n}" for n in range(api.EARS)]

@@ -11,7 +11,7 @@ import statistics
 import time
 from collections import Counter, deque
 from collections.abc import Iterator
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 from theek import drivers as dispatcher
@@ -64,10 +64,11 @@ class Battery:
 class Open:
     """A step that is with the partner."""
 
-    id: str
+    id: str  # new each time it is asked
     step: Step
     asked: float
     waits_for: str
+    quiet: float  # since when nobody has reacted
     done: float | None = None
     again: bool = False
     fixed: bool = False  # he said "it is fine", not only "done"
@@ -95,6 +96,8 @@ class Case:
     asked: Counter[str] = field(default_factory=Counter)
     reset: set[str] = field(default_factory=set)
     smell_clear: bool = False
+    stop_id: str = ""  # of the stop script, new for each danger
+    stop_at: float | None = None
     smell_asked: set[str] = field(default_factory=set)  # ids of the steps that asked for smoke and smell
     step: Open | None = None
     alarm: Open | None = None  # a danger was heard: this question stands before everything else until he taps
@@ -368,7 +371,7 @@ class Engine:
             self._new_places(site, case, readings, stopped, 0)
             site.short_since.clear()  # he was told to touch nothing, so no socket is idle by a fault
             if case.alarm and self.clock - case.alarm.asked >= ALARM_S:
-                self._hazard(site, key="no_answer")
+                self._hazard(site, "decided", "no_answer")
             return
         if case.state == "watching":
             if self.clock - case.watch_from >= WATCH_S:
@@ -524,6 +527,14 @@ class Engine:
                 return there
         return {b for b, _ in known} or {b for b in site.batteries if self.batteries[b].reading.status in BAD}
 
+    def _touched(self, site: Site, case: Case, step: Step) -> set[str]:
+        """The batteries whose proof starts again with this step."""
+        if step.action != "RESET":
+            return self._watched(site, case, step)
+        rows = site.station.rows if step.args[0] == "main" else [site.station.rows[int(step.args[0]) - 1]]
+        behind = {socket for row in rows for socket in row}
+        return {b for b in case.fresh if case.where.get(b, 0) <= 0 or case.where[b] in behind}  # or we cannot tell
+
     def _came(self, site: Site, case: Case, out: Open) -> set[str]:
         """Batteries of this step that draw now and did not when he was asked."""
         watched = self._watched(site, case, out.step) & self.batteries.keys()
@@ -574,11 +585,12 @@ class Engine:
         if why:  # the area went dark while the question was open
             case.step, case.wake = None, True
             self._trace(case, "refused", "withdrawn", steps=f"{out.step} ({why})")
-        elif self.clock - out.asked >= ASK_S:
+        elif self.clock - out.quiet >= ASK_S:
             if out.again:
                 self._human(case, "no_reaction")
             else:
-                out.again, out.asked = True, self.clock
+                out.again = True
+                self._ask_again(case, out)
                 self._trace(case, "asked", "asked_again", say=_both(out.step))
 
     def _decide(self, site: Site, case: Case, readings: dict[str, Reading], stopped: set[str], darkness: tuple) -> None:
@@ -665,15 +677,19 @@ class Engine:
     def _ask(self, site: Site, case: Case, step: Step) -> None:
         if self.catalogue[step.action]["who"] != "partner":
             raise ValueError(f"{step} is not a step for the partner")
-        self.steps_made += 1
         waits = "current" if self.catalogue[step.action]["evidence"] == "current" else "word"
         case.asked[str(step)] += 1
         charging = frozenset(b for b in site.batteries if self.batteries[b].good)
-        case.step = Open(f"{case.id}-{self.steps_made}", step, self.clock, waits, before=charging)
+        case.step = Open("", step, self.clock, waits, self.clock, before=charging)
+        self._ask_again(case, case.step)
         case.state = "working"
-        if step.action == "SMELL_HEAT":
-            case.smell_asked.add(case.step.id)
         self._trace(case, "asked", "asked", say=_both(step))
+
+    def _ask_again(self, case: Case, out: Open) -> None:
+        self.steps_made += 1
+        out.id, out.asked, out.quiet = f"{case.id}-{self.steps_made}", self.clock, self.clock
+        if out.step.action == "SMELL_HEAT":
+            case.smell_asked.add(out.id)
 
     def _called(self, case: Case) -> bool:
         return case.technician is not None and case.technician["state"] in ("sent", "arrived")
@@ -720,7 +736,9 @@ class Engine:
             return
         placed = [readings[b] for b in case.where if b in readings and readings[b].status != Status.SILENT]
         if placed and all(r.ts >= case.fixed_at + 60 for r in placed):
-            self._judge(site, all(r.status is Status.CHARGING for r in placed))
+            right = all(r.status is Status.CHARGING for r in placed)
+            self._judge(site, right)
+            self._trace(case, "measured", "word_right" if right else "word_wrong")
             case.fixed_at = None
 
     # What people say and press ---------------------------------------------------------------------------------
@@ -749,21 +767,19 @@ class Engine:
                 self._alarm(site, heard)
             return "alarm"
         out = case.shown if case and step_id is not None else None
-        if step_id is not None and (out is None or out.id != step_id):
+        over = step_id is not None and (out is None or out.id != step_id)
+        if (over or out and out.done is not None) and any(c.kind not in ("fixed", "cannot", "done") for c in claims):
             raise Refused(409, "answered")
-        if out and out.done is not None and all(c.kind != "fixed" for c in claims):
-            raise Refused(409, "answered")
-        if case and case.alarm:
-            if heard is not None:
-                return "tap"
-            if out is None or all((c.kind, c.value) != ("answer", "no") for c in claims):
-                return "repeat"
+        out = None if over else out  # those three count at any time, but they do not answer another step
+        alarm = case is not None and case.alarm
+        if alarm and out and heard is None and Claim("answer", "no") in claims:
             self._no_danger(case)
             return "noted"
         reply = "repeat"
-        if heard is not None and out and out.step.action == "SMELL_HEAT":
+        if alarm or heard is not None and out and out.step.action == "SMELL_HEAT":
             # Speech may raise a danger, it never clears one: this question is answered by tap only.
-            claims, reply = [c if c.kind == "fixed" else Claim("unknown") for c in claims], "tap"
+            claims = [c if c.kind == "fixed" else Claim("unknown") for c in claims]
+            reply = "repeat" if heard is None else "tap"
         for claim in claims:
             # Each claim is about the step that was open when he spoke, not about one that this loop has just opened.
             reply = self._claim(site, case, out, claim) or reply
@@ -777,13 +793,14 @@ class Engine:
         if case is None or case.state in ("watching", "hazard", "human"):
             if kind == "unknown":
                 return None
-            if case and case.state in ("hazard", "human"):
+            if case:
                 self._heard(case, claim)
+            if case and case.state != "watching":
                 return "danger" if case.state == "hazard" else "human"
             return ("all_well" if fine else "no_current") if kind == "fixed" else "noted"
         live = out is not None and case.step is out and out.done is None
         if live:
-            out.asked, out.again = self.clock, False  # he reacts: the five minutes start again
+            out.quiet, out.again = self.clock, False  # he reacts: the five minutes start again
         if kind == "answer" and live and out.waits_for == "current" and claim.value == "yes":
             kind = "done"
         if kind == "unknown" or (kind in ("answer", "where") and not live):
@@ -791,7 +808,7 @@ class Engine:
         self._heard(case, claim)
         if kind == "fixed" and not (live and out.waits_for == "current"):
             case.fixed_at = self.clock
-            return "all_well" if fine else "no_current"
+            return "checking" if fine else "no_current"
         if not live:
             return "checking" if case.step is out and out and out.done is not None else "noted"
         if kind in ("done", "fixed"):
@@ -827,7 +844,7 @@ class Engine:
         what = claim.kind if claim.kind != "answer" else about
         if claim.kind == "where":
             what = about or "shelf"
-        self._trace(case, "heard", "heard", what=what)
+        self._trace(case, "heard", "heard", replace(claim, value=about if claim.kind == "answer" else None), what=what)
 
     def _finish(self, case: Case) -> None:
         case.step, case.wake = None, True
@@ -850,7 +867,8 @@ class Engine:
         step = out.step
         out.done, out.fixed = self.clock, fixed
         case.since = self.clock
-        case.fresh.clear()
+        for b in self._touched(site, case, step):
+            case.fresh.pop(b, None)
         if step.action == "RESET":
             case.reset.add(step.args[0])
         if step.action == "MOVE":
@@ -864,21 +882,22 @@ class Engine:
                 case.started.discard(battery)
 
     def _hazard(self, site: Site, kind: str = "heard", key: str = "hazard", **values: str) -> None:
-        case = site.case or self.open(site, "partner" if kind == "heard" else "batteries")
+        case = site.case or self.open(site, "batteries" if kind == "measured" else "partner")
         if case.state != "hazard":
             case.state, case.step, case.alarm, case.smell_clear = "hazard", None, None, False
-            self._trace(case, kind, key, **values)
+            self.steps_made += 1
+            case.stop_id, case.stop_at = f"{case.id}-{self.steps_made}", self.clock
+            self._trace(case, kind, key, Claim("hazard") if kind == "heard" else None, **values)
         self.changed = True
         self.store.commit()
 
     def _alarm(self, site: Site, heard: str) -> None:
         """Everything waits behind this one question. The step that was open stays as it is, for a tapped "no"."""
         case = site.case or self.open(site, "partner")
-        self.steps_made += 1
-        case.alarm = Open(f"{case.id}-{self.steps_made}", Step("SMELL_HEAT"), self.clock, "word", heard=heard)
-        case.smell_asked.add(case.alarm.id)
+        case.alarm = Open("", Step("SMELL_HEAT"), self.clock, "word", self.clock, heard=heard)
+        self._ask_again(case, case.alarm)
         case.smell_clear = False
-        self._trace(case, "heard", "alarm")
+        self._trace(case, "heard", "alarm", Claim("hazard"))
         self.changed = True
         self.store.commit()
 
@@ -888,8 +907,8 @@ class Engine:
         if case.step and case.step.step.action == "SMELL_HEAT":
             case.step = None
         elif case.step:
-            case.step.asked = self.clock
-        self._trace(case, "heard", "heard", what="no")
+            self._ask_again(case, case.step)
+        self._trace(case, "heard", "heard", Claim("answer", "no"), what="no")
         self.changed = True
         self.store.commit()
 
@@ -965,14 +984,17 @@ class Engine:
 
     # Records -----------------------------------------------------------------------------------------
 
-    def _trace(self, case: Case, kind: str, key: str, **values: Any) -> None:
-        self._row(case, kind, trace(key, **values))
+    def _trace(self, case: Case, kind: str, key: str, claim: Claim | None = None, **values: Any) -> None:
+        self._row(case, kind, trace(key, **values), claim=claim)
 
-    def _row(self, case: Case, kind: str, text: tuple[str, str], options: tuple = ()) -> None:
+    def _row(
+        self, case: Case, kind: str, text: tuple[str, str], options: tuple = (), claim: Claim | None = None
+    ) -> None:
         row = {
             "n": len(case.trace) + 1, "ts": self.clock or time.time(), "kind": kind, "text_en": text[0],
             "text_hi": text[1], "belief": [{"cause": c, "p": round(float(p), 4)} for c, p in top(case.belief, 5)],
             "options": [{"action": str(o.step), "cost_min": round(o.cost_min, 1), "chosen": o.chosen} for o in options],
+            **({"claim": asdict(claim)} if claim else {}),
         }
         case.trace.append(row)
         self.store.trace(case.id, row)
