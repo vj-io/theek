@@ -1,0 +1,211 @@
+import { useEffect, useState } from "react";
+import type { Comparison, Results, Share, SideEffects } from "./contract";
+import { PageTop } from "./Control";
+import { type T, useLang } from "./lang";
+import { product, type Refused } from "./live";
+
+const pct = (x: number) => `${(x * 100).toFixed(0)}%`;
+const span = (s: Share) => `${pct(s.share)} (${(s.lo * 100).toFixed(0)}–${(s.hi * 100).toFixed(0)})`;
+const gain = (s: Share) => `${s.share > 0 ? "+" : ""}${(s.share * 100).toFixed(0)} (${(s.lo * 100).toFixed(0)} to ${(s.hi * 100).toFixed(0)})`.replaceAll("-", "−");
+const MIX: Record<string, [string, string]> = {
+  mixed: ["Mixed faults", "मिली-जुली ख़राबियाँ"],
+  power: ["Mostly power problems", "ज़्यादातर बिजली की"],
+  hardware: ["Mostly hardware", "ज़्यादातर मशीन की"],
+};
+const ARM: Record<string, [string, string]> = {
+  word: ["Partner's word", "पार्टनर की बात"],
+  current: ["Measured current", "मापा हुआ करंट"],
+  product: ["Theek", "Theek"],
+  checklist: ["Paper checklist", "काग़ज़ी सूची"],
+  technician: ["Always a technician", "हर बार तकनीशियन"],
+};
+const say = (names: Record<string, [string, string]>, key: string, t: T) => (names[key] ? t(...names[key]) : key);
+const File = ({ name }: { name: string }) => <span className="file">results/{name}</span>;
+
+const X = (i: number, n: number) => 46 + (i * 236) / Math.max(1, n - 1);
+const Y = (share: number) => 14 + (1 - share) * 176;
+
+function Panel({ mix, points }: Comparison["mixes"][number]) {
+  const { t } = useLang();
+  const [at, setAt] = useState<number | null>(null);
+  const n = points.length;
+  const p = points[at ?? n - 1]!;
+  const series = (key: "word" | "current", colour: string, dash?: string) => (
+    <g stroke={colour} strokeWidth="2">
+      <polyline points={points.map((q, i) => `${X(i, n)},${Y(q[key].share)}`).join(" ")} fill="none" strokeDasharray={dash} />
+      {points.map((q, i) => {
+        const x = X(i, n) + (key === "word" ? -3 : 3);
+        return (
+          <g key={i}>
+            <path d={`M${x} ${Y(q[key].lo)}V${Y(q[key].hi)}M${x - 4} ${Y(q[key].lo)}h8M${x - 4} ${Y(q[key].hi)}h8`} strokeWidth="1.5" />
+            <circle cx={X(i, n)} cy={Y(q[key].share)} r="4.5" fill={key === "word" ? "var(--face)" : colour} />
+          </g>
+        );
+      })}
+    </g>
+  );
+  return (
+    <figure>
+      <figcaption>{say(MIX, mix, t)}</figcaption>
+      <svg viewBox="0 0 300 226" role="img" aria-label={t(`${say(MIX, mix, t)}: right cause by partner error. The table below has the numbers.`, `${say(MIX, mix, t)}: पार्टनर की ग़लती के साथ सही कारण। संख्याएँ नीचे तालिका में हैं।`)} onPointerLeave={() => setAt(null)}>
+        {[0, 0.5, 1].map((s) => (
+          <g key={s}>
+            <line x1="40" x2="292" y1={Y(s)} y2={Y(s)} stroke={s === 0 ? "var(--ink)" : "var(--line)"} strokeWidth="1" />
+            <text x="34" y={Y(s) + 5} textAnchor="end" fontSize="13" fill="var(--ink-2)">{pct(s)}</text>
+          </g>
+        ))}
+        {at !== null && <line x1={X(at, n)} x2={X(at, n)} y1={Y(1)} y2={Y(0)} stroke="var(--edge)" />}
+        {series("word", "var(--ink)", "6 5")}
+        {series("current", "var(--flow)")}
+        {points.map((q, i) => (
+          <g key={q.error}>
+            <text x={X(i, n)} y="208" textAnchor="middle" fontSize="13" fill="var(--ink-2)">{pct(q.error)}</text>
+            <rect x={X(i, n) - 39} y="0" width="78" height="226" fill="transparent" onPointerEnter={() => setAt(i)} onPointerDown={() => setAt(i)} />
+          </g>
+        ))}
+      </svg>
+      <p className="small">{t(`When the partner is wrong ${pct(p.error)} of the time`, `जब पार्टनर ${pct(p.error)} बार ग़लत हो`)}: <b>{t("current", "करंट")} {span(p.current)}</b>, {t("word", "बात")} {span(p.word)}</p>
+    </figure>
+  );
+}
+
+function Main({ data }: { data: Comparison }) {
+  const { t } = useLang();
+  return (
+    <section>
+      <h2>{t("How often the right cause was found", "सही कारण कितनी बार मिला")}</h2>
+      <p className="note">{t(`Same faults, same questions, same order. The only difference is what counts as the answer. ${data.cases.toLocaleString("en-IN")} simulated cases for each mix. Bars show 95 percent intervals. Across: how often the partner's word is wrong.`, `वही ख़राबियाँ, वही सवाल, वही क्रम। फ़र्क़ सिर्फ़ इतना कि जवाब किसे माना। हर मेल में ${data.cases.toLocaleString("en-IN")} नकली केस। लकीरें 95 प्रतिशत अंतराल हैं। नीचे: पार्टनर की बात कितनी बार ग़लत है।`)}</p>
+      <ul className="legend">
+        <li><svg viewBox="0 0 44 12" aria-hidden="true"><path d="M0 6h44" stroke="var(--flow)" strokeWidth="2" /><circle cx="22" cy="6" r="4.5" fill="var(--flow)" /></svg>{say(ARM, "current", t)}</li>
+        <li><svg viewBox="0 0 44 12" aria-hidden="true"><path d="M0 6h44" stroke="var(--ink)" strokeWidth="2" strokeDasharray="6 5" /><circle cx="22" cy="6" r="4.5" fill="var(--face)" stroke="var(--ink)" strokeWidth="2" /></svg>{say(ARM, "word", t)}</li>
+      </ul>
+      <div className="panels">{data.mixes.map((m) => <Panel key={m.mix} {...m} />)}</div>
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+      <div className="wide-table" tabIndex={0} role="region" aria-label={t("Right cause, all numbers", "सही कारण, सब संख्याएँ")}>
+        <table>
+          <caption>{t("The same numbers", "यही संख्याएँ")} <File name="comparison.json" /></caption>
+          <thead><tr><th scope="col">{t("Fault mix", "ख़राबियों का मेल")}</th><th scope="col">{t("Partner wrong", "पार्टनर ग़लत")}</th><th scope="col">{say(ARM, "word", t)}</th><th scope="col">{say(ARM, "current", t)}</th><th scope="col">{t("Difference, points", "फ़र्क़, अंक")}</th></tr></thead>
+          <tbody>
+            {data.mixes.flatMap((m) => m.points.map((p, i) => (
+              <tr key={m.mix + p.error}>
+                <th scope="row">{i === 0 ? say(MIX, m.mix, t) : <span className="sr">{say(MIX, m.mix, t)}</span>}</th>
+                <td>{pct(p.error)}</td><td>{span(p.word)}</td><td>{span(p.current)}</td>
+                <td>{gain(p.diff)}{p.diff.lo <= 0 && p.diff.hi >= 0 && ` ${t("no clear difference", "साफ़ फ़र्क़ नहीं")}`}</td>
+              </tr>
+            )))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function Side({ data }: { data: SideEffects }) {
+  const { t } = useLang();
+  return (
+    <section>
+      <h2>{t("What it costs, and where Theek is worse", "क़ीमत क्या है, और Theek कहाँ पीछे है")}</h2>
+      {data.tables.map((x) => (
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        <div key={x.mix} className="wide-table" tabIndex={0} role="region" aria-label={say(MIX, x.mix, t)}>
+          <table>
+            <caption>{say(MIX, x.mix, t)}, {t(`partner wrong ${pct(x.error)} of the time`, `पार्टनर ${pct(x.error)} बार ग़लत`)} <File name="side.json" /></caption>
+            <thead><tr><th scope="col">{t("Measure", "माप")}</th>{x.arms.map((a) => <th key={a} scope="col">{say(ARM, a, t)}</th>)}<th scope="col">{t("Theek is", "Theek")}</th></tr></thead>
+            <tbody>
+              {x.rows.map((r) => {
+                const sign = r.better === "low" ? 1 : -1;
+                const mine = r.values[x.arms.indexOf("product")];
+                const ahead = x.arms.filter((a, i) => a !== "product" && r.values[i] != null && mine != null && (mine - r.values[i]!) * sign > 0);
+                return (
+                  <tr key={r.measure}>
+                    <th scope="row">{r.measure}{r.unit && `, ${r.unit}`}</th>
+                    {r.values.map((v, i) => <td key={x.arms[i]}>{v ?? "–"}</td>)}
+                    <td>{mine == null ? "–" : ahead.length === 0 ? t("not beaten", "किसी से पीछे नहीं") : <b>{t(`worse than ${ahead.length} of ${x.arms.length - 1}`, `${x.arms.length - 1} में से ${ahead.length} से पीछे`)}</b>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** The rule in docs/EVALUATION.md decides the first paragraph, not we. */
+function verdict(r: Results, t: T) {
+  const c = r["comparison.json"];
+  if (!c) return null;
+  const won = c.mixes.filter((m) => (m.points.find((p) => Math.abs(p.error - 0.1) < 0.001)?.diff.lo ?? 0) > 0).length;
+  const lost = (r["side.json"]?.tables ?? []).filter((x) => {
+    const row = x.rows.find((q) => /socket.minutes/i.test(q.measure));
+    const [a, b] = [row?.values[x.arms.indexOf("product")], row?.values[x.arms.indexOf("checklist")]];
+    return a != null && b != null && a > b;
+  });
+  return {
+    head: won >= 2 ? t("Current finds the cause more often than a word does.", "बात से ज़्यादा बार करंट सही कारण बताता है।") : t("Current did not beat the partner's word.", "करंट पार्टनर की बात से बेहतर नहीं निकला।"),
+    text: t(`With a partner who is wrong one time in ten, measured current was clearly better in ${won} of ${c.mixes.length} fault mixes.`, `जब पार्टनर दस में एक बार ग़लत हो, तब ${c.mixes.length} में से ${won} मेल में करंट साफ़ बेहतर रहा।`),
+    lost: lost.length > 0 ? t(`The full product lost more socket-minutes than the paper checklist in: ${lost.map((x) => say(MIX, x.mix, t)).join(", ")}.`, `इनमें पूरे Theek ने काग़ज़ी सूची से ज़्यादा सॉकेट-मिनट गँवाए: ${lost.map((x) => say(MIX, x.mix, t)).join(", ")}।`) : null,
+  };
+}
+
+/** Page: #/results */
+export function ResultsPage() {
+  const { t } = useLang();
+  const [r, set] = useState<Results | null>(null);
+  const [error, setError] = useState<Refused | null>(null);
+  useEffect(() => void product<Results>("/results").then(set, setError), []);
+  const v = r && verdict(r, t);
+  const load = r?.["load.json"];
+  const words = r?.["words.json"];
+  const sample = r?.["comparison.json"]?.sample;
+  const forms = (name: string, rows: NonNullable<typeof words>["forms"]) => (
+    <table>
+      <caption>{name} <File name="words.json" /></caption>
+      <thead><tr><th scope="col">{t("How it was said", "कैसे कहा")}</th><th scope="col">{t("Right", "सही")}</th><th scope="col">{t("Asked again", "फिर पूछा")}</th><th scope="col">{t("Wrong", "ग़लत")}</th></tr></thead>
+      <tbody>{rows.map((f) => <tr key={f.form}><th scope="row">{f.form}</th><td>{f.right}</td><td>{f.unknown}</td><td>{f.wrong}</td></tr>)}</tbody>
+    </table>
+  );
+  return (
+    <>
+      <PageTop title={t("How it was measured, on simulated stations", "कैसे मापा गया, नकली स्टेशनों पर")} />
+      <main className="page results">
+        {sample && <p className="sample" role="note">{t("Sample numbers, invented to build this page. They are not results.", "नमूने की संख्याएँ, सिर्फ़ यह पेज बनाने के लिए। ये नतीजे नहीं हैं।")}</p>}
+        {error && <p role="alert">{t(error.en, error.hi)}</p>}
+        {r && !v && <><h2 className="wide results-head">{t("No run has been stored yet", "अभी कोई नतीजा नहीं है")}</h2><p>{t("This page fills itself from the folder results/ after the first evaluation run.", "पहली जाँच के बाद यह पेज results/ फ़ोल्डर से ख़ुद भर जाता है।")}</p></>}
+        {v && (
+          <section>
+            <h2 className="wide results-head">{v.head}</h2>
+            <p className="note">{v.text} {v.lost && <b>{v.lost}</b>}</p>
+          </section>
+        )}
+        {r?.["comparison.json"] && <Main data={r["comparison.json"]} />}
+        {r?.["side.json"] && <Side data={r["side.json"]} />}
+        {load && (
+          <section>
+            <h2>{t("Load test", "कितना भार उठाता है")}</h2>
+            <table className="narrow">
+              <caption>{t("One process on one laptop", "एक लैपटॉप, एक प्रोग्राम")} <File name="load.json" /></caption>
+              <tbody>
+                <tr><th scope="row">{t("Batteries, one report a minute each", "बैटरियाँ, हर मिनट एक रिपोर्ट")}</th><td>{load.batteries.toLocaleString("en-IN")}</td></tr>
+                <tr><th scope="row">{t("Reports a second", "हर सेकंड रिपोर्ट")}</th><td>{load.reports_per_s.toLocaleString("en-IN")}</td></tr>
+                <tr><th scope="row">{t("From the third missing reading to an open case", "तीसरी ख़ाली रिपोर्ट से केस खुलने तक")}</th><td>{load.seconds_to_case} s</td></tr>
+                <tr><th scope="row">{t("Machine", "मशीन")}</th><td>{load.machine}</td></tr>
+              </tbody>
+            </table>
+          </section>
+        )}
+        {words && (
+          <section>
+            <h2>{t("Does it understand people?", "क्या यह बात समझता है?")}</h2>
+            <p className="note">{t(`Missed danger words: ${words.missed_danger}. What it cannot read, it asks again with buttons.`, `छूटे हुए ख़तरे के शब्द: ${words.missed_danger}। जो समझ न आए, वह बटन से फिर पूछता है।`)}</p>
+            <div className="case-grid">
+              {forms(t("Written sentences", "लिखे हुए वाक्य"), words.forms)}
+              {words.voice && forms(t("Spoken by a synthetic voice, not by real speakers", "कंप्यूटर की आवाज़ से, असली लोगों से नहीं"), words.voice)}
+            </div>
+          </section>
+        )}
+      </main>
+    </>
+  );
+}

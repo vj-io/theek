@@ -1,0 +1,278 @@
+.phone {
+  display: flex;
+  flex-direction: column;
+  background: var(--face);
+}
+.phone:focus {
+  outline: none;
+}
+.phone-page {
+  max-width: 480px;
+  margin: 0 auto;
+}
+.phone-page .phone {
+  min-height: 100dvh;
+}
+@media (min-width: 481px) {
+  .phone-page .phone {
+    border: solid var(--ink);
+    border-width: 0 1.5px;
+  }
+}
+.phone-wait {
+  padding: 40px 20px;
+}
+.phone-top {
+  display: grid;
+  grid-template-columns: 148px 1fr;
+  gap: 12px;
+  align-items: start;
+  padding: 12px;
+  border-bottom: 1.5px solid var(--ink);
+}
+.phone-top .claim {
+  align-self: center;
+  margin-left: 2px;
+}
+.phone-top .claim strong {
+  font-size: 30px;
+}
+.phone-line {
+  display: grid;
+  gap: 4px;
+  align-self: center;
+}
+.phone-line dt {
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+.phone-line dd {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.phone-line small {
+  font-size: 18px;
+  font-weight: 500;
+}
+.swap {
+  position: absolute;
+  top: 74px;
+  right: 0;
+  width: 64px;
+  height: 44px;
+  padding: 0;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: inherit;
+  background: none;
+  border: 1.5px solid var(--edge);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.phone-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 10px 14px 14px;
+}
+.phone-saw {
+  min-height: 29px;
+  line-height: 1.6;
+}
+.phone-picture {
+  position: relative;
+  flex: 1 1 124px;
+  min-height: 126px;
+  max-height: 210px;
+  margin: 4px 0 6px;
+}
+/* Twelve numbered buttons are their own picture. */
+.phone:has(.rack) .step-picture {
+  display: none;
+}
+.phone:has(.rack) .phone-picture {
+  flex: none;
+  height: 66px;
+  min-height: 0;
+}
+.phone:has(.rack) .swap {
+  top: 0;
+  right: 76px;
+  height: 64px;
+}
+.step-picture {
+  display: block;
+  width: calc(100% - 72px);
+  height: 100%;
+}
+.speaker {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 64px;
+  height: 64px;
+  padding: 10px;
+  background: var(--face);
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  box-shadow: 0 2px 0 var(--ink);
+  cursor: pointer;
+}
+.phone-say {
+  flex: 1 0 auto;
+}
+.say {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.say:lang(hi) {
+  line-height: 1.5;
+}
+.say2 {
+  color: var(--ink-2);
+}
+.phone-more {
+  margin-top: 12px;
+}
+.phone-more span {
+  display: block;
+}
+.answers,
+.phone-always {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 10px;
+}
+.answers {
+  margin-top: 14px;
+}
+.answers.rack {
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: row;
+}
+.phone .rocker {
+  flex-direction: column;
+  gap: 0;
+  min-height: 64px;
+  padding: 4px 6px;
+  font-size: 22px;
+}
+.phone .rocker .small {
+  font-size: 15px;
+  font-weight: 500;
+}
+.phone .rocker.main .small {
+  color: inherit;
+}
+.phone-always {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 14px 14px;
+  background: var(--enamel);
+  border-top: 1.5px solid var(--ink);
+}
+.phone-always .mic {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.rocker.is-danger,
+.rocker.is-danger .second {
+  color: var(--danger);
+}
+.rocker.is-danger {
+  background: #fff;
+  border: 3px solid var(--danger);
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+/* The longest sentence, its picture and its buttons fit without scrolling, on a small phone and on a 720 px laptop. */
+@media (max-height: 800px) {
+  .phone-top {
+    grid-template-columns: 126px 1fr;
+    padding: 8px 12px;
+  }
+  .phone-line {
+    gap: 0;
+  }
+  .phone-line dd {
+    font-size: 26px;
+  }
+  .phone-body {
+    padding: 4px 14px 8px;
+  }
+  .phone-saw {
+    min-height: 25px;
+    line-height: 1.4;
+  }
+  .phone-picture {
+    flex-basis: 118px;
+    min-height: 118px;
+  }
+  .say {
+    font-size: 24px;
+    line-height: 1.35;
+  }
+  .say:lang(hi) {
+    line-height: 1.45;
+  }
+  .say2 {
+    line-height: 1.4;
+  }
+  .answers {
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .phone .rocker {
+    min-height: 58px;
+  }
+  .answers.rack {
+    gap: 6px;
+  }
+  .answers.rack .rocker {
+    min-height: 44px;
+  }
+  .phone-always {
+    padding: 8px 14px 10px;
+  }
+}
+
+/* The plate on every transformer in India. Nothing else in the product is solid red. */
+.phone.danger {
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 24px 20px;
+  text-align: center;
+  background: #fff;
+  border: 14px solid var(--danger);
+}
+.danger-hi {
+  align-self: stretch;
+  font-size: 72px;
+  font-weight: 800;
+  font-stretch: 125%;
+  padding-top: 14px;
+  line-height: 1.4;
+  color: #fff;
+  background: var(--danger);
+}
+.skull {
+  width: min(44%, 170px);
+  margin: 16px 0 4px;
+}
+.danger-en {
+  margin-bottom: 14px;
+  font-size: 44px;
+  font-weight: 800;
+  font-stretch: 125%;
+  line-height: 1.1;
+  color: var(--danger);
+}
+.danger .say2 {
+  margin-bottom: 16px;
+}
