@@ -57,9 +57,12 @@ TRACE = {
     "refused": ("Not allowed: {steps}.", "अनुमति नहीं: {steps}।"),
     "withdrawn": ("Withdrawn, not allowed any more: {steps}.", "वापस लिया, अब अनुमति नहीं: {steps}।"),
     "sent": ("Technician sent. Part: {part}.", "तकनीशियन भेजा गया। पुर्ज़ा: {part}।"),
+    "lapses": ("The repair did not last {n} times. Somebody with tools must look, and he is not called off.",
+               "मरम्मत {n} बार नहीं टिकी। अब तकनीशियन ज़रूर देखेगा।"),
     "cancelled": ("Technician cancelled: the station recovered first.", "स्टेशन पहले ही ठीक हुआ, तकनीशियन को रोका।"),
     "tech_arrived": ("The technician has arrived.", "तकनीशियन पहुँच गया।"),
-    "tech_done": ("The technician says it is done. Now the current decides.", "तकनीशियन का काम पूरा। अब करंट बताएगा।"),
+    "tech_done": ("The technician says it is done. Now the current decides.",
+                  "तकनीशियन कहता है कि काम हो गया। अब करंट बताएगा।"),
     "tech_cannot": ("The technician cannot repair it.", "तकनीशियन इसे ठीक नहीं कर सका।"),
     "proven": (
         "Current is measured at every affected socket. Watching for 48 hours.",
@@ -99,6 +102,7 @@ OWN = {
                       "No full battery is within your range now. We will tell you when one is.", ()),
 }
 
+SAID_HI = {"yes": "हाँ", "no": "नहीं", "fixed": "ठीक है", "done": "हो गया", "cannot": "नहीं हो रहा", "shelf": "शेल्फ़ पर"}
 PART_HI = {"charger": "चार्जर", "breaker": "ब्रेकर", "plug": "प्लग", "battery": "बैटरी", "unknown": "पता नहीं"}
 
 
@@ -109,6 +113,11 @@ def trace(key: str, **values: Any) -> tuple[str, str]:
         text.format(**{k: v[i] if isinstance(v, tuple) else v for k, v in values.items()})
         for i, text in enumerate((en, hi))
     )
+
+
+def his_word(what: str) -> tuple[str, str]:
+    """What he said, for the trace: "no", "fixed", "socket 4"."""
+    return what, SAID_HI.get(what, what.replace("socket", "सॉकेट"))
 
 
 def join(*parts: Said) -> Said:

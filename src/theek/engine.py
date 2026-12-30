@@ -30,6 +30,7 @@ from theek.brain import (
     learn,
     learn_partner,
     line,
+    part_for,
     proof,
     proven,
     read,
@@ -41,7 +42,7 @@ from theek.brain import (
 )
 from theek.permit import HOT_C, Facts, refusal
 from theek.store import Store
-from theek.texts import PART_HI, Refused, trace
+from theek.texts import PART_HI, Refused, his_word, trace
 from theek.types import Choice, Claim, History, Line, Proof, Reading, Report, Station, Status, Step
 from theek.words import catalogue, say
 
@@ -58,6 +59,7 @@ ASK_S = 300  # no reaction: ask once more, then a person. A breaker is asked for
 AGAIN_S = 600  # a waiting case is thought about again this often
 CALM_S = 60  # stations on one power line go dark and come back a little apart: wait this long after the last change
 COOL_S = 600
+LAPSES = 2  # so many proven repairs that did not last: somebody with tools must look, and he is not called off
 SILENT_S = 120  # after a step: do not wait longer than this for batteries that say nothing
 WATCH_S = 48 * 3600
 AHEAD_S = 60  # the clock of the room is at most this far ahead of the second newest battery, and no report further
@@ -131,6 +133,7 @@ class Case:
     history: History = field(default_factory=History)
     asked: Counter[str] = field(default_factory=Counter)
     reset: set[str] = field(default_factory=set)  # breakers he was asked to lift: once per case, never again
+    lapses: int = 0  # how often a proven repair did not last
     smell_clear: bool = False
     stop_id: str = ""  # of the stop script, new for each danger
     stop_at: float | None = None
@@ -458,6 +461,7 @@ class Engine:
     ) -> None:
         if case.state == "watching" and (stopped or idle):
             self._reopen(case)
+            case.lapses += 1
             self._trace(case, "reopened", "reopened")
         darkness = (site.dark, *(s.dark for s in self._near(site)))
         if case.darkness and darkness != case.darkness and any((*darkness[1:], *case.darkness[1:])):
@@ -594,7 +598,7 @@ class Engine:
                 name = "MAIN_TRIP" if step.args[0] == "main" else f"ROW_TRIP:{step.args[0]}"
                 self._judge(site, (value == "yes") == (name in case.cause.split("+")))
         case.answers.clear()
-        if case.technician and case.technician["state"] == "sent":
+        if case.technician and case.technician["state"] == "sent" and case.lapses < LAPSES:
             self._cancel(case)
         case.belief = transition(case.belief, Step("CLOSE"))
         self._trace(case, "closed", "proven")
@@ -611,8 +615,10 @@ class Engine:
         for known in (case.stopped, case.out, case.fresh, case.told, case.lines, case.asked):
             known.clear()
         # A breaker is reset once per case, however often the case opens again. Everything else may be asked again.
-        case.history = History(steps=[s for s in case.history.steps if s.action == "RESET"])
-        case.fault, case.idle, case.smell_clear, case.technician = False, 0, False, None
+        comes = case.history.dispatched  # he was not called off, so he still comes
+        case.history = History(steps=[s for s in case.history.steps if s.action == "RESET"], dispatched=comes)
+        case.fault, case.idle, case.smell_clear = False, 0, False
+        case.technician = case.technician if comes else None
         case.compared, case.decision, case.wake = None, "", True
 
     # One step --------------------------------------------------------------------------------------------------
@@ -693,6 +699,12 @@ class Engine:
 
     def _decide(self, site: Site, case: Case, best: Line, darkness: tuple) -> None:
         case.wake, case.think_at, case.thought = False, self.clock + AGAIN_S, darkness
+        look = Step("DISPATCH", (part_for(case.belief),))
+        if case.lapses >= LAPSES and not case.history.dispatched and not refusal(
+                look, self.catalogue, self._facts(site, case)):
+            self._trace(case, "decided", "lapses", n=case.lapses)
+            case.asked["DISPATCH"] += 1
+            self._dispatch(case, look)
         for _ in range(6):  # a comparison and a dispatch may come before the next question
             choice = self._choose(site, case, self._in_service(site, best))
             step = choice.step
@@ -739,7 +751,8 @@ class Engine:
         refused: dict[Step, str] = {}
         facts = self._facts(site, case)
         for _ in range(4):
-            history = replace(case.history, refused=[*case.history.refused, *refused])
+            stays = [Step("CANCEL_DISPATCH")] if case.lapses >= LAPSES else []
+            history = replace(case.history, refused=[*case.history.refused, *refused, *stays])
             choice = choose(case.belief, now, history, self.catalogue)
             why = refusal(choice.step, self.catalogue, facts)
             if why is None:
@@ -922,7 +935,8 @@ class Engine:
         what = claim.kind if claim.kind != "answer" else about
         if claim.kind == "where":
             what = about or "shelf"
-        self._trace(case, "heard", "heard", replace(claim, value=about if claim.kind == "answer" else None), what=what)
+        claim = replace(claim, value=about if claim.kind == "answer" else None)
+        self._trace(case, "heard", "heard", claim, what=his_word(what))
 
     def _finish(self, case: Case) -> None:
         case.step, case.wake = None, True
@@ -971,7 +985,7 @@ class Engine:
             case.step = None
         elif case.step:
             self._ask_again(case, case.step)
-        self._trace(case, "heard", "heard", no, what="no")
+        self._trace(case, "heard", "heard", no, what=his_word("no"))
         self.changed = True
         self.store.commit()
 
@@ -999,7 +1013,7 @@ class Engine:
         site, case = self._case(case_id)
         now = case.technician["state"] if case.technician else None
         may = ("sent",) if event == "arrived" else ("sent", "arrived")
-        if now not in may or case.state in ("hazard", "watching"):
+        if now not in may or case.state == "hazard":
             raise Refused(409, "not_now")
         case.technician["state"] = event
         case.step = None  # while he works, nobody else gets instructions

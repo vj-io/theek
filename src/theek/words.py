@@ -272,8 +272,13 @@ DANGER = _words("|".join((
     r"डेंजर", r"खतर\S*", r"khat(?:a)?r\S*", r"danger\S*", r"emergency", r"बचाओ", r"bachao",
 )))
 _LIT = _words(r"जल(?:ता|ती| रह\S*)?|ja+l(?:ta|ti| rah\S*| rhi| rha)?")
+# Without a word for the lamp only "is burning" can mean it: "charger jal gaya" is a burnt charger.
+_LIT_NOW = re.compile(_LIT.pattern + r"(?! (?:ga|gya|gyi|chuk|गय|गई|गए|चुक))")
 _LAMP = r"(?:बत्ती|लाइट|लैंप|bat+i|light|lamp|indicator)"
-_THING = _words(r"कुछ|प्लग|तार|बैटरी|सॉकेट|kuch|plug|ta+r|wire|battery|socket")
+_THING = _words(
+    r"कुछ|सब|प्लग|तार|बैटरी|सॉकेट|चार्जर|स्विच|बोर्ड|रैक|मशीन|kuch|sab|plug|ta+r|wire|battery|socket|charger|switch|board|"
+    r"rack|machine"
+)
 
 _NOT = r"(?:नहीं|नही|nahi|nahin|nahee|nai|nhi)"
 # Words that stand between a danger and its "nahi", and may follow it: "garam nahi lag rahi".
@@ -355,7 +360,7 @@ def _danger(clauses: list[str], step: str) -> tuple[bool, list[str]]:
         # "the lamp is burning" in Hindi is jal rahi: a lit lamp, not a fire.
         clause = re.sub(rf"(?<!\S)({_LAMP}(?: तो| भी| नहीं| to| bhi| nahi)?) (?:{_LIT.pattern})", r"\1 lit", clause)
         if step in ("LOOK_LAMP", "LOOK_LIGHTS") and not _THING.search(clause):
-            clause = _LIT.sub("lit", clause)
+            clause = _LIT_NOW.sub("lit", clause)
         looked = " ".join(_LOOKED.sub("", clause).split())  # "garam nahi hai haath rakh ke dekha"
         marked = DANGER.sub("§", " ".join(_BURNT_SMELL.sub("", looked).split()))
         marked = _DENIED_HI.sub(left, _DENIED_EN.sub(left, _DENIED_NA.sub(left, marked)))
@@ -461,6 +466,7 @@ def _on_topic(clauses: list[str], step: str) -> bool:
 
 _ON = _words(r"lit|glow\S*|on|चालू|chalu|चल रह\S*|chal rah\S*|working|आ रही|aa rahi")
 _OFF = _words(r"बंद|band|off|गय\S*|गई|गइ|चली गय\S*|चली गई|gayi|gai|gyi|gone|dark|अंधेरा|andhera|बुझ\S*|bujh\S*|dead")
+_CAME = _words(r"(?:aa?|आ|lit) (?:ga\S*|gyi|gya|गय\S*|गई|गइ)")  # "light aa gayi": it came, it did not go
 _DOWN = _words(r"नीचे|neeche|niche|down|गिर\S*|gir\S*|tripped|ट्रिप\S*|off|बंद|band")
 _UP = _words(r"ऊपर|upar|uppar|oopar|up|on|चालू|chalu")
 
@@ -572,6 +578,7 @@ def _answer(clauses: list[str], step: str) -> Claim | None:
         return Claim("answer", "yes") if all(_PLAIN_YES.fullmatch(c) for c in clauses) else None
     # "upar" is the no of a breaker, "band" the no of a lamp. "upar nahi hai" denies the no: ask again.
     yes_word, no_word = (_DOWN, _UP) if step == "LOOK_BREAKER" else (_ON, _OFF)
+    text = _CAME.sub("lit", text)
     on, off = bool(yes_word.search(text)), bool(no_word.search(text))
     if not (on or off) and not _on_topic(clauses, step):
         return None

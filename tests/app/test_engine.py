@@ -553,6 +553,44 @@ def test_the_technician_is_cancelled_when_current_returns_first(monkeypatch):
     assert shop.case.state == "watching" and shop.case.technician["state"] == "cancelled"
 
 
+def flickers(times):
+    """The current comes back and goes again, so often that the case is proven and opens again."""
+    shop = repaired()
+    for _ in range(times):
+        shop.dead.add(("T1", 2))
+        shop.run(4)
+        assert shop.case.state != "watching"
+        shop.dead.clear()
+        shop.run(5)
+        assert shop.case.state == "watching"
+    return shop
+
+
+def test_a_repair_that_did_not_last_twice_brings_a_technician_who_is_not_called_off():
+    """Found by the evaluation: a fault that comes and goes was proven and opened again up to 57 times."""
+    assert not (flickers(1).case.technician or {}).get("state") == "sent"
+    shop = flickers(2)
+    case = shop.case
+    assert case.technician["state"] == "sent" and case.history.dispatched
+    assert any("did not last" in r["text_en"] for r in case.trace)
+    shop.dead.add(("T1", 2))
+    shop.run(4)
+    shop.dead.clear()
+    shop.run(5)
+    assert case.technician["state"] == "sent"  # the third time changes nothing: he is on his way
+    assert sum(r["text_en"].startswith("Technician sent") for r in case.trace) == 1
+
+
+def test_a_technician_can_say_that_he_is_done_while_the_case_is_only_watched():
+    shop = flickers(2)
+    shop.engine.technician(shop.case.id, "arrived")
+    shop.run(4)
+    shop.engine.technician(shop.case.id, "done")
+    assert shop.case.state == "verifying"  # his work must be measured like everybody's
+    shop.run(5)
+    assert shop.case.state == "watching" and shop.case.technician["state"] == "done"
+
+
 def test_the_technicians_word_does_not_close_it_either(monkeypatch):
     script(monkeypatch, "DISPATCH:charger", "VERIFY")
     shop = broken_socket()
