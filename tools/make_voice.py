@@ -128,12 +128,10 @@ def norm(text: str, lang: str) -> str:
     return "".join(c for c in text if unicodedata.category(c)[0] in "LM")
 
 
-def numbers_in(text: str, lang: str) -> list[int]:
-    table = words.NUMBERS
-    found = [int(d) for d in re.findall(r"\d+", words._norm(text))]
-    tokens = re.sub(r"[^\w\u0900-\u097f]+|[।॥]", " ", words._norm(text)).split()
-    found += [table[t] for t in tokens if t in table]
-    return sorted(found)
+def numbers_in(text: str) -> list[int]:
+    """Every number heard, in the order heard."""
+    tokens = re.findall(r"\d+|[\u0900-\u0963\u0971-\u097f]+|[a-z]+", words._norm(text))
+    return [int(t) if t.isdigit() else words.NUMBERS[t] for t in tokens if t.isdigit() or t in words.NUMBERS]
 
 
 def score(said: str, heard: str, lang: str) -> float:
@@ -145,11 +143,12 @@ def passes(name: str, said: str, heard: str, lang: str) -> bool:
     return score(said, heard, lang) >= PASS and (not re.match(r"[sb]\d|row\d", name) or _same_number(name, heard))
 
 
-def check(model: str, langs: list[str]) -> None:
+def check(model: str, langs: list[str], prefix: str = "") -> None:
     from faster_whisper import WhisperModel
 
     whisper = WhisperModel(model, device="cpu", compute_type="int8", local_files_only=True, cpu_threads=8)
-    texts = json.loads((OUT / "manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads((OUT / "manifest.json").read_text(encoding="utf-8"))
+    texts = {lang: {n: t for n, t in clips.items() if re.match(prefix, n)} for lang, clips in manifest.items()}
 
     def hear(audio: np.ndarray, lang: str) -> str:
         audio = np.concatenate([np.zeros(8000, np.float32), audio, np.zeros(8000, np.float32)])
@@ -186,9 +185,14 @@ def check(model: str, langs: list[str]) -> None:
 
 
 def _same_number(name: str, heard: str) -> bool:
+    """The label's number is heard, whole ("47") or, for a battery, digit by digit ("4 7", "चार सात")."""
     want = int(re.sub(r"\D", "", name))
-    got = numbers_in(heard, "")
-    return want in got or (name.startswith("b") and want < 10 and got[-1:] == [want])
+    got = numbers_in(heard)
+    if not name.startswith("b"):
+        return want in got
+    pair = [want // 10, want % 10]
+    alone = want < 10 and got[-1:] == [want]  # "zero seven" heard as "7"
+    return alone or (want > 9 and want in got) or any(got[k : k + 2] == pair for k in range(len(got) - 1))
 
 
 if __name__ == "__main__":
@@ -196,6 +200,7 @@ if __name__ == "__main__":
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--measure", action="store_true")
     ap.add_argument("--lang", choices=["hi", "en"], help="check one language only")
+    ap.add_argument("--only", default="", help="check clips whose name matches this pattern, for example b\\d")
     ap.add_argument("--model", default="small", choices=["small", "base"])
     a = ap.parse_args()
-    check(a.model, [a.lang] if a.lang else list(VOICES)) if a.check else measure() if a.measure else render()
+    check(a.model, [a.lang] if a.lang else list(VOICES), a.only) if a.check else measure() if a.measure else render()
