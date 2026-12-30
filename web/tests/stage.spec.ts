@@ -37,7 +37,7 @@ test("the clock belongs to the room: a page that only looks shows it and does no
   await expect(time(page)).toContainText("running at 10×");
   await expect(page.getByRole("button", { name: "10×" })).toHaveAttribute("aria-pressed", "true");
   await room.pull();
-  await expect(page.locator(".answers")).toBeVisible(); // A question, and nobody has pressed anything here
+  await expect(page.locator(".answers.rack")).toBeVisible(); // A question, and nobody has pressed anything here
   await page.waitForTimeout(1000);
   expect(calls).toEqual([]);
   await page.getByRole("button", { name: "30×" }).click();
@@ -292,6 +292,17 @@ test("a repair without an answer: the guide asks for the answer, and the time ru
   await page.reload();
   await page.locator(".cell").nth(11).waitFor();
   await expect(guide).toContainText("The current did.");
+});
+
+test("a shop that is whole again before he has lied: the guide does not ask for the lie any more", async ({ page, request }) => {
+  const room = await makeRoom(request, "city", 30);
+  await openStage(page, room, true);
+  const guide = page.locator(".guide [role=status]");
+  await page.getByRole("button", { name: "Drop the main lever" }).click();
+  await expect(guide).toContainText("Now lie.");
+  await room.clock({ paused: true });
+  await page.getByRole("switch", { name: "Main lever" }).click();
+  await expect(guide).toContainText("The shop works again.");
 });
 
 test("a control that did not reach the world says so, and so does a shop that stands still", async ({ page, request }) => {
