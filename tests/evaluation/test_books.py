@@ -130,6 +130,21 @@ def test_theek_tells_a_driver_once_for_each_decision(calm, monkeypatch):
     assert len(told) < 6 * len({d for d, _, _ in told})  # there were 720 looks at him and his decision
 
 
+def test_a_plan_whose_time_ran_out_is_counted(calm, monkeypatch):
+    plans = pytest.importorskip("theek.drivers")
+    saved, heard = calm
+    monkeypatch.setattr(drivers, "AFTER_S", 0)
+    solve, found = plans.milp, []
+    for seconds in (10, 0):
+        monkeypatch.setattr(
+            plans, "milp", lambda *a, options, s=seconds, **k: solve(*a, options={"time_limit": s}, **k)
+        )
+        with drivers.late_plans() as late:
+            drivers._outage(saved, city(12), heard, "feeder", 1, "theek")
+        found.append((sum(late), len(late)))
+    assert found[0][0] == 0 < found[1][0] and min(n for _, n in found) > 100
+
+
 def test_what_theek_changes_is_counted_seed_by_seed():
     rows = []
     for seed in range(20):
@@ -137,10 +152,11 @@ def test_what_theek_changes_is_counted_seed_by_seed():
             rows.append({
                 "seed": seed, "scope": "feeder", "hours": 3, "policy": policy, "stranded": stranded, "wasted": 0,
                 "extra_km": 0.0, "kept": 1, "stranded_without_outage": 1, "wasted_without_outage": 0,
-                "kept_without_outage": 2,
+                "kept_without_outage": 2, "late_plans": int(policy == "theek"),
             })  # fmt: skip
     [x] = drivers.summary(rows)["outages"]
     m = x["measures"][0]
+    assert x["late_plans"] == 20
     assert x["outages"] == 20 and [v["mean"] for v in m["values"]] == [14.5, 15.5, 12.5]
     assert m["theek_minus_nobody"] == {"mean": -2, "lo": -2, "hi": -2}  # in every seed the same
     assert m["theek_minus_everybody"] == {"mean": -3, "lo": -3, "hi": -3}

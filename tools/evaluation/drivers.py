@@ -9,13 +9,14 @@ Written before the first run: the outage begins after one healthy hour. An outag
 breaker that nobody touches until it is over. Every driver follows what he is told. Counted is from the beginning of the
 outage to one hour after its end. Extra kilometres are those above the same city, seed and time without an outage.
 
-The engine gives itself at most 0.2 seconds of real time for a plan. On a busy machine a few plans run into that limit,
-so this part alone can differ a little from run to run: in one of 504 rows when 42 seeds were run twice.
+The engine gives itself at most 0.2 seconds of real time for a plan. On a quiet machine none needs that long. On a busy
+one some run into the limit, and then this part, and only this part, differs from run to run. `late_plans` counts them.
 """
 
 import math
 import pickle
 from collections import Counter
+from contextlib import contextmanager
 
 from world import World, city
 
@@ -56,7 +57,8 @@ def seed_rows(seed: int) -> list[dict]:
         calm = _outage(saved, layout, heard, "none", hours, "nobody")
         for scope in ("feeder", "station"):
             for policy in POLICIES:
-                world = _outage(saved, layout, heard, scope, hours, policy)
+                with late_plans() as late:
+                    world = _outage(saved, layout, heard, scope, hours, policy)
                 rows.append({
                     "seed": seed, "scope": scope, "hours": hours, "policy": policy,
                     "stranded": world.score["stranded"], "wasted": world.score["wasted"],
@@ -64,9 +66,28 @@ def seed_rows(seed: int) -> list[dict]:
                     "kept": sum(world.swaps[s] for s in _dark(world, scope)),
                     "kept_without_outage": sum(calm.swaps[s] for s in _dark(world, scope)),
                     "swaps": sum(world.swaps.values()), "stranded_without_outage": calm.score["stranded"],
-                    "wasted_without_outage": calm.score["wasted"],
+                    "wasted_without_outage": calm.score["wasted"], "late_plans": sum(late),
                 })  # fmt: skip
     return rows
+
+
+@contextmanager
+def late_plans():
+    """For each plan of the engine: did its time run out?"""
+    from theek import drivers
+
+    solve, late = drivers.milp, []
+
+    def milp(*args, **more):
+        found = solve(*args, **more)
+        late.append(found.status == 1)
+        return found
+
+    drivers.milp = milp
+    try:
+        yield late
+    finally:
+        drivers.milp = solve
 
 
 def _dark(world: World, scope: str) -> list[str]:
@@ -148,6 +169,7 @@ def summary(rows: list[dict]) -> dict:
             })  # fmt: skip
         without = ("stranded_without_outage", "wasted_without_outage", "kept_without_outage")
         found |= {k: round(sum(r[k] for r in by["nobody"]) / len(by["nobody"]), 2) for k in without}
+        found["late_plans"] = sum(r["late_plans"] for r in some)
         outages.append(found)
     return {"stations": 12, "outages": outages}
 

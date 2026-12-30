@@ -47,7 +47,8 @@ def ran(monkeypatch):
         return [r | {"choice_ms": "3.0 5.0"} for r in rows]
 
     def outage(seed):
-        row = {"stranded": 1, "wasted": 2, "extra_km": 3.0, "kept": 4, "seed": seed, "scope": "feeder", "hours": 3}
+        row = {"stranded": 1, "wasted": 2, "extra_km": 3.0, "kept": 4, "late_plans": 0}
+        row |= {"seed": seed, "scope": "feeder", "hours": 3}
         without = dict.fromkeys(("stranded_without_outage", "wasted_without_outage", "kept_without_outage"), 0)
         return [row | without | {"policy": p} for p in drivers.POLICIES]
 
