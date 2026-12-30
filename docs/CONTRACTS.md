@@ -24,7 +24,7 @@ Tokens are signed, carry room, role and expiry, and travel in the `Authorization
 `feeder` groups stations supplied by the same power line. City rooms have 12 stations on 4 feeders.
 
 ## 2. Battery report (`POST /ingest`, ingest or dock token)
-`{reports: [{battery, station, ts, current_a, voltage_v, soc, temp_c, source, mains}], drivers: [{driver, ts, lat, lon, heading, range_km, eta_min, needs}]}` with at most 2,000 entries.
+`{reports: [{battery, station, ts, current_a, voltage_v, soc, temp_c, source, mains}], drivers: [{driver, ts, lat, lon, heading, range_km, eta_min, needs}]}` with at most 2,000 entries. Either list may be empty; drivers of one post do not remove drivers of another (the stage page adds the judge's own drivers this way).
 
 | Field | Meaning |
 |---|---|
@@ -81,23 +81,25 @@ States: `working`, `waiting_power`, `waiting_technician`, `verifying`, `watching
 
 **Closing rule.** Every affected socket has shown `charging` in three reports in a row since the last step, and no open way (a) or (b) is left. A socket nobody can test, because no battery has room to charge, is listed as "not proven" and keeps the case open. A socket whose charger is dead may be taken out of service by the control room or left for the technician; the station is then re-rated and the case stays with the technician. No person's word is an input.
 
-Case JSON: `{id, station, opened, state, opened_by: "batteries"|"partner"|"driver", affected: [socket], belief: [{cause, p}], unknown_p, step: Step|null, trace: [Trace], proof: [{socket, battery, reports, needed, ok}], technician: {state, part, brief, eta_min}|null, line, reliability}`
+Case JSON: `{id, station, opened, state, opened_by: "batteries"|"partner"|"driver", affected: [socket], belief: [{cause, p}], unknown_p, step: Step|null, trace: [Trace], proof: [{socket, battery, reports, needed, ok, basis}], retired: [socket], technician: {state, part, brief, eta_min}|null, line, reliability}`
 Step: `{id, action, args, say_hi, say_en, clips: [name], heard?: text, tap: [{id, hi, en}], asked_at, waits_for: "word"|"current", seconds_left}`
+A step's `id` is new each time it is asked. `proof` starts again only for the sockets that the last step touched.
 `clips` are names without a language; the file is `voice/{hi|en}/{name}.m4a`, played in order.
-Trace: `{n, ts, kind: "saw"|"asked"|"heard"|"measured"|"decided"|"refused"|"sent"|"closed"|"reopened", text_en, text_hi, belief: [{cause, p}], options: [{action, cost_min, chosen}]}`
+Trace: `{n, ts, kind: "saw"|"asked"|"heard"|"measured"|"decided"|"refused"|"sent"|"closed"|"reopened", text_en, text_hi, belief: [{cause, p}], options: [{action, cost_min, chosen}], claim?: Claim}` (`claim` on `heard`)
 
 ## 7. Product API (all under `/api`, JSON)
 | Call | Role | Does |
 |---|---|---|
 | `POST /rooms` | anyone, rate limited | Section 1 |
 | `GET /rooms/{code}/live` | any role | Server-sent events. Each message is the whole state this role may see, at most four a second, with `v` counting up |
-| `POST /rooms/{code}/partner/{station}/answer` `{step, tap}` | partner | Answer or "done" for the open step. For `WHERE`, `tap` is the socket number; for `SMELL_HEAT`, "yes" is a danger |
+| `POST /rooms/{code}/partner/{station}/answer` `{step, tap}` | partner | Answer or "done" for the open step. For `WHERE`, `tap` is the socket number; for `SMELL_HEAT`, "yes" is a danger. The taps `fixed`, `cannot` and `done` are always accepted, with or without an open step: `fixed` is recorded, answered with what the batteries show, and leaves the open question open |
+| `POST /rooms/{code}/partner/{station}/danger` | partner | The danger button: `hazard` at once, also without a case or a step |
 | `POST /rooms/{code}/partner/{station}/say` `{text, lang}` | partner | Free words; returns `{understood: [Claim], reply_hi, reply_en}`. The rules answer at once. If a language model is configured it hears every sentence too, may add a danger or an answer where the rules said `unknown`, and may never remove a danger |
 | `POST /rooms/{code}/partner/{station}/report` | partner | "Something is wrong", no details needed |
 | `POST /rooms/{code}/technician/{case}` `{event: "arrived"|"done"|"cannot"}` | technician | |
 | `POST /rooms/{code}/control/{case}` `{event: "take_over"|"hand_back"|"lift_hazard"|"retire_socket", socket?}` | control | |
 | `POST /hear` audio, at most 10 s, 1 MB | partner | `{text, lang}` or 501 when no recogniser is installed |
-| `GET /results` | anyone | The files in `results/` |
+| `GET /results` | anyone | `{file name: content}` for the files in `results/` |
 | `GET /health` | anyone | `{ok, world}`: `world` is the browser's address of the demo world, or null. Only the pages use it; no logic of the product does |
 
 State for control: `{v, room, clock, speed, stations: [{id, name, lat, lon, feeder, line, status: "ok"|"smaller"|"down"|"dark"|"hazard", case?}], cases: [Case], drivers: [{id, lat, lon, heading, range_km, eta_min, needs, decision: {kind, station, reason_hi, reason_en}}], learned: {mix: [{cause, n}], partners: [{station, right, asked}]}, score: {arrived_ok, wasted, stranded}}`.
