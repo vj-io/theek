@@ -41,17 +41,35 @@ test("the robot partner repairs a fault without a touch", async ({ page, request
 
 test("the robot is asked again when the same step comes again", async ({ page, request }) => {
   const room = await makeRoom(request);
-  const steps: string[] = [];
+  await room.pull();
+  const state = await room.live((s) => s.cases[0]?.step);
+  // The service puts the same step again, with no pause in between: only the time of asking differs.
+  const step = state.cases[0]!.step!;
+  await page.route("**/live", (r) => r.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(state)}\n\n` }));
+  const asked: string[] = [];
   await page.route("**/robot", (r) => {
-    steps.push(r.request().postDataJSON().step.action);
+    asked.push(r.request().postDataJSON().step.action);
     return r.fulfill({ json: { on: true }, headers: { "access-control-allow-origin": "*" } });
   });
   await openStage(page, room);
   await page.getByRole("button", { name: "Let a robot partner do it" }).click();
-  await room.pull();
-  await expect.poll(() => steps).toEqual(["SMELL_HEAT"]);
-  await page.getByRole("button", { name: FINE }).click(); // The question stays open, so it is asked once more
-  await expect.poll(() => steps).toEqual(["SMELL_HEAT", "SMELL_HEAT"]);
+  await expect.poll(() => asked).toEqual([step.action]);
+  await page.waitForTimeout(3500); // The page has read the same state again by now
+  expect(asked).toEqual([step.action]);
+  step.asked_at = new Date().toISOString();
+  await expect.poll(() => asked).toEqual([step.action, step.action]);
+});
+
+test("the shop stays whole while the world sends only what changed", async ({ page, request }) => {
+  const room = await makeRoom(request);
+  await openStage(page, room);
+  const shops = page.locator("#where option");
+  await expect(shops).toHaveCount(12);
+  // Many messages later, at any moment
+  for (let i = 0; i < 20; i++) {
+    expect(await shops.count()).toBe(12);
+    await page.waitForTimeout(200);
+  }
 });
 
 test("a dead charger ends with a technician, whose word does not close the case either", async ({ page, request }) => {

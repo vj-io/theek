@@ -87,13 +87,11 @@ function HideFault({ room, station, rows, batteries }: { room: string; station: 
   );
 }
 
-const SAY: Partial<Record<RobotSaid["claim"]["kind"], string>> = { fixed: "ठीक है", cannot: "नहीं कर सकता", hazard: "ख़तरा" };
+const SAY: Record<RobotSaid["claim"]["kind"], string> = { fixed: "ठीक है", cannot: "नहीं कर सकता", hazard: "ख़तरा", done: "कर दिया", where: "शेल्फ़ पर है", answer: "पता नहीं", unknown: "पता नहीं" };
 /** The robot's answer as the partner would give it: a button of the step if there is one, else words. */
-function press(step: Step, { claim }: RobotSaid): { tap: string } | { text: string } | null {
+function press(step: Step, { claim }: RobotSaid): { tap: string } | { text: string } {
   const wish = claim.kind === "where" ? String(claim.socket ?? claim.value) : claim.kind === "answer" ? claim.value : claim.kind;
-  if (step.tap.some((x) => x.id === wish)) return { tap: wish! };
-  const text = SAY[claim.kind];
-  return text ? { text } : null;
+  return step.tap.some((x) => x.id === wish) ? { tap: wish! } : { text: SAY[claim.kind] };
 }
 
 function Table({ room, renew }: { room: Room; renew: () => void }) {
@@ -155,8 +153,8 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
     robotStep.current = null;
     const does = press(open.step, heard);
     const path = `/rooms/${code}/partner/${id}`;
-    if (does && "tap" in does) product(`${path}/answer`, tokens.partner, { step: open.step.id, tap: does.tap }).catch(() => {});
-    else if (does) product(`${path}/say`, tokens.partner, { text: does.text, lang: "hi" }).catch(() => {});
+    if ("tap" in does) product(`${path}/answer`, tokens.partner, { step: open.step.id, tap: does.tap }).catch(() => {});
+    else product(`${path}/say`, tokens.partner, { text: does.text, lang: "hi" }).catch(() => {});
   }, [robot, answers, id, code, tokens.partner]);
 
   const endGuide = () => {

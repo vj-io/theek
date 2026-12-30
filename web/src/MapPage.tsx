@@ -3,7 +3,7 @@ import type { Driver, Live, Station } from "./contract";
 import { PageTop } from "./Control";
 import { Rickshaw } from "./drawings";
 import { type T, useLang } from "./lang";
-import { liveUrl, product, type Refused, useRoom, useStream, useTell, useTruth } from "./live";
+import { liveUrl, product, type Refused, useRoom, useStream, useTell, useWorld } from "./live";
 
 const KM = { lat: 110.57, lon: 111.32 };
 const W = 940;
@@ -48,7 +48,7 @@ export function MapPage() {
   const { t } = useLang();
   const { room, error } = useRoom("city");
   const stream = useStream<Live>(liveUrl(room?.code), room?.tokens.control);
-  const { base, truth } = useTruth(room?.code);
+  const base = useWorld();
   const [picked, pick] = useState<string | null>(null);
   const [mine, setMine] = useState<Mine[]>([]);
   const [placing, setPlacing] = useState(false);
@@ -193,7 +193,7 @@ export function MapPage() {
             <table className="score">
               <caption>{t("Drivers so far", "अब तक के ड्राइवर")}</caption>
               <tbody>
-                {rows.map(([label, key]) => <tr key={key}><th scope="row">{label}</th><td>{(truth?.score ?? state.score)[key]}</td></tr>)}
+                {rows.map(([label, key]) => <tr key={key}><th scope="row">{label}</th><td>{state.score[key]}</td></tr>)}
               </tbody>
             </table>
           </>

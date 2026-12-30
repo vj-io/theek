@@ -1,5 +1,7 @@
 import type { APIRequestContext, Page } from "@playwright/test";
-import type { Health, Room, Truth } from "../src/contract";
+import type { Health, Live, Room, Truth } from "../src/contract";
+
+const base = process.env.THEEK_URL ?? "http://localhost:5180/";
 
 // The world works for every room that is not paused, so a worker stops its last one before it makes the next.
 let stopLast = async () => {};
@@ -14,15 +16,26 @@ export async function makeRoom(request: APIRequestContext, kind: Room["kind"] = 
     const r = await request.post(`${world}${path}`, { data });
     if (!r.ok()) throw new Error(`${path}: ${r.status()} ${await r.text()}`);
   };
-  /** What is true in the shop now. The first message of the stream is whole. */
-  const look = async () => {
+  /** The first message of a stream that fits */
+  const first = async <T>(url: string, fits: (m: T) => unknown, headers = {}): Promise<T> => {
     const stop = new AbortController();
-    const res = await fetch(`${world}/rooms/${code}/truth`, { signal: stop.signal });
     let text = "";
-    for await (const part of res.body!.pipeThrough(new TextDecoderStream())) if ((text += part).includes("\n\n")) break;
-    stop.abort();
-    return (JSON.parse(text.slice(5, text.indexOf("\n\n"))) as Truth).stations.find((s) => s.id === id)!;
+    try {
+      const res = await fetch(url, { headers, signal: stop.signal });
+      for await (const part of res.body!.pipeThrough(new TextDecoderStream())) {
+        const all = (text + part).split("\n\n");
+        text = all.pop()!;
+        const found = all.map((x) => JSON.parse(x.slice(5)) as T).find(fits);
+        if (found) return found;
+      }
+      throw new Error(`${url} ended`);
+    } finally {
+      stop.abort();
+    }
   };
+  /** What is true in the shop now. The first message of the stream is whole. */
+  const look = async () => (await first<Truth>(`${world}/rooms/${code}/truth`, () => true)).stations.find((s) => s.id === id)!;
+  const live = (fits: (s: Live) => unknown) => first<Live>(new URL(`/api/rooms/${code}/live`, base).href, fits, { authorization: `Bearer ${tokens.control}` });
   if (kind === "city") {
     await stopLast();
     await post("/rooms", { code, ingest_token: tokens.ingest, seed: 86, speed, layout });
@@ -36,6 +49,7 @@ export async function makeRoom(request: APIRequestContext, kind: Room["kind"] = 
     ...room,
     id,
     look,
+    live,
     busy: busy.map((s) => ({ n: s.socket, battery: s.battery!.slice(-2) })),
     empty: shop?.sockets.find((s) => !s.battery)?.socket ?? 0,
     /** The socket in which the tests hide their faults */

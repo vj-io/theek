@@ -176,10 +176,14 @@ const mergeTruth = (old: Truth | null, m: Truth): Truth => ({
   said: [...(old?.said ?? []), ...m.said].slice(-50),
 });
 /** null while it is not known whether a world runs, "" when none does. */
-export function useTruth(code?: string) {
+export function useWorld() {
   const [base, setBase] = useState<string | null>(null);
   useEffect(() => void worldAddress().then((a) => setBase(a ?? "")), []);
-  const stream = useStream<Truth>(base && code ? `${base}/rooms/${code}/truth` : null, undefined, mergeTruth);
+  return base;
+}
+export function useTruth(code: string) {
+  const base = useWorld();
+  const stream = useStream<Truth>(base ? `${base}/rooms/${code}/truth` : null, undefined, mergeTruth);
   return { base, truth: stream.data };
 }
 

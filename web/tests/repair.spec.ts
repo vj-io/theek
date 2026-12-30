@@ -150,11 +150,13 @@ test("a battery moves by mouse, by touch and by keyboard", async ({ page, reques
 
 test("what cannot be done is refused in the world's words, beside the hand", async ({ page, request }) => {
   const room = await makeRoom(request);
+  const empty = (await room.look()).sockets.findLast((s) => !s.battery)!.socket; // Far from the top of the shop
   await openStage(page, room);
-  const plug = page.getByRole("button", { name: `Plug ${room.empty}: in` });
+  await page.getByRole("button", { name: "Pause" }).click();
+  const plug = page.getByRole("button", { name: `Plug ${empty}: in` });
   await plug.click();
   const note = page.locator(".refusal");
-  await expect(note).toHaveText(`Socket ${room.empty} is empty.`);
+  await expect(note).toHaveText(`Socket ${empty} is empty.`);
   const [a, b] = [(await plug.boundingBox())!, (await note.boundingBox())!];
   expect(Math.hypot(a.x + a.width / 2 - (b.x + b.width / 2), a.y + a.height / 2 - b.y)).toBeLessThan(160);
 });
