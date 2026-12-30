@@ -143,7 +143,7 @@ def main() -> None:
         for cause in a.only or CAUSES:
             r = found[cause]
             trace = r.pop("trace")
-            print(json.dumps(r, ensure_ascii=False))
+            print(json.dumps(r, ensure_ascii=False) + "\n", end="")  # one write: the rooms run side by side
             if a.say:
                 print("\n".join(f"    {at} {kind:9} {text}" for at, kind, text in trace))
 
