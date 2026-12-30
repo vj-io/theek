@@ -86,7 +86,7 @@ class Primary:
         now, b = self.eyes.best_line(), self.b
         if now.shortfall or self.eyes.stopped():  # way (b) or way (a) is open
             return False
-        return proven(proof(affected(b), self.eyes.for_proof(), b.places, self.eyes.station.sockets), now, suspects(b))
+        return proven(proof(affected(b), self.eyes.since, b.places, self.eyes.station.sockets), now, suspects(b))
 
     def run(self) -> str:
         """Returns how the case ended."""

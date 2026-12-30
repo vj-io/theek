@@ -60,8 +60,6 @@ class Eyes:
         self.lines: deque[Line] = deque(maxlen=self.patience // TICK_S)  # since the last step
         self.since: list[Reading] = []  # the same for readings
         self.given = 0  # so many of them the belief has already
-        self.tail: dict[str, deque[Reading]] = {}  # and what of them proves something, see for_proof()
-        self.row: dict[str, tuple[Reading, ...]] = {}
         self.mark = self.counts_from = float("-inf")
 
     def take(self, reports: list[Report], now: float) -> None:
@@ -79,19 +77,7 @@ class Eyes:
             elif x.status is Status.FULL:
                 self.was.discard(r.battery)
             if r.ts > self.mark:
-                self._add(x)
-
-    def _add(self, x: Reading) -> None:
-        self.since.append(x)
-        tail = self.tail.setdefault(x.battery, deque(maxlen=3))
-        tail.append(x)
-        if x.battery not in self.row and [y.status for y in tail] == [Status.CHARGING] * 3:
-            self.row[x.battery] = tuple(tail)
-
-    def for_proof(self) -> list[Reading]:
-        """What the closing rule needs of `since`: of each battery its first three charging reports in a row and its
-        last three reports. All of them, hour after hour, give the same answer slowly."""
-        return [x for b, tail in self.tail.items() for x in (*self.row.get(b, ()), *tail)]
+                self.since.append(x)
 
     def watch(self) -> None:
         self.lines.append(self.line())
@@ -135,9 +121,7 @@ class Eyes:
     def begin(self) -> None:
         """A case opens: the first picture is the last three reports of every battery."""
         self._forget()
-        for last in self.last.values():
-            for x in last:
-                self._add(x)
+        self.since = [x for last in self.last.values() for x in last]
         self.lines.append(self.line())
 
     def touched(self) -> None:
@@ -146,7 +130,7 @@ class Eyes:
         self.mark = self.now
 
     def _forget(self) -> None:
-        self.since, self.given, self.tail, self.row = [], 0, {}, {}
+        self.since, self.given = [], 0
         self.lines.clear()
 
     def new(self) -> list[Reading]:

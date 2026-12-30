@@ -1,7 +1,6 @@
 """The harness must not cheat for or against an arm. Development seeds only: 1 to 2,000 belong to the one real run."""
 
 import pickle
-import random
 from dataclasses import replace
 
 import pytest
@@ -9,10 +8,10 @@ from evaluation import arms, runs
 from evaluation.arms import checklist, primary, technician
 from evaluation.runs import seed_rows
 from evaluation.score import ERRORS
-from evaluation.shop import ID, Eyes, Healthy, right, until_open
+from evaluation.shop import ID, Healthy, right, until_open
 
-from theek.brain import Place, Reliability, proof
-from theek.types import Claim, Reading, Status, Step
+from theek.brain import Reliability
+from theek.types import Claim, Step
 from world import Robot
 
 SEED = 100_004
@@ -221,24 +220,6 @@ def test_one_row_for_each_case_and_arm():
     always = rows[-1]
     assert always["right"] is None and always["visits"] >= 1
     assert always["lost_half"] < always["lost"] < always["lost_double"]  # on every fourth seed, and this is one
-
-
-def test_the_closing_rule_gets_all_it_needs(healthy):
-    """for_proof() leaves reports out to be fast. For any history its answer is that of all reports."""
-    rng, answers = random.Random(1), []
-    kinds = [Status.CHARGING] * 6 + [Status.NONE, Status.WEAK, Status.FULL]
-    for _ in range(400):
-        eyes = Eyes(healthy.stations[0], 25.0)
-        for t in range(rng.randint(3, 14)):
-            for n in range(6):
-                if rng.random() < 0.9:
-                    kind = Status.FULL if t > 5 + n else rng.choice(kinds)
-                    eyes._add(Reading(f"B{n}", kind, 30.0 * t + n, 0.5, 1.0))
-        places = {f"B{n}": Place(rng.randint(1, 4), rng.choice(("measured", "together", "told"))) for n in range(4)}
-        fast, full = (proof([1, 2, 3], x, places, 4) for x in (eyes.for_proof(), eyes.since))
-        assert [p.ok for p in fast] == [p.ok for p in full]
-        answers += [p.ok for p in full]
-    assert answers.count(True) >= 200 and answers.count(False) >= 200
 
 
 def test_a_battery_that_says_nothing_is_silent_and_no_fault(healthy):
