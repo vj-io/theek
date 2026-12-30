@@ -526,6 +526,13 @@ def test_neighbours_that_go_dark_a_little_later_are_still_a_power_cut():
     assert not any(r["kind"] == "asked" for r in shop.case.trace)
 
 
+def test_the_phone_does_not_say_that_the_area_is_dark_unless_that_is_likely(monkeypatch):
+    """Seen on the stage: somebody played with the main lever, and beside a full needle stood "no power in the area"."""
+    script(monkeypatch, "WAIT_POWER")
+    shop = broken_socket()
+    assert shop.case.belief.chance("GRID_CUT", "LOW_VOLTAGE") < 0.5 and shop.case.state == "verifying"
+
+
 def test_a_breaker_step_that_is_out_is_withdrawn_when_the_area_goes_dark(monkeypatch):
     script(monkeypatch, "SMELL_HEAT", "RESET:main")
     shop = Shop("city").run(4)

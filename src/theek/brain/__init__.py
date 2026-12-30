@@ -9,6 +9,7 @@ One case, in the order of the calls:
 """
 
 from theek.brain.belief import (
+    AREA,
     Belief,
     Prior,
     Reliability,
@@ -28,6 +29,7 @@ from theek.brain.choice import choose, fixed, part_for
 from theek.brain.readings import Place, line, proof, proven, read
 
 __all__ = [
+    "AREA",
     "Belief",
     "Place",
     "Prior",
