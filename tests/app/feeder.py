@@ -54,12 +54,13 @@ class Shop:
 
     @property
     def step(self):
-        return self.case.step
+        """What the partner sees: the open step, or the question about a danger that was heard."""
+        return self.case.shown if self.case else None
 
-    def say(self, *claims, step="open"):
-        """Answer the open step, or pass its id."""
+    def say(self, *claims, step="open", heard=None):
+        """Tap an answer to the open step, or pass the id of another. `heard`: he spoke these words instead."""
         name = self.site.station.id
         found = self.step.id if step == "open" and self.step else None if step == "open" else step
-        reply = self.engine.claims(name, list(claims), found)
+        reply = self.engine.claims(name, list(claims), found, heard)
         self.engine.tick()
         return reply

@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from theek.brain import top
-from theek.engine import ASK_S, COOL_S, VISIT_MIN, Case, Engine, Open, Site
+from theek.engine import ALARM_S, ASK_S, COOL_S, VISIT_MIN, Case, Engine, Open, Site
 from theek.texts import PART_HI, Refused, join, reply
 from theek.words import phrase, say
 
@@ -50,7 +50,7 @@ def step(engine: Engine, case: Case | None) -> dict[str, Any] | None:
         return {"id": f"{case.id}-stop", "action": "STOP", "args": [], "say_hi": stop.hi, "say_en": stop.en,
                 "clips": stop.clips, "tap": [], "asked_at": iso(engine.clock), "waits_for": "word",
                 "seconds_left": None}
-    out = case.step
+    out = case.shown
     if out is None:
         return None
     said = join(phrase("repeat_request"), say(out.step)) if out.again else say(out.step)
@@ -60,12 +60,13 @@ def step(engine: Engine, case: Case | None) -> dict[str, Any] | None:
         "say_en": said.en, "clips": said.clips,
         "tap": [*tap, *(a for a in ALWAYS if a["id"] not in {t["id"] for t in tap})],
         "asked_at": iso(out.asked), "waits_for": out.waits_for, "seconds_left": _seconds_left(engine, out),
+        **({"heard": out.heard} if out.heard else {}),
     }
 
 
 def _seconds_left(engine: Engine, out: Open) -> int:
     if out.done is None:
-        end = out.asked + ASK_S
+        end = out.asked + (ALARM_S if out.heard else ASK_S)
     else:
         end = out.done + MEASURE_S + (COOL_S if out.step.action == "COOL" else 0)
     return max(0, round(end - engine.clock))

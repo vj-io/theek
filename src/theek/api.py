@@ -12,6 +12,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any, Literal
 
+import numpy as np
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -41,7 +42,7 @@ class RoomIn(BaseModel):
 
 
 class AnswerIn(BaseModel):
-    step: str = Field(max_length=64)
+    step: str | None = Field(None, max_length=64)  # none is open: he can still press danger or "it is fixed"
     tap: str = Field(max_length=32)
 
 
@@ -207,19 +208,19 @@ def create_app(db: str | Path = "theek.db", world: str | None = None) -> FastAPI
     async def answer(code: str, station: str, body: AnswerIn, request: Request) -> dict[str, str]:
         engine = who(request, ("partner",), code)[0].engine
         case = engine.site(station).case
-        out = case.step if case and case.step and case.step.id == body.step else None
+        out = case.shown if case and case.shown and case.shown.id == body.step else None
         return replied(engine.claims(station, [tapped(out.step if out else None, body.tap)], body.step))
 
     @app.post("/api/rooms/{code}/partner/{station}/say")
     async def say(code: str, station: str, body: SayIn, request: Request) -> dict[str, Any]:
         engine = who(request, ("partner",), code)[0].engine
         case = engine.site(station).case
-        out = case.step if case else None
+        out = case.shown if case else None
         if body.step and (out is None or out.id != body.step):
             out = None
         # In a thread: words.py may one day ask a language model. The step he answered is fixed before that.
         claims = await asyncio.to_thread(understand, body.text, body.lang, out.step if out else None)
-        key = engine.claims(station, claims, body.step or (out.id if out else None))
+        key = engine.claims(station, claims, body.step or (out.id if out else None), body.text)
         return {"understood": [asdict(c) for c in claims], **replied(key)}
 
     @app.post("/api/rooms/{code}/partner/{station}/report")
@@ -238,11 +239,11 @@ def create_app(db: str | Path = "theek.db", world: str | None = None) -> FastAPI
         return {"ok": True}
 
     @app.post("/api/hear")
-    async def hear(request: Request) -> dict[str, str]:
+    async def hear(request: Request, lang: Literal["hi", "en"] = "hi") -> dict[str, str]:
         who(request, ("partner",))
         audio = await request.body()
         async with listening:
-            return await asyncio.to_thread(recognise, audio)
+            return await asyncio.to_thread(recognise, audio, lang)
 
     listening = asyncio.Semaphore(1)
 
@@ -270,16 +271,30 @@ def _recogniser() -> Any:
         return None
 
 
-def recognise(audio: bytes) -> dict[str, str]:
+def recognise(audio: bytes, lang: str) -> dict[str, str]:
+    """The language comes from the page: left to itself the model writes Hindi in Urdu script."""
     model = _recogniser()
     if model is None:
         raise Refused(501, "no_voice")
+    parts, _ = model.transcribe(_samples(audio), language=lang)
+    return {"text": " ".join(p.text.strip() for p in parts), "lang": lang}
+
+
+def _samples(audio: bytes) -> Any:
+    """16,000 values a second, as the model wants them. faster-whisper's own reader fails with PyAV 19."""
+    import av
+
+    rate, found, length = 16_000, [], 0
+    to = av.AudioResampler(format="flt", layout="mono", rate=rate)
     try:
-        parts, info = model.transcribe(io.BytesIO(audio))
-        if info.language not in ("hi", "en"):
-            parts, info = model.transcribe(io.BytesIO(audio), language="hi")
-    except Exception as e:  # whatever the decoder says about a broken file
+        with av.open(io.BytesIO(audio)) as recording:
+            for frame in recording.decode(recording.streams.audio[0]):
+                found += [part.to_ndarray()[0] for part in to.resample(frame)]
+                length += frame.samples / frame.sample_rate
+                if length > MAX_AUDIO_S:
+                    raise Refused(413, "too_large")
+    except (av.FFmpegError, IndexError) as e:  # not a recording, or one without sound
         raise Refused(400, "bad_request") from e
-    if info.duration > MAX_AUDIO_S:
-        raise Refused(413, "too_large")
-    return {"text": " ".join(p.text.strip() for p in parts), "lang": info.language}
+    if not found:
+        raise Refused(400, "bad_request")
+    return np.concatenate(found)

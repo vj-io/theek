@@ -190,7 +190,7 @@ def measure(batteries: int, every: float, faults: int, db: Path) -> dict:
                                 "later": round(max(late[len(batches) :]), 2)},
         "server_cpu_share_of_one_core": round(share, 2), "server_mb": round(mb), "server_processes": 1,
         "load_average_of_the_machine": {"start": round(busy[0], 1), "max": round(max(busy), 1)},
-        "brain": info["used"]["brain"], "words": info["used"]["words"],
+        "brain": info["used"]["brain"],
     }
 
 

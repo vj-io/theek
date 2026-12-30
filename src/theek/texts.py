@@ -64,6 +64,12 @@ TRACE = {
     "reopened": ("The fault is back. The case is open again.", "खराबी फिर आई। केस फिर खुला।"),
     "reopened_partner": ("The partner reports a problem again.", "पार्टनर ने फिर समस्या बताई।"),
     "hazard": ("Danger reported. Everything stops until the control room lifts it.", "ख़तरा। कंट्रोल रूम के कहने तक सब बंद।"),
+    "alarm": ("This may have been a danger. Everything waits until he taps an answer.",
+              "शायद ख़तरे की बात हुई। बटन दबने तक सब रुका है।"),
+    "no_answer": ("Nobody answered the question about danger. Everything stops until the control room lifts it.",
+                  "ख़तरे के सवाल का जवाब नहीं आया। कंट्रोल रूम के कहने तक सब बंद।"),
+    "hot": ("Battery {battery} is too hot. Everything stops until the control room lifts it.",
+            "बैटरी {battery} बहुत गरम है। कंट्रोल रूम के कहने तक सब बंद।"),
     "lifted": ("The control room lifted the danger stop.", "कंट्रोल रूम ने ख़तरे की रोक हटाई।"),
     "human": ("Handed to the control room.", "केस कंट्रोल रूम को दिया गया।"),
     "take_over": ("The control room took the case over.", "कंट्रोल रूम ने केस अपने हाथ में लिया।"),
@@ -74,7 +80,7 @@ TRACE = {
 
 # What the engine answers, and the sentence of words.py that says it.
 REPLIES = {
-    "repeat": "not_understood", "no_current": "still_no_current", "all_well": "case_closed",
+    "alarm": "danger_stop", "repeat": "not_understood", "no_current": "still_no_current", "all_well": "case_closed",
     "keep": "driver_keep", "hold": "driver_hold", "redirect": "driver_redirect",
 }
 STOP = ("danger_stop", "danger_away", "danger_told")

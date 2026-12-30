@@ -207,6 +207,75 @@ def test_the_second_answer_to_one_step_is_refused():
     assert len(shop.case.trace) == n
 
 
+SMOKE = Claim("hazard", "smoke")
+
+
+def heard(monkeypatch, *steps):
+    """The steps are done up to the last one; then he is heard to speak of smoke."""
+    script(monkeypatch, "SMELL_HEAT", *steps)
+    shop = broken_socket()
+    shop.say(NO)
+    before = shop.step
+    assert shop.say(SMOKE, heard="smoke") == "alarm"
+    assert shop.step.step == Step("SMELL_HEAT") and shop.step.heard == "smoke"
+    return shop, before
+
+
+def test_a_tapped_no_to_a_danger_that_was_heard_gives_the_same_step_back(monkeypatch):
+    shop, before = heard(monkeypatch, "RESET:main")
+    assert not shop.case.smell_clear
+    shop.run(3)
+    assert shop.say(NO) == "noted"
+    assert shop.step is before and shop.case.smell_clear and shop.case.asked["RESET:main"] == 1
+    shop.dead.clear()
+    shop.say(DONE)
+    shop.run(3)
+    assert shop.case.state == "watching"
+
+
+@pytest.mark.parametrize("then", ["tapped yes", "heard again", "two minutes"])
+def test_a_danger_that_was_heard_becomes_one(monkeypatch, then):
+    shop, _ = heard(monkeypatch, "RESET:main")
+    if then == "tapped yes":
+        shop.say(SMOKE)
+    elif then == "heard again":
+        shop.say(SMOKE, heard="smoke!")
+    else:
+        assert shop.run(3).case.state == "working"
+        shop.run(1)
+    assert shop.case.state == "hazard" and shop.step is None
+
+
+def test_a_danger_that_was_heard_waits_for_a_tap_in_every_state(monkeypatch):
+    shop = repaired()
+    shop.say(SMOKE, heard="smoke")
+    shop.dead.add(("T1", 2))
+    shop.run(3)
+    assert shop.case.state == "watching" and shop.step.heard
+    shop.say(NO)
+    shop.run(1)
+    assert shop.case.state == "working"  # and then the fault is seen
+    healthy = Shop().run(4)
+    healthy.say(SMOKE, heard="smoke")
+    assert healthy.case.opened_by == "partner" and healthy.step.heard
+    early = Shop()  # no battery has reported, so there is no station time to wait for
+    assert early.say(SMOKE, heard="smoke") == "danger"
+
+
+def test_a_spoken_battery_number_must_be_the_one_that_was_asked_for(monkeypatch):
+    script(monkeypatch, "SMELL_HEAT", "WHERE:B-0002", "VERIFY")
+    shop = broken_socket()
+    shop.say(NO)
+    assert shop.say(Claim("where", socket=2, battery="03"), heard="...") == "repeat"
+    shop.shelf["B-0102"], shop.soc["B-0102"] = "T1", 0.97
+    shop.run(1)
+    assert shop.say(Claim("where", socket=2, battery="02"), heard="...") == "repeat"  # two of them end in 02
+    shop.shelf["B-0102"] = None
+    shop.run(1)
+    assert shop.say(Claim("where", socket=2, battery="02"), heard="...") == "noted"
+    assert shop.case.where == {"B-0002": 2}
+
+
 def test_a_late_yes_to_the_smell_question_still_stops_everything():
     shop = broken_socket()
     first = shop.step.id
@@ -447,7 +516,10 @@ def test_random_people_never_talk_a_dead_socket_closed(seed):
                 battery = f"B-{r.randint(1, 4):04}"
                 words = [Claim(k) for k in ("done", "fixed", "cannot", "unknown")] + [YES, NO] + [
                     Claim("where", socket=r.choice([None, 1, 2, 3, 4]), battery=battery)]
-                shop.say(*r.choices(words, k=r.randint(1, 2)), step=r.choice(["open", "open", None, "old"]))
+                if r.random() < 0.1:
+                    words = [SMOKE]
+                shop.say(*r.choices(words, k=r.randint(1, 2)), step=r.choice(["open", "open", None, "old"]),
+                         heard=r.choice([None, "words"]))
             if case and r.random() < 0.2:
                 shop.engine.technician(case.id, r.choice(["arrived", "done", "cannot"]))
             if case and r.random() < 0.3:
@@ -463,10 +535,13 @@ def test_random_people_never_talk_a_dead_socket_closed(seed):
         shop.engine.tick()
         if case and case.state == "watching" and was != "watching":
             CLOSED.append(seed)
-            known = [b for at, b in shop.place.items() if at in shop.dead and shop.engine.batteries[b].bad]
+            here = shop.site.batteries  # one that reports from the road is in no socket
+            known = [b for at, b in shop.place.items() if at in shop.dead and b in here and shop.engine.batteries[b].bad]
             assert not known, f"closed while {known} reported no current"
         if case and case.state in ("human", "hazard", "watching"):
             assert case.step is None
+        if case and case.alarm:
+            assert not case.smell_clear and case.state != "hazard"
     assert "failed" not in str([t["text_en"] for c in shop.engine.cases for t in c.trace])
 
 

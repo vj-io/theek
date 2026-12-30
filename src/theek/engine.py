@@ -26,6 +26,7 @@ log = logging.getLogger("theek")
 
 IN_A_ROW = 3
 IDLE_S, IDLE_LARGE_S, LARGE = 600, 900, 24  # way (b) of opening a case; the longer time above 24 sockets
+ALARM_S = 120  # a danger that was heard and not answered by a tap is one
 LOOK_S = 15  # a quiet station is looked at this often
 BLIND_S = 180  # after a gap in the reports as long as this, idle time is counted from the start again
 ASK_S = 300  # no reaction: ask once more, then a person
@@ -71,6 +72,7 @@ class Open:
     again: bool = False
     fixed: bool = False  # he said "it is fine", not only "done"
     before: frozenset[str] = frozenset()  # batteries that charged when he was asked
+    heard: str = ""  # the words that sounded like danger, if this question is about them
 
 
 @dataclass(slots=True)
@@ -95,6 +97,7 @@ class Case:
     smell_clear: bool = False
     smell_asked: set[str] = field(default_factory=set)  # ids of the steps that asked for smoke and smell
     step: Open | None = None
+    alarm: Open | None = None  # a danger was heard: this question stands before everything else until he taps
     options: tuple = ()
     decision: str = ""
     refusals: str = ""
@@ -110,6 +113,10 @@ class Case:
     trace: list[dict[str, Any]] = field(default_factory=list)
     watch_from: float = 0.0
 
+    @property
+    def shown(self) -> Open | None:
+        return self.alarm or self.step
+
 
 @dataclass(slots=True)
 class Site:
@@ -122,6 +129,7 @@ class Site:
     case: Case | None = None  # the one that is not closed
     retired: set[int] = field(default_factory=set)
     aside: set[str] = field(default_factory=set)
+    hot: str | None = None  # a battery that has just become hot
     held: int = 0
     reliability: Any = None
     right: int = 0
@@ -212,16 +220,16 @@ class Engine:
         reading = read(r, r.ts, self.rate)
         if b is None:
             b = self.batteries[r.battery] = Battery(r, reading, own_ts, wall)
-            old, before = None, None
+            old, before, was_hot = None, None, False
         else:
-            old, before = b.report.station, b.reading.status
+            old, before, was_hot = b.report.station, b.reading.status, (b.report.temp_c or 0) >= HOT_C
             if before is reading.status is Status.CHARGING and r.source == "sim" and r.soc <= 0.8:
                 self.drivers.learn_speed((r.soc - b.report.soc) / (r.ts - b.report.ts) * 3600)
             b.report, b.reading, b.own_ts, b.wall = r, reading, own_ts, wall
         site = self.sites[r.station] if r.station is not None else None
         if old != r.station:
             b.good = b.bad = 0
-            b.was = False
+            b.was = was_hot = False
             before = None
             if old is not None:
                 self._left(self.sites[old], r.battery)
@@ -238,6 +246,8 @@ class Engine:
             b.good, b.bad, b.was = 0, 0, False
         if site is None:
             return
+        if (r.temp_c or 0) >= HOT_C and not was_hot:
+            site.hot, site.event = r.battery, True
         if status is not before or b.bad == IN_A_ROW:
             site.event = True
         if status is Status.CHARGING:
@@ -298,7 +308,8 @@ class Engine:
             yield
         for site in self.sites.values():
             case = site.case
-            if site.event or real or self.clock - site.looked >= LOOK_S or (case and case.state != "watching"):
+            busy = case and (case.alarm or case.state != "watching")
+            if site.event or real or self.clock - site.looked >= LOOK_S or busy:
                 self.look(site)
                 yield
         if self.drivers.due(self.clock):
@@ -342,6 +353,9 @@ class Engine:
             b for b, r in readings.items()
             if r.status in BAD and self.batteries[b].was and self.batteries[b].bad >= IN_A_ROW
         }
+        if site.hot:
+            hot, site.hot = _short([site.hot]), None
+            self._hazard(site, "measured", "hot", battery=hot)
         case = site.case
         if case is None:
             if not stopped and not idle:
@@ -351,6 +365,10 @@ class Engine:
 
     def _work(self, site: Site, case: Case, readings: dict[str, Reading], stopped: set[str], idle: int) -> None:
         if case.state == "hazard":  # only a person goes on from here
+            return
+        if case.alarm:
+            if self.clock - case.alarm.asked >= ALARM_S:
+                self._hazard(site, key="no_answer")
             return
         if case.state == "watching":
             if stopped or idle:
@@ -557,7 +575,7 @@ class Engine:
     def _waiting(self, site: Site, case: Case) -> None:
         out = case.step
         why = refusal(out.step, self.catalogue, self._facts(site, case), again=True)
-        if why:  # the area went dark or a battery got hot while the question was open
+        if why:  # the area went dark while the question was open
             case.step, case.wake = None, True
             self._trace(case, "refused", "withdrawn", steps=f"{out.step} ({why})")
         elif self.clock - out.asked >= ASK_S:
@@ -716,20 +734,33 @@ class Engine:
             raise Refused(404, "not_found")
         return self.sites[station]
 
-    def claims(self, station: str, claims: list[Claim], step_id: str | None = None) -> str:
-        """Take in what the partner said about this step (None: no step was open). Returns the key of the reply."""
+    def claims(
+        self, station: str, claims: list[Claim], step_id: str | None = None, heard: str | None = None
+    ) -> str:
+        """Take in what the partner answered to this step (None: no step was open). Returns the key of the reply.
+
+        `heard` are his words if he spoke. Speech is misheard, so a danger that was only heard is asked back once.
+        """
         site = self.site(station)
         case = site.case
         # Danger counts always: also late, also after somebody else said that all is well, also without a step.
         smell = case is not None and step_id in case.smell_asked
         if any(c.kind == "hazard" or (smell and c.kind == "answer" and c.value == "yes") for c in claims):
-            self._hazard(site)
-            return "danger"
-        out = case.step if case and step_id is not None else None
+            if heard is None or self.clock is None or case and (case.alarm or case.state == "hazard"):
+                self._hazard(site)
+                return "danger"
+            self._alarm(site, heard)
+            return "alarm"
+        out = case.shown if case and step_id is not None else None
         if step_id is not None and (out is None or out.id != step_id):
             raise Refused(409, "answered")
         if out and out.done is not None and all(c.kind != "fixed" for c in claims):
             raise Refused(409, "answered")
+        if case and case.alarm:
+            if out is None or heard is not None or all((c.kind, c.value) != ("answer", "no") for c in claims):
+                return "repeat"
+            self._no_danger(case)
+            return "noted"
         reply = "repeat"
         for claim in claims:
             # Each claim is about the step that was open when he spoke, not about one that this loop has just opened.
@@ -772,6 +803,8 @@ class Engine:
             return "noted"
         if kind == "where" and out.step.action == "WHERE":
             battery = out.step.args[0]
+            if claim.battery and [b for b in site.batteries if b.endswith(claim.battery)] != [battery]:
+                return None  # he spoke of another battery, or two of them end in this number
             if claim.socket is not None and not 1 <= claim.socket <= site.station.sockets:
                 return None
             self._place(case, battery, claim.socket)
@@ -828,11 +861,33 @@ class Engine:
             if battery in out.before:
                 case.started.discard(battery)
 
-    def _hazard(self, site: Site) -> None:
-        case = site.case or self.open(site, "partner")
+    def _hazard(self, site: Site, kind: str = "heard", key: str = "hazard", **values: str) -> None:
+        case = site.case or self.open(site, "partner" if kind == "heard" else "batteries")
         if case.state != "hazard":
-            case.state, case.step, case.smell_clear = "hazard", None, False
-            self._trace(case, "heard", "hazard")
+            case.state, case.step, case.alarm, case.smell_clear = "hazard", None, None, False
+            self._trace(case, kind, key, **values)
+        self.changed = True
+        self.store.commit()
+
+    def _alarm(self, site: Site, heard: str) -> None:
+        """Everything waits behind this one question. The step that was open stays as it is, for a tapped "no"."""
+        case = site.case or self.open(site, "partner")
+        self.steps_made += 1
+        case.alarm = Open(f"{case.id}-{self.steps_made}", Step("SMELL_HEAT"), self.clock, "word", heard=heard)
+        case.smell_asked.add(case.alarm.id)
+        case.smell_clear = False
+        self._trace(case, "heard", "alarm")
+        self.changed = True
+        self.store.commit()
+
+    def _no_danger(self, case: Case) -> None:
+        case.alarm, case.smell_clear, case.wake = None, True, True
+        case.history.steps.append(Step("SMELL_HEAT"))
+        if case.step and case.step.step.action == "SMELL_HEAT":
+            case.step = None
+        elif case.step:
+            case.step.asked = self.clock
+        self._trace(case, "heard", "heard", what="no")
         self.changed = True
         self.store.commit()
 

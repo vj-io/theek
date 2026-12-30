@@ -1,12 +1,9 @@
-"""A small scripted brain and ear, used only until theek.brain and theek.words exist. It follows the contracts,
-but its choice is a fixed list, not a diagnosis."""
+"""A small scripted brain, used only until theek.brain exists. It follows the contracts, but its choice is a fixed
+list, not a diagnosis."""
 
 from dataclasses import dataclass, field, replace
-from importlib.resources import files
 
-import yaml
-
-from theek.types import Choice, Claim, Line, Option, Proof, Reading, Status, Step
+from theek.types import Choice, Line, Option, Proof, Reading, Status, Step
 
 
 def read(report, now, rate):
@@ -116,44 +113,3 @@ def top(belief, n):
     if belief.stopped:
         return [("PLUG_LOOSE", 0.6), ("UNKNOWN", 0.4)][:n]
     return [("NONE", 0.9), ("UNKNOWN", 0.1)][:n]
-
-
-@dataclass(frozen=True)
-class Said:
-    hi: str
-    en: str
-    clips: tuple
-
-
-def catalogue():
-    rows = yaml.safe_load(files("theek").joinpath("catalogue.yaml").read_text("utf-8"))["steps"]
-    return {name: {"tap": [], **row} for name, row in rows.items()}
-
-
-def say(step):
-    return Said(f"कीजिए {step}", f"Please {step}", (step.action.lower(),))
-
-
-def phrase(key, **values):
-    return Said(f"वाक्य {key}", f"Phrase {key} {values}", (key,))
-
-
-def from_tap(tap, open_step=None):
-    if tap == "hazard" or (tap == "yes" and str(open_step) == "SMELL_HEAT"):
-        return Claim("hazard", tap)
-    if tap in ("yes", "no"):
-        return Claim("answer", tap)
-    if tap in ("done", "cannot", "fixed"):
-        return Claim(tap)
-    return Claim("where", None, int(tap)) if tap.isdigit() else Claim("unknown", tap)
-
-
-def understand(text, lang="hi", open_step=None):
-    words = text.lower()
-    if any(w in words for w in ("smoke", "dhua", "धुआँ")):
-        return [Claim("hazard", text)]
-    if "theek" in words or "ठीक" in words:
-        return [Claim("fixed")]
-    if words in ("yes", "no"):
-        return [Claim("answer", words)]
-    return [Claim("unknown", text, confidence=0.0)]
