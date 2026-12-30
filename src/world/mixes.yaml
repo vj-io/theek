@@ -1,0 +1,25 @@
+# How often each fault is drawn in the evaluation. INVENTED: no fault mix of any real network is public.
+# Weights are per cent of all cases: 80 single faults, 12 doubles, 8 sealed. Places are picked by the world.
+# In `power` the feeder, voltage and breaker faults are 70 of the 80, before any double is counted.
+single:
+  mixed:
+    {GRID_CUT: 13, LOW_VOLTAGE: 8, MAIN_TRIP: 7, ROW_TRIP: 10, PLUG_LOOSE: 16, CHARGER_STUCK: 8, CHARGER_HOT: 6,
+     CHARGER_DEAD: 7, BATTERY_LOCKED: 3, SILENT: 2}
+  power:
+    {GRID_CUT: 30, LOW_VOLTAGE: 14, MAIN_TRIP: 11, ROW_TRIP: 15, PLUG_LOOSE: 4, CHARGER_STUCK: 2, CHARGER_HOT: 1,
+     CHARGER_DEAD: 1, BATTERY_LOCKED: 1, SILENT: 1}
+  hardware:
+    {GRID_CUT: 4, LOW_VOLTAGE: 3, MAIN_TRIP: 2, ROW_TRIP: 6, PLUG_LOOSE: 24, CHARGER_STUCK: 14, CHARGER_HOT: 9,
+     CHARGER_DEAD: 12, BATTERY_LOCKED: 5, SILENT: 1}
+# The first fault covers the second, or both show the same sign.
+double:
+  GRID_CUT+MAIN_TRIP: 2
+  GRID_CUT+CHARGER_STUCK: 1.5
+  MAIN_TRIP+ROW_TRIP: 1
+  ROW_TRIP+CHARGER_DEAD: 2
+  ROW_TRIP+PLUG_LOOSE: 1.5
+  LOW_VOLTAGE+CHARGER_HOT: 1
+  PLUG_LOOSE+BATTERY_LOCKED: 1
+  PLUG_LOOSE+CHARGER_STUCK: 1
+  CHARGER_DEAD+PLUG_LOOSE: 1
+sealed: {SEALED_WIRE: 2, SEALED_THREE_MINUTES: 2, SEALED_LABELS: 1.5, SEALED_METER: 1.5, SEALED_PHASE: 1}
