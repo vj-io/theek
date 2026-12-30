@@ -44,7 +44,7 @@ const CAUSES: Record<string, [string, string]> = {
   CHARGER_DEAD: ["Dead charger, socket #", "चार्जर ख़राब, सॉकेट #"],
   BATTERY_LOCKED: ["Battery # has locked itself", "बैटरी # लॉक है"],
   SILENT: ["Only the radio is silent", "सिर्फ़ रेडियो बंद"],
-  UNKNOWN: ["Something Theek does not know", "कुछ जो ठीक नहीं जानता"],
+  UNKNOWN: ["Something Theek does not know", "कुछ जो Theek नहीं जानता"],
   NONE: ["No fault", "कोई ख़राबी नहीं"],
 };
 const ACTIONS: Record<string, [string, string]> = {
@@ -70,7 +70,8 @@ const fill = (names: Record<string, [string, string]>, text: string, t: T) => {
   const [head = "", ...args] = text.split(":");
   const pair = names[head];
   if (!pair) return text;
-  return args.reduce((s, a) => s.replace("#", a === "main" ? t("main", "मेन") : a.replace(/^B-/, "")), t(...pair)).replace(/,? ?#.*$/, "");
+  if (args.length === 0) return t(...pair).split(",")[0]!.replace(" #", "");
+  return args.reduce((s, a) => s.replace("#", a === "main" ? t("main", "मेन") : a.replace(/^B-/, "")), t(...pair));
 };
 export const causeName = (cause: string, t: T) => cause.split("+").map((c) => fill(CAUSES, c, t)).join(" + ");
 export const actionName = (action: string, t: T) => fill(ACTIONS, action, t);

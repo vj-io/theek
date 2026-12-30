@@ -58,6 +58,13 @@ export function TraceList({ trace }: { trace: Trace[] }) {
           <time dateTime={x.ts}>{clock(x.ts)}</time>
           <b>{t(...KIND[x.kind])}</b>
           <span>{t(x.text_en, x.text_hi)}</span>
+          {x.options.length > 1 && (
+            <details>
+              <summary>{t("Why this one", "यही क्यों")}</summary>
+              {x.options.map((o) => `${actionName(o.action, t)}: ${o.cost_min.toFixed(1)} ${t("min", "मिनट")}`).join(". ")}.
+              {x.belief[0] && ` ${t("Likeliest then", "तब सबसे संभावित")}: ${causeName(x.belief[0].cause, t)}, ${Math.round(x.belief[0].p * 100)}%.`}
+            </details>
+          )}
         </li>
       ))}
     </ol>

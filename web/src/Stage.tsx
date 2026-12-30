@@ -66,9 +66,9 @@ function HideFault({ room, station, rows, batteries }: { room: string; station: 
     <>
       <button className="rocker main" popoverTarget={id}>{t("Hide a fault", "ख़राबी छिपाइए")}</button>
       <div id={id} popover="auto" className="drawer" ref={panel} role="dialog" aria-label={t("Hide a fault", "ख़राबी छिपाइए")}>
-        <h2>{t("Faults Theek knows", "जो ख़राबियाँ ठीक जानता है")}</h2>
+        <h2>{t("Faults Theek knows", "जो ख़राबियाँ Theek जानता है")}</h2>
         {list(false)}
-        <h2>{t("Sealed. Theek was never told about these", "सीलबंद। ठीक को ये कभी नहीं बताई गईं")}</h2>
+        <h2>{t("Sealed. Theek was never told about these", "सीलबंद। Theek को ये कभी नहीं बताई गईं")}</h2>
         {list(true)}
         <div className="drawer-do">
           {targets.length > 0 && (
@@ -256,7 +256,7 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
 
       <section className="knows">
         <div className="knows-head">
-          <h2>{t("What Theek knows. It never sees the shop.", "ठीक क्या जानता है। उसे दुकान नहीं दिखती।")}</h2>
+          <h2>{t("What Theek knows. It never sees the shop.", "Theek क्या जानता है। उसे दुकान नहीं दिखती।")}</h2>
           <a href={pageLink("control", code, tokens.control)}>{t("Control room", "कंट्रोल रूम")}</a>
           {c?.technician && <a href={pageLink("technician", code, tokens.technician, c.id)}>{t("The technician's page", "तकनीशियन का पेज")}</a>}
         </div>

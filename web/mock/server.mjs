@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 
 const PORT = Number(process.env.PORT ?? 5181);
 const NAMES = ["Canal Road", "Mill Gate", "Old Market", "Water Tank", "School Lane", "Depot Corner", "Bus Stand", "Ring Road", "Grain Market", "Lake View", "Park Street", "Station Road"];
-const SPOTS = [[28.46, 77.03], [28.475, 77.045], [28.49, 77.02], [28.45, 77.06], [28.435, 77.04], [28.44, 77.01], [28.47, 77.075], [28.5, 77.06], [28.485, 77.085], [28.42, 77.065], [28.425, 77.02], [28.505, 77.035]];
+const SPOTS = [[28.46, 77.03], [28.475, 77.045], [28.49, 77.02], [28.45, 77.06], [28.435, 77.04], [28.44, 77.01], [28.47, 77.075], [28.5, 77.06], [28.485, 77.085], [28.42, 77.065], [28.425, 77.02], [28.415, 77.043]];
 const FAULTS = [
   ["PLUG_LOOSE", "Loose plug", "ढीला प्लग", "socket"], ["ROW_TRIP", "Row breaker down", "लाइन का ब्रेकर गिरा", "row"],
   ["MAIN_TRIP", "Main breaker down", "मेन ब्रेकर गिरा", "station"], ["CHARGER_HOT", "Charger too hot", "चार्जर गरम", "socket"],
@@ -76,7 +76,7 @@ function ask(r, c) {
   if (next) {
     c.step = { ...next, id: `${c.id}-${c.trace.length}`, asked_at: new Date(r.clock).toISOString(), seconds_left: 300 };
     const name = [next.action, ...next.args].join(":");
-    trace(r, c, "asked", next.say_en, next.say_hi, [{ action: name, cost_min: 3.1, chosen: true }, { action: `POWER_CYCLE:${c.affected[0]}`, cost_min: 4.6, chosen: false }, { action: "DISPATCH", cost_min: 41, chosen: false }]);
+    trace(r, c, "asked", next.say_en, next.say_hi, [{ action: name, cost_min: 3.1, chosen: true }, { action: `POWER_CYCLE:${c.affected[0]}`, cost_min: 4.6, chosen: false }, { action: "DISPATCH", cost_min: 41, chosen: false }].filter((o, i) => !i || o.action !== name));
     return;
   }
   c.step = null;

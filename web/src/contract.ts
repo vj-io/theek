@@ -235,3 +235,40 @@ export type Hand =
   | { act: "lever"; args: { which: "main" | 1 | 2 | 3; up: boolean } }
   | { act: "charger_switch"; args: { socket: number; on: boolean } }
   | { act: "take_out"; args: { battery: string } };
+
+// ---- GET /results. Assumed: an object from file name to the content of that file in results/. ----
+
+export interface Share {
+  share: number;
+  lo: number;
+  hi: number;
+}
+export interface Comparison {
+  cases: number; // for each mix
+  mixes: { mix: string; points: { error: number; word: Share; current: Share; diff: Share }[] }[];
+}
+export interface SideEffects {
+  tables: {
+    mix: string;
+    error: number;
+    arms: string[];
+    rows: { measure: string; unit: string; better: "low" | "high"; values: (number | null)[] }[];
+  }[];
+}
+export interface LoadTest {
+  batteries: number;
+  reports_per_s: number;
+  seconds_to_case: number;
+  machine: string;
+}
+export interface WordsTest {
+  forms: { form: string; right: number; unknown: number; wrong: number }[];
+  missed_danger: number;
+  voice?: { form: string; right: number; unknown: number; wrong: number }[];
+}
+export type Results = {
+  "comparison.json"?: Comparison & { sample?: boolean };
+  "side.json"?: SideEffects;
+  "load.json"?: LoadTest;
+  "words.json"?: WordsTest;
+};

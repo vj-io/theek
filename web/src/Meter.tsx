@@ -66,11 +66,11 @@ export function Meter({ value, of, label, claim }: { value: number; of: number; 
           <line key={i} {...line(deg(i / small), 104, 95)} stroke="var(--ink)" strokeWidth="1.2" />
         ))}
         {Array.from({ length: Math.floor(n / step) + 1 }, (_, i) => {
-          const [x, y] = at(deg((i * step) / n), 118);
+          const [x, y] = at(deg((i * step) / n), i === 0 || i * step === n ? 111 : 118);
           return (
             <g key={i}>
               <line {...line(deg((i * step) / n), 107, 88)} stroke="var(--ink)" strokeWidth="2.6" />
-              <text x={x} y={y + 6} textAnchor="middle" fontSize="17" fontWeight="600" fill="var(--ink)">
+              <text x={x} y={y + 6} textAnchor={i === 0 ? "end" : i * step === n ? "start" : "middle"} fontSize="17" fontWeight="600" fill="var(--ink)">
                 {i * step}
               </text>
             </g>

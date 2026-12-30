@@ -6,6 +6,7 @@ import "./style.css";
 import "./phone.css";
 import "./shop.css";
 import "./stage.css";
+import "./pages.css";
 
 const read = () => window.location.hash.replace(/^#\/?/, "");
 const listen = (f: () => void) => {

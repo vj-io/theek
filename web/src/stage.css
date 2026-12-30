@@ -253,6 +253,11 @@ th {
 .trace b {
   font-weight: 600;
 }
+.trace details {
+  grid-column: 3;
+  font-size: 15px;
+  color: var(--ink-2);
+}
 .trace .heard span {
   justify-self: start;
   padding: 0 10px;
@@ -322,7 +327,8 @@ th {
   .trace li {
     grid-template-columns: 50px 1fr;
   }
-  .trace span {
+  .trace span,
+  .trace details {
     grid-column: 1 / -1;
   }
 }

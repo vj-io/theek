@@ -62,7 +62,9 @@
   right: 0;
   width: 64px;
   height: 44px;
+  padding: 0;
   font: inherit;
+  font-size: 15px;
   font-weight: 600;
   color: inherit;
   background: none;

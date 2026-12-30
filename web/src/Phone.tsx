@@ -230,8 +230,8 @@ export function Phone({
               <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 15h7l10-8v26l-10-8H6Z" fill="var(--ink)" /><path d="M28 14c3 4 3 8 0 12M32 9c6 7 6 15 0 22" fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" /></svg>
             </button>
           )}
-          <button className="swap" onClick={() => setFirst(first === "hi" ? "en" : "hi")} aria-label={first === "hi" ? "English first" : "हिन्दी पहले"} lang={langs[1]}>
-            {first === "hi" ? "En" : "हि"}
+          <button className="swap" onClick={() => setFirst(first === "hi" ? "en" : "hi")} lang={langs[1]}>
+            {first === "hi" ? "English" : "हिन्दी"}
           </button>
         </div>
         <div aria-live="assertive" className="phone-say">
