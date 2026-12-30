@@ -63,7 +63,8 @@ class Line:
 
     @property
     def shortfall(self) -> int:
-        return max(0, min(self.sockets, self.wanting) - self.drawing)
+        """Sockets that should charge and do not. Silence is unknown, so it never counts as a fault."""
+        return max(0, min(self.sockets - self.silent, self.wanting) - self.drawing)
 
 
 @dataclass(frozen=True, slots=True)
