@@ -27,5 +27,8 @@ A technician needs 90 minutes to arrive in every arm, repairs the true fault wit
 ## Drivers
 Same outages, three policies: tell nobody, send everybody elsewhere, Theek. Measures: stranded, wasted visits, extra kilometres, swaps kept at the station.
 
+## Larger stations
+The same comparison at 10 percent partner error, 300 cases, on a station of 40 sockets in five rows, and the time of one choice there. It is a check, not a headline.
+
 ## What would make us drop a claim
 If current does not beat the word at 10 percent partner error in at least two of three mixes, the headline goes. If the full product loses more socket-minutes than the paper checklist in any mix, the page says so in its first paragraph.
