@@ -68,8 +68,8 @@ class Eyes:
         self.now = now
         for r in reports:
             if r.station != self.station.id:
-                self.last.pop(r.battery, None)
-                self.was.discard(r.battery)
+                if self.last.pop(r.battery, None):
+                    self.was.discard(r.battery)
                 continue
             x = read(r, r.ts, self.rate)
             self.report[r.battery] = r
@@ -101,7 +101,8 @@ class Eyes:
             self.short_since = self.now
 
     def silent(self) -> dict[str, Reading]:
-        found = {b: read(self.report[b], self.now, self.rate) for b in self.last}
+        old = {b for b, r in self.report.items() if self.now - r.ts > 30}  # a young report says what it said at first
+        found = {b: read(self.report[b], self.now, self.rate) if b in old else x[-1] for b, x in self.last.items()}
         return {b: x for b, x in found.items() if x.status is Status.SILENT}
 
     def readings(self) -> list[Reading]:

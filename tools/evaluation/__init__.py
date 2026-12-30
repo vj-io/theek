@@ -16,6 +16,7 @@ Where the rule is silent this program reads it as follows. Written before the fi
     that waits. If it then waits for power, nothing can tell it that power is back. A case that opens again starts with
     a new picture from the batteries in both arms, and keeps only its breaker resets, as the service does.
  6. "Current" waits two minutes after a step, so that every battery has reported three times. "Word" does not wait.
+    While a case only waits, both look once a minute.
  7. After a hand step "word" closes when the fixed order finds nothing left to do. "Current" closes by the closing rule,
     and so does "word" as long as no hand step was done, because then there is no word that could differ. Whoever
     sends a technician or calls a person hands the case over: the belief at that moment is the final one.

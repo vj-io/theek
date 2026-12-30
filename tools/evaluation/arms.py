@@ -28,7 +28,7 @@ from .shop import ID, LOW, ROOT, SETTLE_S, WATCH_S, Shop, TimeUp
 ORDER = yaml.safe_load((ROOT / "docs/spec/fixed_order.yaml").read_text(encoding="utf-8"))
 TRUST = Reliability()  # nobody knows this partner yet, in both arms
 SEE_S = 120  # three reports after a step
-LOOK_S = 30
+LOOK_S = 60  # while a case only waits
 WINDOW_S = 600  # as long as nothing is to do, the belief starts a new window this often (wait_minutes in beliefs.yaml)
 
 
