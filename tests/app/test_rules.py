@@ -77,9 +77,10 @@ def test_2_no_request_of_any_role_moves_a_case_to_watching_or_closed(service):
             [step, "x"], ["fixed", "done", "yes", "no", "cannot", "2", "shelf"])]
         requests += [(f"partner/{station}/say", {"text": t, "lang": "hi"}) for t in ["theek hai", "yes", "ठीक है"]]
         requests += [(f"partner/{station}/report", None)]
-        requests += [(f"technician/{case.id}", {"event": e}) for e in ["arrived", "done", "cannot", "closed"]]
         requests += [(f"control/{case.id}", {"event": e, "socket": 2}) for e in [
             "lift_hazard", "retire_socket", "take_over", "hand_back", "close", "watching"]]
+        # After the control room: retiring a socket sends for him.
+        requests += [(f"technician/{case.id}", {"event": e}) for e in ["arrived", "done", "cannot", "closed"]]
         for path, body in requests:
             for role in ROLES:
                 table.room.calls.clear()  # the speed limit is not what stops it
