@@ -54,6 +54,8 @@ TRACE = {
     "refused": ("Not allowed: {steps}.", "अनुमति नहीं: {steps}।"),
     "withdrawn": ("Withdrawn, not allowed any more: {steps}.", "वापस लिया, अब अनुमति नहीं: {steps}।"),
     "sent": ("Technician sent. Part: {part}.", "तकनीशियन भेजा गया। पुर्ज़ा: {part}।"),
+    "lapses": ("The repair did not last {n} times. Somebody with tools must look, and he is not called off.",
+               "मरम्मत {n} बार नहीं टिकी। अब तकनीशियन ज़रूर देखेगा।"),
     "cancelled": ("Technician cancelled: the station recovered first.", "स्टेशन पहले ही ठीक हुआ, तकनीशियन को रोका।"),
     "tech_arrived": ("The technician has arrived.", "तकनीशियन पहुँच गया।"),
     "tech_done": ("The technician says it is done. Now the current decides.",
