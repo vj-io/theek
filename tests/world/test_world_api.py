@@ -86,6 +86,7 @@ def truth(world, code="ABCDEF", messages=1, until=None) -> list[dict]:
                 got.append(json.loads(line[6:]))
                 if until(got[-1]) if until else len(got) >= messages:
                     return got
+                assert len(got) < 80, "waited twenty seconds"
     raise AssertionError("the stream ended")
 
 
@@ -198,8 +199,7 @@ def test_a_driver_can_be_told(world):
     world.post("/rooms", json=body())
     world.post("/rooms/ABCDEF/clock", json={"paused": True})
     inside = world.app.state.rooms["ABCDEF"].world
-    while not inside.drivers():
-        inside.step(60)
+    inside.step(3600)
     d = next(d for d in truth(world)[0]["drivers"] if d["heading"])
     other = "S02" if d["heading"] == "S01" else "S01"
     answer = world.post("/rooms/ABCDEF/tell", json={"driver": d["id"], "kind": "redirect", "station": other})

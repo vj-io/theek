@@ -180,7 +180,9 @@ def test_table_room_and_whole_city_stay_healthy():
 
 
 def on_the_way(world):
-    while not any(d.heading for d in world.fleet):
+    for _ in range(240):
+        if any(d.heading for d in world.fleet):
+            break
         world.step(30)
     return next(d for d in world.fleet if d.heading)
 

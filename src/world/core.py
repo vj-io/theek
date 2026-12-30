@@ -612,18 +612,19 @@ class World:
         SMELL_HEAT: there is danger. WHERE has its own answer, see where().
         """
         st = self.station(station)
+        place = args[0] if args else None
         if what == "LOOK_LIGHTS":
             return st.lights
         if what == "LOOK_BREAKER":
-            breaker = self._breaker(st, args[0])
+            breaker = self._breaker(st, place)
             return not breaker.up and not breaker.half
         if what == "LOOK_LAMP":
-            s = self._socket(st, args[0])
+            s = self._socket(st, place)
             return s.live and not s.lamp_dead
         if what == "SMELL_HEAT":
             return any(s.smell for s in st.sockets.values())
         if what == "CHARGES":
-            b = self._socket(st, args[0]).battery
+            b = self._socket(st, place).battery
             return b is not None and b.soc < FULL and b.amps >= 0.6 * _wants(b.soc)
         raise Refusal("cannot_see", f"Nobody can see {what!r}.", "यह देखा नहीं जा सकता।")
 

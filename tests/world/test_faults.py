@@ -184,6 +184,7 @@ def test_a_charger_that_cuts_out_looks_healthy_for_a_while():
         s.battery.soc = 0.3
         seen.append(s.battery.amps)
     assert 0.2 < seen.count(25) / 120 < 0.6 and seen.count(0) + seen.count(25) == 120
+    assert 4 <= sum(a != b for a, b in zip(seen, seen[1:], strict=False)) <= 12  # minutes each time, no flutter
 
 
 def test_a_locked_battery_charges_nowhere_and_its_socket_is_fine():
@@ -289,19 +290,33 @@ def test_sealed_faults_contradict_every_known_cause():
 def test_places_can_be_named_and_nonsense_is_refused():
     world = shop()
     assert world.sabotage("S01", "PLUG_LOOSE:4+ROW_TRIP:2") == {"PLUG_LOOSE:4", "ROW_TRIP:2"} == world.truth("S01")
-    for fault in ("PLUG_LOOSE:4", "PLUG_LOOSE:13", "ROW_TRIP:x", "GRID_CUT:1", "SMOKE", "", "BATTERY_LOCKED:B-9999"):
+    for fault in (
+        "PLUG_LOOSE:4",
+        "PLUG_LOOSE:13",
+        "ROW_TRIP:x",
+        "GRID_CUT:1",
+        "SMOKE",
+        "",
+        "BATTERY_LOCKED:B-9999",
+        "PLUG_LOOSE:5+ROW_TRIP:9",
+    ):
         with pytest.raises(Refusal):
             world.sabotage("S01", fault)
+    assert world.truth("S01") == {"PLUG_LOOSE:4", "ROW_TRIP:2"}
+    one = {"stations": [city(1)["stations"][0] | {"sockets": 1, "rows": [[1]]}]}
+    with pytest.raises(Refusal):
+        World(one, 1).sabotage("S01", "CHARGER_DEAD+PLUG_LOOSE")
 
 
 def test_the_same_fault_answers_alike_whatever_happened_before():
     a, b = shop(), shop()
     b.hands("S01", "lever", {"which": "main", "up": False})
     b.hands("S01", "lever", {"which": "main", "up": True})
+    b.step(300)
     for world in (a, b):
         world.sabotage("S01", "PLUG_LOOSE:1")
-    pair = [w.stations["S01"].sockets[1] for w in (a, b)]
-    assert pair[0].loose == pair[1].loose and pair[0].flicker == pair[1].flicker
+    first, second = (w.stations["S01"].sockets[1] for w in (a, b))
+    assert (first.loose, first.flicker, first.rng.random()) == (second.loose, second.flicker, second.rng.random())
 
 
 # --- mixes ------------------------------------------------------------------------------------------------------------
@@ -384,6 +399,27 @@ def test_a_robot_lies_as_often_as_told_and_may_say_theek_hai_without_doing_it():
     lights = [ask(world, robot, "LOOK_LIGHTS")[0].claim.value for _ in range(200)]
     assert 0.2 < lights.count("no") / 200 < 0.4
     assert all(ask(world, robot, "SMELL_HEAT")[0].claim.value == "no" for _ in range(50))  # he invents no danger
+
+
+def test_a_robot_survives_nonsense_and_half_done_work():
+    world, _, n = hide("SEALED_SWITCH")
+    robot = Robot(world, "S01")
+    for step in (
+        "LOOK_LAMP",
+        "LOOK_LAMP:99",
+        "WHERE",
+        "WHERE:B-9999",
+        "MOVE:x",
+        "RESET",
+        "RESET:7",
+        "COOL",
+        "REPLUG:99",
+    ):
+        assert ask(world, robot, step)[0].claim.kind == "cannot", step
+    world.stations["S01"].sockets[int(n)].battery.soc = 0.3
+    battery = world.stations["S01"].sockets[int(n)].battery.id
+    assert ask(world, robot, f"POWER_CYCLE:{n}")[0].claim.kind == "fixed"  # it was off already; now it is on
+    assert ask(world, robot, f"MOVE:{battery}:shelf")[0].did
 
 
 def test_cool_takes_ten_minutes():

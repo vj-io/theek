@@ -53,9 +53,11 @@ def hide(world: World, st: Station, fault: str) -> set[str]:
         _flow_all(world)
         return set()
     parts = [part.partition(":")[::2] for part in fault.split("+")]
-    for id, _ in parts:
+    for id, given in parts:  # all names first, so that a wrong second one leaves nothing behind
         if id not in FAULTS:
             raise Refusal("no_such_fault", f"There is no fault {id!r} to hide.", "ऐसी कोई खराबी नहीं है।")
+        if given:
+            _given_place(st, id, given)
     names: list[str] = []
     before = None
     for id, given in parts:
@@ -109,6 +111,8 @@ def _pick_place(st: Station, id: str, before: tuple | None, rng: random.Random):
         if scope == "battery" and isinstance(near, Socket) and near.battery:
             return near.battery
         sockets = near.sockets if hasattr(near, "sockets") else [s for s in st.sockets.values() if s is not near]
+        if not sockets:
+            raise Refusal("no_such_place", f"There is no other socket for {id}.", "दूसरा सॉकेट नहीं है।")
         socket = rng.choice(_showing(sockets) or [s for s in sockets if s.battery] or sockets)
         if scope == "socket":
             return socket

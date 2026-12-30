@@ -68,10 +68,11 @@ class Robot:
         world, st = self.world, self.station
         try:
             if step.action == "WHERE":
-                socket = world.where(st, step.args[0])
+                battery = step.args[0] if step.args else None
+                socket = world.where(st, battery)
                 if wrong:
-                    socket = rng.choice([n for n in world.stations[st].sockets if n != socket])
-                return Claim("where", None if socket else "shelf", socket=socket, battery=step.args[0])
+                    socket = rng.choice([n for n in (*world.stations[st].sockets, None) if n != socket])
+                return Claim("where", None if socket else "shelf", socket=socket, battery=battery)
             seen = world.look(st, step.action, step.args)
         except Refusal as refusal:
             return Claim("cannot", refusal.en)
@@ -101,6 +102,8 @@ class Robot:
             try:
                 world.hands(self.station, act, dict(zip(names, args, strict=False)) | more)
             except Refusal as refusal:
+                if refusal.code in ("already_out", "already_off"):
+                    return  # somebody was there before him; he goes on with the second half
                 failed.append(refusal)
                 self._say(step, Claim("cannot", refusal.en), False)
 
@@ -116,7 +119,7 @@ class Robot:
     def _better(self, step: Step) -> bool:
         """What he honestly sees afterwards: the charging lamp of this socket, or lamps on again behind a breaker."""
         world, args = self.world, step.args
-        if step.action == "SET_ASIDE":
+        if step.action == "SET_ASIDE" or args[-1] == "shelf":
             return True
         if step.action == "MOVE":
             return world.look(self.station, "CHARGES", args[1:])
