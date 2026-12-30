@@ -196,10 +196,12 @@ def test_robot_takes_a_step_and_his_word_comes_with_the_truth(world):
 
 def test_a_driver_can_be_told(world):
     world.post("/rooms", json=body())
-    heading = truth(world, until=lambda m: any(d["heading"] for d in m["drivers"]))[-1]["drivers"]
-    d = next(d for d in heading if d["heading"])
-    other = "S02" if d["heading"] == "S01" else "S01"
     world.post("/rooms/ABCDEF/clock", json={"paused": True})
+    inside = world.app.state.rooms["ABCDEF"].world
+    while not inside.drivers():
+        inside.step(60)
+    d = next(d for d in truth(world)[0]["drivers"] if d["heading"])
+    other = "S02" if d["heading"] == "S01" else "S01"
     answer = world.post("/rooms/ABCDEF/tell", json={"driver": d["id"], "kind": "redirect", "station": other})
     assert answer.json() == {"follows": True}
 

@@ -27,13 +27,17 @@ def healthy(seed: int, stations: int, days: float, rows: int = 3, per_row: int =
 
 
 def test_healthy_stations_open_no_case_for_a_day():
-    runs = [healthy(100_001, 3, 1), healthy(100_002, 3, 1)]
-    for run in runs:
-        assert run["cases"] == 0, run
-        assert max(run["longest"]) < 420  # far from the ten minutes
-        assert run["arrived_ok"] > 3 * 60  # the stations really worked: swaps, queues, empty sockets
-        assert run["wasted"] <= 0.02 * run["arrived_ok"]
-        assert run["stranded"] == 0
+    run = healthy(100_001, 3, 1)
+    assert run["cases"] == 0, run
+    assert max(run["longest"]) < 420  # far from the ten minutes
+    assert run["arrived_ok"] > 3 * 60  # the stations really worked
+    assert run["wasted"] == run["stranded"] == 0
+
+
+def test_a_station_of_40_sockets_stays_healthy_too():
+    run = healthy(100_003, 3, 0.25, rows=5, per_row=8)
+    assert run["cases"] == 0, run
+    assert run["arrived_ok"] > 3 * 50 and run["wasted"] == run["stranded"] == 0
 
 
 if __name__ == "__main__":

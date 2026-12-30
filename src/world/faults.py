@@ -74,7 +74,7 @@ def hide(world: World, st: Station, fault: str) -> set[str]:
 
 def _flow_all(world: World) -> None:
     for st in world.stations.values():
-        world._flow(st, 0.0)
+        world.flow(st, 0.0)
 
 
 def _code(id: str, place) -> str:
@@ -307,7 +307,7 @@ def mend(world: World, st: Station, socket: Socket | None = None) -> set[str]:
         batteries = st.batteries.values()
     for b in batteries:
         b.locked, b.silent_until = False, 0.0
-    world._flow(st, 0.0)
+    world.flow(st, 0.0)
     return before - present(world, st)
 
 

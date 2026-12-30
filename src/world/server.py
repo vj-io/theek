@@ -223,7 +223,7 @@ def station_truth(world: World, st: Station) -> dict:
 
 def driver_truth(world: World) -> dict[str, dict]:
     rows = {}
-    for d in world.drivers_:
+    for d in world.fleet:
         lat, lon = world.lat_lon(d.x, d.y)
         rows[d.id] = {
             "id": d.id,
@@ -373,7 +373,7 @@ def create_app() -> FastAPI:
         if body.step:
             if not body.on or not body.station:
                 raise Refusal("robot_off", "The robot is off or has no station.", "रोबोट बंद है या स्टेशन नहीं बताया।")
-            r.world._station(body.station)
+            r.world.station(body.station)
             one = r.robots.get(body.station) or Robot(r.world, body.station, body.wrong_word)
             r.robots[body.station] = one
             one.ask(Step(body.step.action, tuple(str(a) for a in body.step.args)))

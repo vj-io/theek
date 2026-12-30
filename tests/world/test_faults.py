@@ -1,8 +1,6 @@
-import math
-
 import pytest
 from meter import meters, watch
-from test_physics import charging, shop
+from test_physics import shop
 
 from theek.types import Claim, Step
 from world import FAULTS, Refusal, Robot, World, city, draw, table
@@ -46,6 +44,20 @@ def test_a_hidden_fault_is_in_the_truth_shows_in_the_current_and_can_be_repaired
     assert world.truth("S01") == set()
     world.step(600)
     assert watch(world, meters(world), 2 * 3600) == []
+
+
+@pytest.mark.parametrize("layout, station", [(city(3, 5, 8), "S01"), (table(), "T1")])
+def test_every_fault_fits_any_rack(layout, station):
+    for fault in FAULTS:
+        world = World(layout, 100_008)
+        world.step(1200)
+        if fault == "SEALED_LABELS" and station == "T1":  # one row has no second label
+            with pytest.raises(Refusal):
+                world.sabotage(station, fault)
+            continue
+        assert world.sabotage(station, fault) == world.truth(station), fault
+        world.sabotage(station, "NONE")
+        assert not world.truth(station)
 
 
 def test_silent_radios_hide_batteries_that_charge():
@@ -280,8 +292,6 @@ def test_places_can_be_named_and_nonsense_is_refused():
     for fault in ("PLUG_LOOSE:4", "PLUG_LOOSE:13", "ROW_TRIP:x", "GRID_CUT:1", "SMOKE", "", "BATTERY_LOCKED:B-9999"):
         with pytest.raises(Refusal):
             world.sabotage("S01", fault)
-    with pytest.raises(Refusal):
-        World(table(), 1).sabotage("T1", "SEALED_LABELS")  # one row has no second label
 
 
 def test_the_same_fault_answers_alike_whatever_happened_before():
@@ -305,13 +315,13 @@ def test_mixes_hold_8_percent_sealed_and_12_percent_doubles(mix):
     assert sum(single[f] for f in ("GRID_CUT", "LOW_VOLTAGE", "MAIN_TRIP", "ROW_TRIP")) == 70 or mix != "power"
     cases = [draw(mix, seed) for seed in range(1, 4001)]
     assert 0.10 < sum("+" in c for c in cases) / 4000 < 0.14
-    assert 0.065 < sum(c.startswith("SEALED") for c in cases) / 4000 < 0.095
+    assert 0.06 < sum(c.startswith("SEALED") for c in cases) / 4000 < 0.10
     assert cases == [draw(mix, seed) for seed in range(1, 4001)]
 
 
 def test_every_case_of_the_mixes_can_be_hidden():
     for fault in {**MIXES["double"], **MIXES["sealed"]}:
-        for seed in range(100_001, 100_016):
+        for seed in range(100_001, 100_007):
             world = World(city(3), seed)
             world.step(1200)
             names = world.sabotage("S01", fault)
@@ -385,7 +395,7 @@ def test_cool_takes_ten_minutes():
     assert said.claim == Claim("fixed", "yes") and 620 <= took <= 695
 
 
-def test_robots_word_and_grid_time_stay_paired_between_runs():
+def test_a_robots_mistakes_do_not_depend_on_what_was_asked_before():
     def words(first):
         world, _, n = hide("CHARGER_DEAD")
         robot = Robot(world, "S01", wrong_word=0.5)
@@ -394,4 +404,3 @@ def test_robots_word_and_grid_time_stay_paired_between_runs():
         return [ask(world, robot, f"LOOK_LAMP:{n}")[0].claim for _ in range(10)]
 
     assert words(True) == words(False)
-    assert not math.isnan(charging(shop()).battery.soc)

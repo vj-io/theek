@@ -188,7 +188,7 @@ class World:
         self.feeders: dict[str, Feeder] = {}
         self.stations: dict[str, Station] = {}
         self.batteries: list[Battery] = []
-        self.drivers_: list[Driver] = []
+        self.fleet: list[Driver] = []
         code = rng.randrange(100, 900)
 
         def battery(soc: float) -> Battery:
@@ -215,8 +215,8 @@ class World:
                     b.soc = rng.uniform(turn_at / KM, FULL)
                 carried[-1].soc = carried[0].soc
                 away = (x + rng.uniform(-2, 2), y + rng.uniform(-2, 2))
-                self.drivers_.append(Driver(f"D-{len(self.drivers_) + 1:03d}", carried, st, *away, turn_at))
-            self._flow(st, 0.0)
+                self.fleet.append(Driver(f"D-{len(self.fleet) + 1:03d}", carried, st, *away, turn_at))
+            self.flow(st, 0.0)
 
     # --- time -------------------------------------------------------------------------------------------------------
 
@@ -229,7 +229,7 @@ class World:
                 if feeder.low_until > self.now and self._ticks % 12 == 0:
                     feeder.sag_now = feeder.sag * feeder.rng.uniform(0.94, 1.06)
             for st in self.stations.values():
-                self._flow(st, TICK)
+                self.flow(st, TICK)
                 if st.visit is not None and st.visit <= self.now:
                     self._serve(st)
             if self._ticks % 3 == 0:
@@ -245,7 +245,7 @@ class World:
 
     # --- electricity ------------------------------------------------------------------------------------------------
 
-    def _flow(self, st: Station, dt: float) -> None:
+    def flow(self, st: Station, dt: float) -> None:
         """Charge for dt seconds with the old current, then find the new current of every socket."""
         now, feeder, main = self.now, st.feeder, st.main
         if feeder.cut_until > now:
@@ -297,7 +297,6 @@ class World:
             return 0.0
         if b.locked or b.soc >= FULL:
             return 0.0
-        wants = RATE if b.soc <= TAPER else RATE - SLOPE * (b.soc - TAPER)
         gives = RATE
         if volts < 200:  # the charger gives less, and below its own limit nothing
             if volts < socket.cutoff:
@@ -307,7 +306,7 @@ class World:
             gives *= max(0.15, 1 - (socket.temp - 70) / 15)
         if socket.stops_early and self.now - socket.started > 180:
             return 0.0
-        amps = min(wants, gives)
+        amps = min(_wants(b.soc), gives)
         if socket.loose:
             if socket.flicker and socket.touch_until <= self.now:
                 socket.touch = socket.rng.choice((0.0, socket.rng.uniform(0.15, 0.5)))
@@ -345,7 +344,7 @@ class World:
         waiting.sort(key=lambda b: b.soc)
         for b, socket in zip(waiting, free, strict=False):
             st.put_in(socket, b, self.now)
-        self._flow(st, 0.0)
+        self.flow(st, 0.0)
 
     @staticmethod
     def _take_off(b: Battery) -> None:
@@ -356,7 +355,7 @@ class World:
     # --- drivers ----------------------------------------------------------------------------------------------------
 
     def _drive(self, dt: float) -> None:
-        for d in self.drivers_:
+        for d in self.fleet:
             if d.wait_until:
                 if d.wait_until <= self.now:
                     d.x, d.y = d.heading.x, d.heading.y
@@ -423,12 +422,12 @@ class World:
 
     def tell(self, driver: str, kind: str, station: str | None = None, obeys: float = 1.0) -> bool:
         """A message to one driver: keep, hold (full ones are kept for him) or redirect. True when he follows it."""
-        d = next((d for d in self.drivers_ if d.id == driver), None)
+        d = next((d for d in self.fleet if d.id == driver), None)
         if d is None or d.heading is None:
             raise Refusal(
                 "no_such_driver", "This driver is not on his way to a station.", "यह ड्राइवर किसी स्टेशन की ओर नहीं जा रहा।"
             )
-        st = self._station(station) if station else d.heading
+        st = self.station(station) if station else d.heading
         d.told += 1
         if d.wait_until and st is not d.heading:
             return False  # he has no range left and cannot follow
@@ -476,7 +475,7 @@ class World:
     def drivers(self) -> list[dict]:
         """Drivers on their way to a station, as their app knows them. A stranded driver stays in the list."""
         rows = []
-        for d in self.drivers_:
+        for d in self.fleet:
             if d.heading:
                 km = math.hypot(d.heading.x - d.x, d.heading.y - d.y)
                 lat, lon = self.lat_lon(d.x, d.y)
@@ -499,7 +498,7 @@ class World:
 
     # --- people -----------------------------------------------------------------------------------------------------
 
-    def _station(self, id: str) -> Station:
+    def station(self, id: str) -> Station:
         if id not in self.stations:
             raise Refusal("no_such_station", f"There is no station {id}.", "ऐसा कोई स्टेशन नहीं है।")
         return self.stations[id]
@@ -526,7 +525,7 @@ class World:
 
     def hands(self, station: str, act: str, args: dict) -> None:
         """What a person does in the shop. Raises Refusal when it cannot be done in this state."""
-        st = self._station(station)
+        st = self.station(station)
         if act not in HANDS:
             raise Refusal("no_such_act", f"Nobody can do {act!r} here.", "यह काम यहाँ नहीं हो सकता।")
         try:
@@ -534,7 +533,7 @@ class World:
         except TypeError:
             raise _bad_args(act) from None
         HANDS[act](self, st, **args)
-        self._flow(st, 0.0)
+        self.flow(st, 0.0)
 
     def _unplug(self, st: Station, socket) -> None:
         s = self._socket(st, socket)
@@ -610,9 +609,9 @@ class World:
         """What an honest eye sees. `what` is a looking step of the catalogue, or CHARGES (does this socket charge?).
 
         LOOK_LIGHTS: the lights work. LOOK_BREAKER: the lever is down. LOOK_LAMP: the lamp is on.
-        SMELL_HEAT: there is danger. WHERE (battery, socket): the battery is in this socket.
+        SMELL_HEAT: there is danger. WHERE has its own answer, see where().
         """
-        st = self._station(station)
+        st = self.station(station)
         if what == "LOOK_LIGHTS":
             return st.lights
         if what == "LOOK_BREAKER":
@@ -623,19 +622,14 @@ class World:
             return s.live and not s.lamp_dead
         if what == "SMELL_HEAT":
             return any(s.smell for s in st.sockets.values())
-        if what == "WHERE":
-            return self.where(station, args[0]) == _number(args[1])
         if what == "CHARGES":
             b = self._socket(st, args[0]).battery
-            if b is None or b.soc >= FULL:
-                return False
-            wants = RATE if b.soc <= TAPER else RATE - SLOPE * (b.soc - TAPER)
-            return b.amps >= 0.6 * wants
+            return b is not None and b.soc < FULL and b.amps >= 0.6 * _wants(b.soc)
         raise Refusal("cannot_see", f"Nobody can see {what!r}.", "यह देखा नहीं जा सकता।")
 
     def where(self, station: str, battery: str) -> int | None:
         """The socket of this battery, None on the shelf."""
-        b = self._battery(self._station(station), battery)
+        b = self._battery(self.station(station), battery)
         return b.socket.n if b.socket else None
 
     # --- truth ------------------------------------------------------------------------------------------------------
@@ -646,20 +640,20 @@ class World:
         Returns the names it hid, with their places. "NONE" repairs everything, the area's power included."""
         from world.faults import hide
 
-        return hide(self, self._station(station), fault)
+        return hide(self, self.station(station), fault)
 
     def repair(self, station: str, socket: int | None = None) -> set[str]:
         """What a technician's visit repairs: the whole shop or one socket. Not the power of the area."""
         from world.faults import mend
 
-        st = self._station(station)
+        st = self.station(station)
         return mend(self, st, None if socket is None else self._socket(st, socket))
 
     def truth(self, station: str) -> set[str]:
         """Everything that is wrong at this shop now, also what does not show yet. Names as in the contracts."""
         from world.faults import present
 
-        return present(self, self._station(station))
+        return present(self, self.station(station))
 
 
 HANDS = {
@@ -682,6 +676,11 @@ def _number(value) -> int | None:
         return int(value)
     except (TypeError, ValueError):
         return None
+
+
+def _wants(soc: float) -> float:
+    """Current that a battery below FULL takes when nothing holds it back."""
+    return RATE if soc <= TAPER else RATE - SLOPE * (soc - TAPER)
 
 
 def _charged_for(share: float) -> float:
