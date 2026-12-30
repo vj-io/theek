@@ -285,7 +285,7 @@ def test_speech_never_clears_the_safety_question(claim):
     if claim == YES:
         assert shop.say(claim, heard="yes") == "alarm"
         return
-    assert shop.say(claim, heard="...") == ("no_current" if claim == FIXED else "repeat")
+    assert shop.say(claim, heard="...") == ("no_current" if claim == FIXED else "tap")
     shop.run(9)
     assert shop.step is asked and not asked.again and not shop.case.smell_clear  # but he reacted, so he has time
     assert shop.say(NO) == "noted" and shop.case.smell_clear

@@ -173,6 +173,8 @@ def test_3_after_a_danger_that_was_heard_only_its_question_until_he_taps(service
     ]:
         assert table.person(role, path, body).status_code == status, (path, body)
         assert case.shown.id == question["id"], (path, body)
+    spoken = table.person("partner", f"partner/{station}/say", {"text": "no", "lang": "en"}).json()
+    assert spoken["reply_en"] == "Please tap your answer."
     table.dead = set()  # nor does current close the case meanwhile
     table.feed(3)
     assert table.live("partner")["step"]["id"] == question["id"] and case.state not in ("watching", "closed")

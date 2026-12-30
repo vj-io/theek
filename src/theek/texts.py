@@ -80,7 +80,8 @@ TRACE = {
 
 # What the engine answers, and the sentence of words.py that says it.
 REPLIES = {
-    "alarm": "danger_stop", "repeat": "not_understood", "no_current": "still_no_current", "all_well": "case_closed",
+    "alarm": "danger_stop", "repeat": "not_understood", "tap": "say_tap_please",
+    "no_current": "still_no_current", "all_well": "case_closed",
     "keep": "driver_keep", "hold": "driver_hold", "redirect": "driver_redirect",
 }
 STOP = ("danger_stop", "danger_away", "danger_told")

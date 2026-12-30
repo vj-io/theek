@@ -753,14 +753,16 @@ class Engine:
         if out and out.done is not None and all(c.kind != "fixed" for c in claims):
             raise Refused(409, "answered")
         if case and case.alarm:
-            if out is None or heard is not None or all((c.kind, c.value) != ("answer", "no") for c in claims):
+            if heard is not None:
+                return "tap"
+            if out is None or all((c.kind, c.value) != ("answer", "no") for c in claims):
                 return "repeat"
             self._no_danger(case)
             return "noted"
+        reply = "repeat"
         if heard is not None and out and out.step.action == "SMELL_HEAT":
             # Speech may raise a danger, it never clears one: this question is answered by tap only.
-            claims = [c if c.kind == "fixed" else Claim("unknown") for c in claims]
-        reply = "repeat"
+            claims, reply = [c if c.kind == "fixed" else Claim("unknown") for c in claims], "tap"
         for claim in claims:
             # Each claim is about the step that was open when he spoke, not about one that this loop has just opened.
             reply = self._claim(site, case, out, claim) or reply
