@@ -1,0 +1,106 @@
+import pytest
+
+from theek.types import Claim, Step
+from theek.words import from_tap, understand
+
+
+def kinds(text, step=None):
+    return [(c.kind, c.value if c.kind == "answer" else None) for c in understand(text, "hi", step)]
+
+
+@pytest.mark.parametrize("text", [
+    "धुआँ निकल रहा है", "धुआं आ रहा है", "बदबू आ रही है", "प्लग से चिंगारी निकली", "आग लग गई", "बैटरी फूल गई है",
+    "बैटरी फूली हुई है", "यहाँ पानी भर गया", "मुझे करंट लग गया", "करंट मार रहा है", "चार्जर बहुत गरम है", "तार जल गया",
+    "कुछ जल रहा है", "जलने की महक है", "शॉक लगा", "खतरा है", "बैटरी फट गई",
+    "dhuan aa raha hai", "dhua nikal raha", "badboo aa rahi hai", "chingari nikli", "aag lag gayi", "battery phool gayi",
+    "paani aa gaya", "current laga mujhe", "bahut garam ho gaya", "plug jal gaya", "jhatka laga", "wire pighal gaya",
+    "there is smoke", "something smells burnt", "it is sparking", "the battery is swollen", "water on the floor",
+    "I got a shock", "the charger is very hot", "it caught fire", "sir charger से smoke आ रहा है", "socket garam hai",
+    "paani band nahi ho raha", "धुआं बंद नहीं हो रहा", "हो गया पर धुआं है",
+])
+def test_danger_words(text):
+    for step in (None, "SMELL_HEAT", "REPLUG:4", "LOOK_LAMP:2"):
+        assert [c.kind for c in understand(text, "hi", step)] == ["hazard"], (text, step)
+
+
+@pytest.mark.parametrize("text", [
+    "नहीं, धुआं है", "nahi dhuan hai", "no there is smoke", "no, smoke!", "koi dhuan nahi lekin paani hai",
+    "धुआं नहीं, आग है", "badbu hai dhuan nahi", "not only smoke",
+])
+def test_a_denial_does_not_hide_a_danger(text):
+    assert kinds(text, "SMELL_HEAT") == [("hazard", None)]
+
+
+@pytest.mark.parametrize("text", [
+    "कोई धुआं नहीं है", "नहीं, कोई धुआं या बदबू नहीं", "धुआं वगैरह नहीं है", "koi dhuan nahi hai", "garam nahi hai",
+    "no smoke", "there is no smoke or smell", "not hot at all", "nahi", "नहीं, सब ठीक", "सब ठीक है",
+])
+def test_plain_denial_answers_smell_heat_with_no(text):
+    assert kinds(text, "SMELL_HEAT") == [("answer", "no")]
+
+
+def test_a_denial_counts_only_as_the_answer_to_smell_heat():
+    assert kinds("koi dhuan nahi hai", "REPLUG:4") == [("hazard", None)]
+
+
+def test_current_alone_is_not_danger():
+    for text in ("करंट नहीं आ रहा", "current nahi aa raha", "no current yet"):
+        assert kinds(text, "REPLUG:4") == [("unknown", None)], text
+
+
+@pytest.mark.parametrize("text,step", [
+    ("बत्ती जल रही है", "LOOK_LAMP:4"), ("हाँ जल रही है", "LOOK_LIGHTS"), ("light jal rahi hai", "LOOK_LIGHTS"),
+    ("haan", "LOOK_LAMP:4"), ("the lamp is on", "LOOK_LAMP:4"),
+])
+def test_a_lit_lamp_is_not_a_fire(text, step):
+    assert kinds(text, step) == [("answer", "yes")]
+
+
+@pytest.mark.parametrize("text,step,value", [
+    ("बत्ती नहीं जल रही", "LOOK_LAMP:4", "no"), ("light chali gayi", "LOOK_LIGHTS", "no"),
+    ("लीवर नीचे है", "LOOK_BREAKER:main", "yes"), ("upar hi hai", "LOOK_BREAKER:main", "no"),
+    ("जी नहीं", "LOOK_LAMP:1", "no"),
+])
+def test_answers(text, step, value):
+    assert kinds(text, step) == [("answer", value)]
+
+
+@pytest.mark.parametrize("text,kind", [
+    ("theek hai", "fixed"), ("ठीक हो गया", "fixed"), ("अब चार्ज हो रहा है", "fixed"), ("it is working now", "fixed"),
+    ("हो गया", "done"), ("laga diya", "done"), ("done", "done"),
+    ("मुझसे नहीं होगा", "cannot"), ("प्लग निकल नहीं रहा", "cannot"), ("nahi ho pa raha", "cannot"), ("I can't", "cannot"),
+    ("theek hai karta hoon", "unknown"), ("ठीक नहीं हुआ", "unknown"), ("charge nahi ho raha", "unknown"),
+    ("पता नहीं", "unknown"), ("kal aana", "unknown"), ("", "unknown"),
+])
+def test_action_step(text, kind):
+    assert [c.kind for c in understand(text, "hi", "REPLUG:4")] == [kind]
+
+
+def test_never_guesses_at_smell_heat():
+    for text in ("पता नहीं", "haan sab theek hai", "क्या बोला"):
+        assert kinds(text, "SMELL_HEAT") == [("unknown", None)], text
+    assert kinds("हाँ", "SMELL_HEAT") == [("hazard", None)]
+
+
+@pytest.mark.parametrize("text,socket,battery", [
+    ("चार नंबर में है", 4, None), ("chaar number", 4, None), ("socket 11", 11, None), ("७", 7, None),
+    ("battery 47 socket number 4 mein hai", 4, "47"), ("बैटरी सैंतालीस, दो नंबर सॉकेट", 2, "47"), ("number twelve", None, None),
+])
+def test_where(text, socket, battery):
+    claim = understand(text, "hi", "WHERE:B-0147")[0]
+    if socket is None:
+        assert claim.kind == "unknown"
+    else:
+        assert (claim.kind, claim.socket, claim.battery) == ("where", socket, battery)
+
+
+def test_a_socket_that_does_not_exist_is_unknown():
+    assert understand("socket 15", "en", "WHERE:B-0147")[0].kind == "unknown"
+
+
+def test_taps():
+    assert from_tap("yes", Step("SMELL_HEAT")).kind == "hazard"
+    assert from_tap("hazard").kind == "hazard"
+    assert from_tap("yes", "LOOK_LAMP:1") == Claim("answer", "yes")
+    assert from_tap("4", "WHERE:B-0147").socket == 4
+    assert from_tap("13").kind == "unknown"

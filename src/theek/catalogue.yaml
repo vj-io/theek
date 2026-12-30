@@ -4,20 +4,71 @@
 # touches: true means a hand goes near electricity, so SMELL_HEAT comes first and the hazard lock stops it.
 # say_hi, say_en and tap are filled in by the owner of words.py.
 steps:
-  SMELL_HEAT:     {who: partner, minutes: 0.5, max_times: 1, touches: false, needs: [], forbidden_when: [], evidence: word}
-  LOOK_LIGHTS:    {who: partner, minutes: 0.3, max_times: 1, touches: false, needs: [], forbidden_when: [], evidence: word}
-  LOOK_BREAKER:   {who: partner, minutes: 0.7, max_times: 2, touches: false, needs: [], forbidden_when: [hazard], evidence: word}
-  LOOK_LAMP:      {who: partner, minutes: 0.4, max_times: 1, touches: false, needs: [], forbidden_when: [hazard], evidence: word}
-  WHERE:          {who: partner, minutes: 0.5, max_times: 1, touches: false, needs: [], forbidden_when: [hazard], evidence: tap}
-  REPLUG:         {who: partner, minutes: 1.0, max_times: 2, touches: true, needs: [smell_heat_clear], forbidden_when: [hazard, hot_battery], evidence: current}
-  POWER_CYCLE:    {who: partner, minutes: 1.5, max_times: 1, touches: true, needs: [smell_heat_clear], forbidden_when: [hazard, hot_battery], evidence: current}
-  COOL:           {who: partner, minutes: 12.0, max_times: 1, touches: false, needs: [smell_heat_clear], forbidden_when: [hazard], evidence: current}
-  MOVE:           {who: partner, minutes: 2.0, max_times: 2, touches: true, needs: [smell_heat_clear, target_free_or_swappable], forbidden_when: [hazard, hot_battery], evidence: current}
-  RESET:          {who: partner, minutes: 1.0, max_times: 1, touches: true, needs: [smell_heat_clear], forbidden_when: [hazard, area_dark, tripped_again], evidence: current}
-  SET_ASIDE:      {who: partner, minutes: 1.0, max_times: 1, touches: true, needs: [smell_heat_clear], forbidden_when: [hazard, hot_battery], evidence: current}
-  NEIGHBOURS:     {who: agent, minutes: 0.0, max_times: 99, touches: false, needs: [], forbidden_when: [], evidence: current}
-  WAIT_POWER:     {who: agent, minutes: 0.0, max_times: 99, touches: false, needs: [], forbidden_when: [], evidence: current}
-  DISPATCH:       {who: agent, minutes: 0.0, max_times: 2, touches: false, needs: [], forbidden_when: [], evidence: current}
-  CANCEL_DISPATCH: {who: agent, minutes: 0.0, max_times: 2, touches: false, needs: [], forbidden_when: [], evidence: current}
-  VERIFY:         {who: agent, minutes: 0.0, max_times: 99, touches: false, needs: [], forbidden_when: [], evidence: current}
-  HUMAN:          {who: agent, minutes: 0.0, max_times: 99, touches: false, needs: [], forbidden_when: [], evidence: none}
+  SMELL_HEAT:     {who: partner, minutes: 0.5, max_times: 1, touches: false, needs: [], forbidden_when: [], evidence: word,
+                    say_hi: "क्या धुआँ, बदबू, ज़्यादा गरमी, पानी या फूली बैटरी है?",
+                    say_en: "Is there smoke, smell, heat, water or a swollen battery?",
+                    tap: [{id: no, hi: "नहीं, सब ठीक", en: "No, all fine"}, {id: yes, hi: "हाँ, कुछ है", en: "Yes, something"}]}
+  LOOK_LIGHTS:    {who: partner, minutes: 0.3, max_times: 1, touches: false, needs: [], forbidden_when: [], evidence: word,
+                    say_hi: "क्या आपकी दुकान की बत्ती जल रही है?",
+                    say_en: "Are the lights in your shop on?",
+                    tap: [{id: yes, hi: "हाँ, जल रही है", en: "Yes, on"}, {id: no, hi: "नहीं, बंद है", en: "No, off"}]}
+  LOOK_BREAKER:   {who: partner, minutes: 0.7, max_times: 2, touches: false, needs: [], forbidden_when: [hazard], evidence: word,
+                    say_hi: "{breaker}: क्या आपको इसका लीवर नीचे दिखता है?",
+                    say_en: "{breaker}: is its lever down?",
+                    tap: [{id: yes, hi: "हाँ, नीचे है", en: "Yes, down"}, {id: no, hi: "नहीं, ऊपर है", en: "No, up"}]}
+  LOOK_LAMP:      {who: partner, minutes: 0.4, max_times: 1, touches: false, needs: [], forbidden_when: [hazard], evidence: word,
+                    say_hi: "{socket}: क्या चार्जर की छोटी बत्ती जल रही है?",
+                    say_en: "{socket}: is the small charger lamp on?",
+                    tap: [{id: yes, hi: "हाँ, जल रही है", en: "Yes, on"}, {id: no, hi: "नहीं, बंद है", en: "No, off"}]}
+  WHERE:          {who: partner, minutes: 0.5, max_times: 1, touches: false, needs: [], forbidden_when: [hazard], evidence: tap,
+                    say_hi: "{battery}: यह जिस सॉकेट में है, उसका नंबर दबाइए।",
+                    say_en: "{battery}: tap the number of its socket.",
+                    tap: [{id: cannot, hi: "पता नहीं चल रहा", en: "I cannot tell"}]}
+  REPLUG:         {who: partner, minutes: 1.0, max_times: 2, touches: true, needs: [smell_heat_clear], forbidden_when: [hazard, hot_battery], evidence: current,
+                    say_hi: "{socket}: प्लग निकालकर दोबारा कसकर लगाइए।",
+                    say_en: "{socket}: pull the plug and push it in firmly.",
+                    tap: [{id: done, hi: "हो गया", en: "Done"}, {id: cannot, hi: "मुझसे नहीं होगा", en: "I cannot"}]}
+  POWER_CYCLE:    {who: partner, minutes: 1.5, max_times: 1, touches: true, needs: [smell_heat_clear], forbidden_when: [hazard, hot_battery], evidence: current,
+                    say_hi: "{socket}: चार्जर बंद करके, दस तक गिनकर, फिर चालू कीजिए।",
+                    say_en: "{socket}: switch the charger off, count ten, switch on.",
+                    tap: [{id: done, hi: "हो गया", en: "Done"}, {id: cannot, hi: "मुझसे नहीं होगा", en: "I cannot"}]}
+  COOL:           {who: partner, minutes: 12.0, max_times: 1, touches: false, needs: [smell_heat_clear], forbidden_when: [hazard], evidence: current,
+                    say_hi: "{socket}: आसपास की जगह खाली कीजिए, ताकि हवा लगे।",
+                    say_en: "{socket}: clear the space around it so air flows.",
+                    tap: [{id: done, hi: "हो गया", en: "Done"}, {id: cannot, hi: "मुझसे नहीं होगा", en: "I cannot"}]}
+  MOVE:           {who: partner, minutes: 2.0, max_times: 2, touches: true, needs: [smell_heat_clear, target_free_or_swappable], forbidden_when: [hazard, hot_battery], evidence: current,
+                    say_hi: "{battery}, {socket}: इस बैटरी को इस सॉकेट में लगाइए।",
+                    say_en: "{battery}, {socket}: put this battery into this socket.",
+                    tap: [{id: done, hi: "हो गया", en: "Done"}, {id: cannot, hi: "मुझसे नहीं होगा", en: "I cannot"}]}
+  RESET:          {who: partner, minutes: 1.0, max_times: 1, touches: true, needs: [smell_heat_clear], forbidden_when: [hazard, area_dark, tripped_again], evidence: current,
+                    say_hi: "{breaker}: इसका लीवर सिर्फ़ एक बार ऊपर कीजिए।",
+                    say_en: "{breaker}: push its lever up, one time only.",
+                    tap: [{id: done, hi: "हो गया", en: "Done"}, {id: cannot, hi: "मुझसे नहीं होगा", en: "I cannot"}]}
+  SET_ASIDE:      {who: partner, minutes: 1.0, max_times: 1, touches: true, needs: [smell_heat_clear], forbidden_when: [hazard, hot_battery], evidence: current,
+                    say_hi: "{battery}: इसे निकालकर अलग रख दीजिए।",
+                    say_en: "{battery}: take it out and keep it aside.",
+                    tap: [{id: done, hi: "हो गया", en: "Done"}, {id: cannot, hi: "मुझसे नहीं होगा", en: "I cannot"}]}
+  NEIGHBOURS:     {who: agent, minutes: 0.0, max_times: 99, touches: false, needs: [], forbidden_when: [], evidence: current,
+                    say_hi: "मैं आसपास के स्टेशनों की बिजली देख रही हूँ।",
+                    say_en: "I am checking the power at nearby stations.",
+                    tap: []}
+  WAIT_POWER:     {who: agent, minutes: 0.0, max_times: 99, touches: false, needs: [], forbidden_when: [], evidence: current,
+                    say_hi: "बिजली आने तक मैं नज़र रखूँगी, आप आराम कीजिए।",
+                    say_en: "I will watch until the power returns, please relax.",
+                    tap: []}
+  DISPATCH:       {who: agent, minutes: 0.0, max_times: 2, touches: false, needs: [], forbidden_when: [], evidence: current,
+                    say_hi: "मैंने टेक्नीशियन को बुला लिया है, आप इंतज़ार कीजिए।",
+                    say_en: "I have called a technician, please wait.",
+                    tap: []}
+  CANCEL_DISPATCH: {who: agent, minutes: 0.0, max_times: 2, touches: false, needs: [], forbidden_when: [], evidence: current,
+                    say_hi: "करंट लौट आया है, इसलिए टेक्नीशियन को रोक दिया है।",
+                    say_en: "Current is back, so the technician is cancelled.",
+                    tap: []}
+  VERIFY:         {who: agent, minutes: 0.0, max_times: 99, touches: false, needs: [], forbidden_when: [], evidence: current,
+                    say_hi: "अब मैं करंट देखकर पक्का कर रही हूँ।",
+                    say_en: "I am now checking the current to be sure.",
+                    tap: []}
+  HUMAN:          {who: agent, minutes: 0.0, max_times: 99, touches: false, needs: [], forbidden_when: [], evidence: none,
+                    say_hi: "अब कंट्रोल रूम से कोई आपकी मदद करेगा।",
+                    say_en: "Someone from the control room will now help you.",
+                    tap: []}
