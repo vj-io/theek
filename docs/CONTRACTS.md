@@ -75,7 +75,7 @@ Fields of a step in the catalogue: `id, who, minutes, max_times, touches, needs,
 
 ## 6. Case
 **Danger, heard or tapped.** A danger that is tapped, or measured as a hot battery, puts the case into `hazard`; only the control room lifts it. A danger that was only *heard* stops everything at once too, but speech is misheard, so the next step is `SMELL_HEAT` again (whatever `max_times` says) with the words that were heard. A tapped "no" goes on; a tapped "yes", or no answer for two minutes of station time, is `hazard`. No other step is sent in between.
-**Speech may raise a danger, it never clears one.** `SMELL_HEAT` is answered by tap only: when he says "no, nothing", the reply is "please tap", and the step stays open.
+**Speech may raise a danger, it never clears one.** `SMELL_HEAT` is answered by tap only: when he says "no, nothing", the reply is the phrase `say_tap_please`, and the step stays open. Words about his body or the gear that the rules cannot read also count as a heard danger: asking back costs one tap.
 
 States: `working`, `waiting_power`, `waiting_technician`, `verifying`, `watching`, `closed`, `hazard`, `human`. A case enters `watching` only through the closing rule and becomes `closed` 48 hours of station time later.
 
