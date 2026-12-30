@@ -29,6 +29,12 @@ test("time runs at 1 while the phone asks, and returns to the room's own speed a
 test("the clock belongs to the room: a page that only looks shows it and does not set it", async ({ page, request }) => {
   const room = await makeRoom(request);
   await room.clock({ speed: 10, paused: true });
+  // Playwright's own calls count as a press for the browser. Only a real one may count here.
+  await page.addInitScript(() => {
+    let pressed = false;
+    for (const kind of ["pointerdown", "keydown"]) addEventListener(kind, () => (pressed = true), true);
+    Object.defineProperty(navigator, "userActivation", { value: { get hasBeenActive() { return pressed; } } });
+  });
   const calls = clockCalls(page);
   await openStage(page, room);
   await expect(time(page)).toContainText("paused");
