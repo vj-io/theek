@@ -1,4 +1,4 @@
-"""The harness must not cheat for or against an arm. Development seeds only: 1 to 2,000 belong to the one real run."""
+"""The harness must not cheat for or against an arm. Development seeds only: 1 to 1,000 belong to the one real run."""
 
 import pickle
 from dataclasses import replace

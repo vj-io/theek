@@ -1,6 +1,6 @@
 """Measures Theek against the hidden world. The rule: docs/EVALUATION.md. How it is read: tools/evaluation/__init__.py.
 
-    uv run python tools/evaluate.py --seeds 1-2000 --out results/
+    uv run python tools/evaluate.py --seeds 1-1000 --out results/
     uv run python tools/evaluate.py --seeds 100001-100200 --out /tmp/look --dev
 
 A run that stops can be started again with the same command: finished seeds of the same code are kept in <out>/parts.
@@ -77,7 +77,7 @@ def origin() -> dict:
 def check(first: int, last: int, out: Path, dev: bool, source: dict) -> None:
     """A published run is made once, from committed code, and never over an older one."""
     if last < first or first < 1:
-        raise SystemExit("--seeds needs a range such as 1-2000")
+        raise SystemExit("--seeds needs a range such as 1-1000")
     if dev and (first < DEV_FROM or out.resolve().is_relative_to(ROOT / "results")):
         raise SystemExit(f"--dev is for seeds from {DEV_FROM} on, and never writes to results/")
     if not dev:
@@ -152,7 +152,7 @@ class _Text:
 
 def main(argv: list[str] | None = None) -> None:
     args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    args.add_argument("--seeds", required=True, help="for example 1-2000")
+    args.add_argument("--seeds", required=True, help="for example 1-1000")
     args.add_argument("--out", required=True, type=Path)
     args.add_argument("--dev", action="store_true", help=f"seeds from {DEV_FROM} on, any tree, not into results/")
     a = args.parse_args(argv)

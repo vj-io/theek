@@ -1,4 +1,4 @@
-"""What stops a published run. No test here runs a case: the jobs are made up, and seeds 1 to 2,000 are never used."""
+"""What stops a published run. No test here runs a case: the jobs are made up, and seeds 1 to 1,000 are never used."""
 
 import csv
 import gzip
