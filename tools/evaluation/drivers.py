@@ -16,7 +16,7 @@ from collections import Counter
 
 from world import World, city
 
-from .arms import start_engine
+from .arms import loud, start_engine
 from .score import intervals
 from .shop import HEALTHY_S, ID, TICK_S, stations
 
@@ -71,6 +71,7 @@ def _dark(world: World, scope: str) -> list[str]:
     return [ID] if scope == "station" else [s.id for s in world.stations.values() if s.feeder is here]
 
 
+@loud()
 def _outage(saved: bytes, layout: dict, heard: list, scope: str, hours: int, policy: str) -> City:
     world: City = pickle.loads(saved)  # noqa: S301  our own bytes
     over = world.now + hours * 3600

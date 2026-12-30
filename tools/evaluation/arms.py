@@ -1,6 +1,7 @@
 """The arms: who decides what is done at the station, and what counts as the outcome of a step."""
 
 import logging
+from contextlib import contextmanager
 from dataclasses import replace
 
 import yaml
@@ -212,16 +213,24 @@ class Loud(logging.Handler):
         raise RuntimeError(f"the engine failed: {record.getMessage()}") from (record.exc_info or (0, None))[1]
 
 
+@contextmanager
+def loud():
+    log, handler = logging.getLogger("theek"), Loud(logging.ERROR)
+    log.addHandler(handler)
+    try:
+        yield
+    finally:
+        log.removeHandler(handler)
+
+
 def start_engine(stations: list[Station]):
     from theek.engine import Engine
     from theek.store import Store
 
-    log = logging.getLogger("theek")
-    if not any(isinstance(h, Loud) for h in log.handlers):
-        log.addHandler(Loud(logging.ERROR))
     return Engine("EVAL22", stations, Store(":memory:"))
 
 
+@loud()
 def product(shop: Shop, heard: list[tuple[float, list[Report]]]) -> None:
     """The engine of the service itself. It gets reports and answers; `heard` is the healthy hour before the fault."""
     from theek.texts import Refused

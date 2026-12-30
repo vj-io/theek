@@ -1,9 +1,10 @@
 """The arm "product" is the engine of the service, with nothing of the harness inside. Skipped where it is not built."""
 
+import logging
 import pickle
 
 import pytest
-from evaluation.arms import product
+from evaluation.arms import Loud, product
 from evaluation.shop import ID, Healthy, right, until_open
 
 from world import Robot
@@ -69,3 +70,4 @@ def test_a_mistake_inside_the_engine_stops_the_run(healthy, monkeypatch):
     monkeypatch.setattr(engine, "choose", broken)
     with pytest.raises(RuntimeError, match="the engine failed"):
         run(healthy, "PLUG_LOOSE")
+    assert not any(isinstance(h, Loud) for h in logging.getLogger("theek").handlers)  # other tests want it to survive

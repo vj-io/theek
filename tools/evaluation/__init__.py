@@ -1,6 +1,9 @@
 """Theek against the hidden world: the program behind results/. The rule is docs/EVALUATION.md.
 
-Where the rule is silent this program reads it as follows. Written before the first run, on 30 December 2026.
+Where the rule is silent this program reads it as follows. Written before the published run, on 30 December 2026.
+After reading single cases of development seeds, before any of their shares: 2, 4, 5, 7, 13 and 15 were made clearer or
+changed, 16 and 17 were added. To save time, also before any share: the minute in 6 and the fourth seed in 10. After the
+shares of 42 development seeds: the last two sentences of 5. They only describe what the program did already.
 
  1. The healthy hour of a seed is the same for all mixes, partner errors and arms. Every arm gets a copy of the world as
     it was when the case opened.
