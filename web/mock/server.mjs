@@ -74,7 +74,7 @@ function ask(r, c) {
   for (const s of r.sockets) s.ok = 0;
   const next = c.plan[c.at];
   if (next) {
-    c.step = { ...next, id: `${c.id}-${c.trace.length}`, asked_at: new Date(r.clock).toISOString(), seconds_left: 300 };
+    c.step = { ...next, id: [next.action, ...next.args].join(":"), asked_at: new Date(r.clock).toISOString(), seconds_left: 300 };
     const name = [next.action, ...next.args].join(":");
     trace(r, c, "asked", next.say_en, next.say_hi, [{ action: name, cost_min: 3.1, chosen: true }, { action: `POWER_CYCLE:${c.affected[0]}`, cost_min: 4.6, chosen: false }, { action: "DISPATCH", cost_min: 41, chosen: false }].filter((o, i) => !i || o.action !== name));
     return;
@@ -214,6 +214,8 @@ function hands(r, act, a) {
     b.place = act === "take_out" ? "aside" : s ? "socket" : "shelf";
     if (s && act === "move_battery") s.battery = a.battery;
   } else return no("Nobody can do that here.", "यह यहाँ नहीं हो सकता।");
+  const over = { PLUG_LOOSE: (n) => r.sockets[n - 1].plug === "in", ROW_TRIP: (n) => r.rowsUp[n - 1], MAIN_TRIP: () => r.main, CHARGER_HOT: (n) => !r.sockets[n - 1].covered };
+  r.faults = r.faults.filter((f) => !over[f.id.split(":")[0]]?.(f.id.split(":")[1]));
   return [200, {}];
 }
 function sabotage(r, fault) {

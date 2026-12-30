@@ -124,13 +124,14 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
   }, [base, code, speed, paused]);
 
   // The robot gets the step from this page, works in the world, and this page passes his word on to the product.
+  const turn = step && asked(step);
   const stepNow = useRef(step);
   useEffect(() => {
     stepNow.current = step;
   }, [step]);
   useEffect(() => {
     const s = stepNow.current;
-    if (!robot || !s || s.id !== step?.id) return;
+    if (!robot || !s || asked(s) !== turn) return;
     let live = true;
     void world<{ tap?: string; text?: string }>(`/rooms/${code}/robot`, { on: true, wrong_word: wrong / 100, obeys: 1, station: id, step: s })
       .then((r) => {
@@ -143,7 +144,7 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
     return () => {
       live = false;
     };
-  }, [robot, step?.id, wrong, code, id, tokens.partner]);
+  }, [robot, turn, wrong, code, id, tokens.partner]);
 
   const endGuide = () => {
     sessionStorage.setItem("theek-guide", "done");

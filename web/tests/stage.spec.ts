@@ -80,3 +80,17 @@ test("a plug pushed in just before the next question is still measured at full s
   await expect(page.locator(".trace .asked")).toHaveCount(2); // The question came in between
   await expect(page.locator(".trace .closed")).toHaveCount(1, { timeout: 12_000 }); // 90 seconds at 1x
 });
+
+test("the robot also answers when the same step is asked again", async ({ page, request }) => {
+  const room = await makeRoom(request);
+  const steps: string[] = [];
+  await page.route("**/robot", (r) => {
+    steps.push(r.request().postDataJSON().step.id);
+    return r.fulfill({ json: { text: "ठीक है" }, headers: { "access-control-allow-origin": "*" } });
+  });
+  await openStage(page, room);
+  await page.getByRole("button", { name: "Let a robot partner do it" }).click();
+  await room.hide("PLUG_LOOSE:4");
+  await expect.poll(() => steps.length, { timeout: 20_000 }).toBeGreaterThan(1);
+  expect(steps[1]).toBe(steps[0]);
+});

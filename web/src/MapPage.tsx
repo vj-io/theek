@@ -102,14 +102,16 @@ export function MapPage() {
                   return to && <line x1={p.x(d.lon)} y1={p.y(d.lat)} x2={p.x(to.lon)} y2={p.y(to.lat)} stroke="var(--ink)" strokeWidth="3" strokeDasharray="2 8" strokeLinecap="round" />;
                 })()}
                 {state.stations.map((s) => {
+                  // The name goes above the station when somebody drives where it would stand.
+                  const above = state.drivers.some((x) => Math.abs(p.x(x.lon) - p.x(s.lon)) < 90 && Math.abs(p.y(x.lat) - p.y(s.lat) - 45) < 45);
                   return (
                     <g key={s.id} transform={`translate(${p.x(s.lon)} ${p.y(s.lat)})`} className="stop">
                       <rect x="-23" y="-17" width="46" height="34" rx="3" fill="var(--face)" stroke={s.status === "hazard" ? "var(--danger)" : "var(--ink)"} strokeWidth={s.status === "hazard" ? 5 : 2} />
                       {Array.from({ length: s.line.sockets }, (_, i) => (
                         <rect key={i} x={-19 + (i % 4) * 10} y={-13 + Math.floor(i / 4) * 9.5} width="8" height="7" fill={i < s.line.working && s.status !== "dark" ? "var(--ink)" : "none"} stroke="var(--ink)" strokeWidth="0.8" />
                       ))}
-                      <text x="0" y="35" textAnchor="middle" fontSize="16" fontWeight="600">{s.name}</text>
-                      <text x="0" y="53" textAnchor="middle" fontSize="15" fill="var(--ink-2)">{t(`${s.line.working} of ${s.line.sockets}, ${Math.floor(s.line.full / 2)} pairs`, `${s.line.sockets} में ${s.line.working}, ${Math.floor(s.line.full / 2)} जोड़ी`)}</text>
+                      <text x="0" y={above ? -42 : 35} textAnchor="middle" fontSize="16" fontWeight="600">{s.name}</text>
+                      <text x="0" y={above ? -24 : 53} textAnchor="middle" fontSize="15" fill="var(--ink-2)">{t(`${s.line.working} of ${s.line.sockets}, ${Math.floor(s.line.full / 2)} pairs`, `${s.line.sockets} में ${s.line.working}, ${Math.floor(s.line.full / 2)} जोड़ी`)}</text>
                     </g>
                   );
                 })}

@@ -121,6 +121,12 @@ select {
   border: 6px solid var(--ink);
   border-radius: 3px;
 }
+/* Room for the closing words, so the page below does not jump when the needle swings. */
+@media (min-height: 860px) {
+  .phone-box .phone {
+    min-height: 656px;
+  }
+}
 .phone-box .phone.danger {
   padding: 8px 14px;
   border: 14px solid var(--danger);
