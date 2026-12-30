@@ -54,21 +54,22 @@ def hand(steps):
 def test_primary_arms_see_the_same_until_their_first_different_step(healthy, monkeypatch, fault, wrong):
     saved, seen, real = opened(healthy, fault), {}, arms.see
     for arm in ("word", "current"):
-        calls = seen[arm] = []
+        shop = pickle.loads(saved)
+        shop.robot = Robot(shop.world, ID, wrong)
+        calls = []
 
-        def spy(belief, readings, *rest, calls=calls):
-            calls.append((list(readings), *rest))
-            return real(belief, calls[-1][0], *rest)
+        def spy(belief, readings, *rest, shop=shop, calls=calls):
+            calls.append((shop.now, list(readings), *rest))
+            return real(belief, calls[-1][1], *rest)
 
         monkeypatch.setattr(arms, "see", spy)
-        seen[arm, "shop"] = run(saved, arm, wrong)
-    word, current = seen["word", "shop"], seen["current", "shop"]
-    assert word.opened == current.opened > word.fault_at
-    n = hand(word.steps)
-    assert n >= 2 and word.steps[: n + 1] == current.steps[: n + 1]
-    k = len(seen["word"])  # up to his first hand step; in "word" there may be more only after a reopening
-    if not any("REOPEN" in s for s in word.steps):
-        assert k >= 2 and seen["word"] == seen["current"][:k] and len(seen["current"]) > k
+        primary(shop, arm)
+        n = hand(shop.steps)
+        first = shop.opened + 60 * float(shop.steps[n].split()[0])
+        seen[arm] = shop.opened, shop.steps[: n + 1], [c for c in calls if c[0] <= first]
+        assert shop.opened > shop.fault_at and n >= 2 and len(seen[arm][2]) >= 2
+        assert len(calls) > len(seen[arm][2]) or arm == "word"
+    assert seen["word"] == seen["current"]
 
 
 def test_no_report_from_after_a_step_reaches_the_word_arm(healthy, monkeypatch):
@@ -130,7 +131,7 @@ def test_the_technicians_luck_belongs_to_the_case(healthy):
     fixed = {True: 0, False: 0}
     for seed in range(200):
         shop = healthy.broken("mixed", "CHARGER_DEAD")
-        shop.key, saved = f"mixed/{seed}", None
+        shop.key = f"mixed/{seed}"
         saved = pickle.dumps(shop)
         done = {}
         for named in (True, False):
@@ -152,6 +153,24 @@ def test_one_row_for_each_case_and_arm():
     always = rows[-1]
     assert always["right"] is None and always["visits"] >= 1
     assert always["lost_half"] < always["lost"] < always["lost_double"]
+
+
+def test_the_closing_rule_gets_all_it_needs(healthy, monkeypatch):
+    """for_proof() leaves reports out to be fast. At every look the answer is that of all reports."""
+    real, answers = arms.proof, []
+
+    def both(sockets, readings, *rest):
+        found, full = real(sockets, readings, *rest), real(sockets, shop.eyes.since, *rest)
+        assert [p.ok for p in found] == [p.ok for p in full]
+        answers.extend(p.ok for p in full)
+        return found
+
+    monkeypatch.setattr(arms, "proof", both)
+    for fault in ("CHARGER_HOT", "ROW_TRIP:2"):
+        shop = pickle.loads(opened(healthy, fault))
+        shop.robot = Robot(shop.world, ID, 0.0)
+        primary(shop, "current")
+    assert answers.count(True) >= 5 and answers.count(False) >= 5
 
 
 def test_lines_of_a_shop_never_mix_stations(healthy):

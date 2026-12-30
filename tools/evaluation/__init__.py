@@ -13,10 +13,12 @@ Where the rule is silent this program reads it as follows. Written before the fi
  5. "Word" and "current" run the same code on the same reports until the partner's first hand step. From there on, in
     "word", no report reaches the belief, and the station line that the fixed order reads is the last one before that
     step, changed by his words only: once he says it works, a battery without current whose socket nobody knows is one
-    that waits. A case that opens again starts with a new picture from the batteries, in both arms.
+    that waits. If it then waits for power, nothing can tell it that power is back. A case that opens again starts with
+    a new picture from the batteries in both arms, and keeps only its breaker resets, as the service does.
  6. "Current" waits two minutes after a step, so that every battery has reported three times. "Word" does not wait.
- 7. "Word" closes when the fixed order finds nothing left to do. "Current" closes by the closing rule. Whoever sends
-    a technician or calls a person hands the case over: the belief at that moment is the final one.
+ 7. After a hand step "word" closes when the fixed order finds nothing left to do. "Current" closes by the closing rule,
+    and so does "word" as long as no hand step was done, because then there is no word that could differ. Whoever
+    sends a technician or calls a person hands the case over: the belief at that moment is the final one.
  8. After a handover the technician comes 90 minutes later. If he fails and something is left that he can repair, he
     comes again 90 minutes later. He cannot bring back the power of the area.
  9. The brief names the true fault when its cause passes the test of the primary measure. A sealed fault has no name.
