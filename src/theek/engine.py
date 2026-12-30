@@ -757,6 +757,9 @@ class Engine:
                 return "repeat"
             self._no_danger(case)
             return "noted"
+        if heard is not None and out and out.step.action == "SMELL_HEAT":
+            # Speech may raise a danger, it never clears one: this question is answered by tap only.
+            claims = [c if c.kind == "fixed" else Claim("unknown") for c in claims]
         reply = "repeat"
         for claim in claims:
             # Each claim is about the step that was open when he spoke, not about one that this loop has just opened.

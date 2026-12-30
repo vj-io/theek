@@ -159,6 +159,7 @@ def test_3_after_a_danger_that_was_heard_only_its_question_until_he_taps(service
     until(lambda: "heard" in table.live("partner")["step"])
     question = table.live("partner")["step"]
     assert (question["action"], question["heard"]) == ("SMELL_HEAT", text)
+    assert "smoke here: that is what I heard" in question["say_en"] and question["clips"] == ["heard_danger"]
     for role, path, body, status in [
         ("partner", f"partner/{station}/answer", {"step": before["id"], "tap": "done"}, 409),
         ("partner", f"partner/{station}/answer", {"step": question["id"], "tap": "done"}, 200),

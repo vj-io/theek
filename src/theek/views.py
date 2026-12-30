@@ -53,7 +53,11 @@ def step(engine: Engine, case: Case | None) -> dict[str, Any] | None:
     out = case.shown
     if out is None:
         return None
-    said = join(phrase("repeat_request"), say(out.step)) if out.again else say(out.step)
+    said = say(out.step)
+    if out.heard:
+        said = phrase("heard_danger", heard=out.heard)
+    elif out.again:
+        said = join(phrase("repeat_request"), said)
     tap = [*engine.catalogue[out.step.action]["tap"], *([SHELF] if out.step.action == "WHERE" else [])]
     return {
         "id": out.id, "action": out.step.action, "args": list(out.step.args), "say_hi": said.hi,
