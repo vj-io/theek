@@ -72,6 +72,8 @@ def plan(drivers: list[Driver], stations: list[Station], stock: dict[str, list[f
             far = km(d, s)
             if s.id != target and (far > d.range_km or d.eta_min <= TOO_LATE_MIN):
                 continue  # he cannot act on it
+            if s.id == target != d.heading and far > 1.2 * d.range_km:
+                continue  # we sent him there, but his range is less than he said. A little less turns nobody round
             risk = RISKY if s.id != d.heading and far * MARGIN > d.range_km else 0.0
             pairs.append((i, j, d.eta_min if s.id == d.heading else 60 * far / speed))
             costs.append(risk + max(0.0, far - away) + (CHANGE_KM if s.id != target else 0.0))

@@ -136,6 +136,17 @@ def test_the_score_counts_each_trip_once():
     assert shop.engine.drivers.score == {"arrived_ok": 1, "wasted": 1, "stranded": 1}
 
 
+def test_who_can_no_longer_reach_the_station_he_was_sent_to_is_not_sent_there():
+    d = driver("d", A, range_km=30.0)
+    d.decision = {"kind": "redirect", "station": B.id}
+    stock = {B.id: [0.0]}
+    assert plan([d], CITY, stock) == [B.id]
+    d.range_km = km(d, B) * 0.95  # he drives and uses his range
+    assert plan([d], CITY, stock) == [B.id]
+    d.range_km = km(d, B) * 0.5
+    assert plan([d], CITY, stock) == [None]
+
+
 def test_a_range_that_is_corrected_while_the_clock_stands_counts_at_once():
     known = Drivers()
     known.take([driver("d", A, range_km=30.0)], 10)

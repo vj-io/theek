@@ -93,6 +93,7 @@ class Open:
     waits_for: str
     quiet: float  # since when nobody has reacted
     done: float | None = None
+    heard_at: int = 0  # number of the last batch of reports when he said it
     again: bool = False
     fixed: bool = False  # he said "it is fine", not only "done"
     before: frozenset[str] = frozenset()  # batteries that charged when he was asked
@@ -141,6 +142,7 @@ class Case:
     fixed_at: float | None = None
     technician: dict[str, Any] | None = None
     proof: list[Proof] = field(default_factory=list)
+    cured: bool = False  # every affected socket is proven and no battery is in doubt
     trace: list[dict[str, Any]] = field(default_factory=list)
     watch_from: float = 0.0
 
@@ -196,6 +198,7 @@ class Engine:
                 self.feeders.setdefault(site.station.feeder, []).append(site)
         self.cases: list[Case] = []
         self.by_id: dict[str, Case] = {}
+        self.batches = 0
         self.cases_made = self.steps_made = self.odd = 0
         self.dropped: Counter[str] = Counter()
         self.rate, self.rate_at = RATE_A, float("-inf")
@@ -214,6 +217,7 @@ class Engine:
         if self.rate_at == float("-inf"):
             self._learn_rate([r.current_a or 0.0 for r in reports if r.source == "sim" and r.soc <= 0.8])
         accepted = 0
+        self.batches += 1
         for r in reports:
             b = self.batteries.get(r.battery)
             own_ts = r.ts
@@ -447,6 +451,10 @@ class Engine:
         if case.step:
             self._waiting(site, case)
             return
+        if case.cured and not idle:  # only a socket is free just now. After ten minutes that is a fault of its own
+            if case.state == "working":
+                case.state = "verifying"
+            return
         darkness = (site.dark, *(s.dark for s in self._near(site)))
         if case.wake or self.clock >= case.think_at or case.thought != darkness:
             self._decide(site, case, best, darkness)
@@ -508,6 +516,7 @@ class Engine:
 
     def _proven(self, site: Site, case: Case, stopped: set[str], best: Line) -> bool:
         """The closing rule. Its only inputs are readings; no word reaches it."""
+        case.cured = False
         if case.fault or case.out:  # a socket out of service makes the station smaller, but not this rule easier
             readings = [r for rows in case.fresh.values() for r in rows]
             sockets, docks = {*affected(case.belief), *case.out}, self._docks(site)
@@ -515,7 +524,9 @@ class Engine:
                 sockets &= {p.socket for p in docks.values()}
             case.proof = proof(sockets, readings, case.belief.places, site.station.sockets)
             # Whatever the sockets have shown: one that stopped and still stands in a socket keeps the case open.
-            return proven(case.proof, best, {*suspects(case.belief), *stopped & case.belief.places.keys()})
+            doubt = {*suspects(case.belief), *stopped & case.belief.places.keys()}
+            case.cured = bool(case.proof) and all(p.ok for p in case.proof) and not doubt
+            return proven(case.proof, best, doubt)
         # Somebody called, but no battery ever stopped: every one that draws must show it from now on.
         drew = sum(len(r) >= IN_A_ROW and all(x.status is Status.CHARGING for x in [*r][-IN_A_ROW:])
                    for r in case.fresh.values())
@@ -588,10 +599,15 @@ class Engine:
         return {b for b in watched if self.batteries[b].good > 1} - out.before  # one report may be wrong
 
     def _settled(self, site: Site, case: Case, out: Open, readings: dict[str, Reading]) -> bool:
-        """Three reports from every battery that can show it are a result, whatever they say."""
-        cooling = self.clock < out.done + out.slow
+        """Three reports from every battery that can show it are a result, whatever they say.
+
+        His word is faster than the reports. On a busy machine the next batch is all from before he did it.
+        """
+        watched, cooling = self._watched(site, case, out.step), self.clock < out.done + out.slow
+        if watched and self.batches < out.heard_at + 2:
+            return False
         waiting = False
-        for b in self._watched(site, case, out.step):
+        for b in watched:
             if b in readings and readings[b].status in SPEAKS:
                 rows = case.fresh.get(b, ())
                 waiting |= len(rows) < IN_A_ROW or cooling and self.batteries[b].good < IN_A_ROW
@@ -867,7 +883,7 @@ class Engine:
     def _done(self, site: Site, case: Case, out: Open, fixed: bool) -> None:
         """He says he did it. The belief keeps both stories, done and not done; now three reports decide."""
         step = out.step
-        out.done, out.fixed = self.clock, fixed
+        out.done, out.heard_at, out.fixed = self.clock, self.batches, fixed
         case.since = self.clock
         case.lines.clear()
         for b in self._touched(site, case, step):
