@@ -3,7 +3,6 @@
 import csv
 import gzip
 import json
-import multiprocessing.dummy
 import os
 from types import SimpleNamespace
 
@@ -15,9 +14,26 @@ from test_score import made
 NOW = "5001-5003"
 
 
+class Here:
+    """A pool without processes and threads: one job after another, so nothing is left when a test ends."""
+
+    def __init__(self, processes):
+        self.close = self.join = lambda: None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *error):
+        pass
+
+    def imap_unordered(self, work, todo):
+        found = map(work, todo)
+        return SimpleNamespace(next=lambda timeout: next(found))
+
+
 @pytest.fixture
 def ran(monkeypatch):
-    """Made-up rows in threads of this process, and a list of the seeds that ran."""
+    """Made-up rows in this process, and a list of the seeds that ran."""
     seeds, clean = [], {"status": ""}
     real = evaluate.git
 
@@ -35,11 +51,11 @@ def ran(monkeypatch):
         without = dict.fromkeys(("stranded_without_outage", "wasted_without_outage", "kept_without_outage"), 0)
         return [row | without | {"policy": p} for p in drivers.POLICIES]
 
-    threads = SimpleNamespace(
-        get_context=lambda kind: multiprocessing.dummy, active_children=list, TimeoutError=multiprocessing.TimeoutError
+    here = SimpleNamespace(
+        get_context=lambda kind: SimpleNamespace(Pool=Here), active_children=list, TimeoutError=TimeoutError
     )
     monkeypatch.setattr(evaluate, "JOBS", {"cases": cases, "large": large, "drivers": outage})
-    monkeypatch.setattr(evaluate, "multiprocessing", threads)
+    monkeypatch.setattr(evaluate, "multiprocessing", here)
     monkeypatch.setattr(evaluate, "git", lambda *a: clean["status"] if a[0] == "status" else real(*a))
     return seeds, clean
 

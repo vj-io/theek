@@ -129,6 +129,8 @@ def run_all(tasks: list[tuple[str, int, Path]], processes: int) -> None:
             if n % 10 == 0 or n == len(todo):
                 left = (time.time() - began) / n * (len(todo) - n) / 60
                 print(f"{n}/{len(todo)} seeds, about {left:.0f} minutes left", flush=True)
+        pool.close()
+        pool.join()  # nothing of this run lives on after it
 
 
 def write_raw(path: Path, rows: list[dict]) -> None:
