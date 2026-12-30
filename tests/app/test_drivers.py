@@ -136,6 +136,17 @@ def test_the_score_counts_each_trip_once():
     assert shop.engine.drivers.score == {"arrived_ok": 1, "wasted": 1, "stranded": 1}
 
 
+def test_a_range_that_is_corrected_while_the_clock_stands_counts_at_once():
+    known = Drivers()
+    known.take([driver("d", A, range_km=30.0)], 10)
+    known.urgent = False
+    assert known.take([driver("d", A, range_km=2.0)], 10) == 1
+    assert known.known["d"].range_km == 2.0 and known.urgent
+    known.urgent = False
+    assert known.take([driver("d", A, range_km=1.9)], 10) == 1 and not known.urgent
+    assert known.take([replace(driver("d", A), ts=-1.0)], 10) == 0
+
+
 def test_time_to_full_follows_the_charging_curve():
     assert minutes_to_full(0.95, 0.35) == pytest.approx(0)
     assert minutes_to_full(0.45, 0.35) - minutes_to_full(0.80, 0.35) == pytest.approx(60)

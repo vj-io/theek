@@ -10,14 +10,14 @@ from pathlib import Path
 import load
 import pytest
 import yaml
-from feeder import Shop
+from feeder import Shop, honest
 from server import Table, running, until
 
 from theek.permit import CONDITIONS, HOT_C, Facts, refusal
 from theek.rooms import ROLES
 from theek.store import Store
 from theek.texts import Refused
-from theek.types import Claim, Step
+from theek.types import Step
 from theek.words import catalogue
 
 ROOT = Path(__file__).parents[2]
@@ -75,6 +75,7 @@ def test_1_no_truth_and_no_world_address_in_any_answer(service):
 def test_2_no_request_of_any_role_moves_a_case_to_watching_or_closed(service):
     http, app = service
     table = Table(http, app).broken()
+    table.answer_until("SMELL_HEAT".__eq__)  # so that "yes" is a danger, which the control room can lift
     case, station = table.case, table.station
     taken = set()
     for _ in range(3):
@@ -124,13 +125,13 @@ def test_3_after_a_tapped_danger_only_the_stop_script_until_the_control_room_lif
     http, app = service
     table = Table(http, app).broken()
     case, station = table.case, table.station
-    assert table.live("partner")["cases"][0]["step"]["action"] == "SMELL_HEAT"  # it does send steps before
+    assert table.live("partner")["cases"][0]["step"]["action"] != "STOP"  # it does send steps before
     assert table.person("partner", f"partner/{station}/answer", {"step": None, "tap": "hazard"}).status_code == 200
     asked = [r["n"] for r in case.trace if r["kind"] == "asked"]
     for turn in range(6):
         for role, path, body in [
             ("partner", f"partner/{station}/say", {"text": "theek hai", "lang": "hi"}),
-            ("partner", f"partner/{station}/answer", {"step": case.smell_asked and min(case.smell_asked), "tap": "no"}),
+            ("partner", f"partner/{station}/answer", {"step": min(case.smell_asked, default=None), "tap": "no"}),
             ("partner", f"partner/{station}/report", None),
             ("technician", f"technician/{case.id}", {"event": "done"}),
             ("control", f"control/{case.id}", {"event": "hand_back"}),
@@ -148,6 +149,8 @@ def test_3_after_a_tapped_danger_only_the_stop_script_until_the_control_room_lif
     assert table.person("partner", f"control/{case.id}", {"event": "lift_hazard"}).status_code == 403
     assert table.person("control", f"control/{case.id}", {"event": "lift_hazard"}).status_code == 200
     table.feed(3)
+    touches = [action for action, spec in catalogue().items() if spec["touches"]]
+    table.answer_until(["SMELL_HEAT", *touches].__contains__)
     assert table.live("partner")["cases"][0]["step"]["action"] == "SMELL_HEAT"  # asked again before the first touch
 
 
@@ -170,8 +173,6 @@ def test_3_after_a_danger_that_was_heard_only_its_question_until_he_taps(service
     http, app = service
     table = Table(http, app).broken()
     case, station = table.case, table.station
-    table.person("partner", f"partner/{station}/answer", {"step": case.step.id, "tap": "no"})
-    table.feed(1)
     before = table.live("partner")["cases"][0]["step"]
     assert before["action"] != "SMELL_HEAT" and "heard" not in before
     text = "there is smoke here"
@@ -236,19 +237,22 @@ def test_3_a_hot_battery_stops_everything_and_so_does_the_next_one():
     shop = Shop().run(4)
     shop.dead = {("T1", 2)}
     shop.run(3)
-    shop.say(Claim("answer", "no"))
-    while shop.step.step.action == "WHERE":
-        shop.say(Claim("where", socket=2, battery=shop.step.step.args[0]))
-    assert shop.engine.catalogue[shop.step.step.action]["touches"]
+    asked = []
+    while not shop.engine.catalogue[shop.step.step.action]["touches"]:
+        asked.append(shop.step.step.action)
+        shop.say(honest(shop.step.step))
+    assert "SMELL_HEAT" in asked
     shop.extra["B-0003"] = {"temp_c": 71.0}
     shop.run(1)
     assert shop.case.state == "hazard" and shop.step is None
     shop.engine.control(shop.case.id, "lift_hazard")  # she knows that it is hot
     shop.run(2)
-    assert shop.case.state != "hazard" and shop.step.step == Step("SMELL_HEAT")
-    shop.say(Claim("answer", "no"))
-    shop.run(1)
-    assert shop.step is None or not shop.engine.catalogue[shop.step.step.action]["touches"]  # still no hand near it
+    for _ in range(5):
+        assert shop.case.state != "hazard"
+        assert not (shop.step and shop.engine.catalogue[shop.step.step.action]["touches"])  # still no hand near it
+        if shop.step and shop.step.done is None:
+            shop.say(honest(shop.step.step))
+        shop.run(1)
     shop.extra["B-0004"] = {"temp_c": 71.0}
     shop.run(1)
     assert shop.case.state == "hazard"

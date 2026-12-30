@@ -48,6 +48,8 @@ TRACE = {
     "heard": ("The partner says: {what}.", "पार्टनर ने कहा: {what}।"),
     "moved": ("Current flows after {step}: {batteries}.", "{step} के बाद करंट आया: {batteries}।"),
     "no_change": ("No change of current after {step}.", "{step} के बाद करंट में बदलाव नहीं।"),
+    "as_before": ("Battery {battery} draws current as before. That does not show which socket it is in.",
+                  "बैटरी {battery} पहले की तरह चार्ज हो रही है। इससे पता नहीं चलता कि वह किस सॉकेट में है।"),
     "aside": ("Battery {battery} is out of use.", "बैटरी {battery} अलग रख दी गई।"),
     "refused": ("Not allowed: {steps}.", "अनुमति नहीं: {steps}।"),
     "withdrawn": ("Withdrawn, not allowed any more: {steps}.", "वापस लिया, अब अनुमति नहीं: {steps}।"),

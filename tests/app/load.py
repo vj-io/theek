@@ -36,7 +36,6 @@ FAULTS = 60
 def serve(batteries: int) -> None:
     import asyncio
 
-    import conftest
     import uvicorn
 
     from theek.api import create_app
@@ -60,7 +59,7 @@ def serve(batteries: int) -> None:
         room.task = asyncio.create_task(room.engine.run())
         tokens = {r: rooms.token(room.code, r) for r in ("ingest", "partner")}
         port = server.servers[0].sockets[0].getsockname()[1]
-        print(json.dumps({"port": port, "code": room.code, "tokens": tokens, "used": conftest.used}), flush=True)
+        print(json.dumps({"port": port, "code": room.code, "tokens": tokens}), flush=True)
         await running
 
     with contextlib.suppress(KeyboardInterrupt):  # uvicorn raises it again after a clean stop
@@ -190,7 +189,6 @@ def measure(batteries: int, every: float, faults: int, db: Path) -> dict:
                                 "later": round(max(late[len(batches) :]), 2)},
         "server_cpu_share_of_one_core": round(share, 2), "server_mb": round(mb), "server_processes": 1,
         "load_average_of_the_machine": {"start": round(busy[0], 1), "max": round(max(busy), 1)},
-        "brain": info["used"]["brain"],
     }
 
 

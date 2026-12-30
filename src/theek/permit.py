@@ -23,6 +23,7 @@ class Facts:
     where: dict[str, int] = field(default_factory=dict)  # battery: socket, as far as known
     asked: Counter[str] = field(default_factory=Counter)  # how often each step was already given out
     reset: frozenset[str] = frozenset()  # breakers already reset in this case
+    retired: frozenset[int] = frozenset()  # out of service: nobody works there but the technician
 
 
 CONDITIONS: dict[str, Callable[[Step, Facts], bool]] = {
@@ -36,7 +37,7 @@ CONDITIONS: dict[str, Callable[[Step, Facts], bool]] = {
 
 
 def _socket(arg: str, f: Facts) -> bool:
-    return arg.isdecimal() and 1 <= int(arg) <= f.station.sockets
+    return arg.isdecimal() and 1 <= int(arg) <= f.station.sockets and int(arg) not in f.retired
 
 
 def _breaker(arg: str, f: Facts) -> bool:

@@ -126,14 +126,16 @@ class Drivers:
         accepted = 0
         for new in entries:
             old = self.known.get(new.id)
-            if old and new.ts <= old.ts or not old and len(self.known) >= limit:
+            if old and new.ts < old.ts or not old and len(self.known) >= limit:
                 continue
             accepted += 1
             if old:
                 new.decision, new.served, new.counted = old.decision, old.served, old.counted
                 if new.counted and new.eta_min > 2 and new.range_km > EMPTY_KM:  # a new trip
                     new.counted, new.decision = False, None
-            self.urgent = self.urgent or old is None or old.heading != new.heading or old.needs != new.needs
+            # Half a kilometre between two reports is no driving: somebody corrected his range on the page.
+            self.urgent = (self.urgent or old is None or old.heading != new.heading or old.needs != new.needs
+                           or abs(old.range_km - new.range_km) >= 0.5)
             self.known[new.id] = new
         return accepted
 

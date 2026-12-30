@@ -7,6 +7,7 @@ when a room is paused or its feed stops, its cases stand still.
 
 import asyncio
 import logging
+import re
 import statistics
 import time
 from collections import Counter, deque
@@ -15,16 +16,37 @@ from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 from theek import drivers as dispatcher
-from theek.brain import choose, hear, learn, learn_partner, line, proof, proven, read, see, start, top, transition
+from theek.brain import (
+    Belief,
+    Place,
+    Prior,
+    Reliability,
+    affected,
+    choose,
+    first_prior,
+    hear,
+    learn,
+    learn_partner,
+    line,
+    proof,
+    proven,
+    read,
+    see,
+    start,
+    suspects,
+    top,
+    transition,
+)
 from theek.permit import HOT_C, Facts, refusal
 from theek.store import Store
 from theek.texts import PART_HI, Refused, trace
-from theek.types import Claim, History, Line, Proof, Reading, Report, Station, Status, Step
+from theek.types import Choice, Claim, History, Line, Proof, Reading, Report, Station, Status, Step
 from theek.words import catalogue, say
 
 log = logging.getLogger("theek")
 
 IN_A_ROW = 3
+KEEP_REPORTS = 60  # per battery since the last step, for the proof
 IDLE_S, IDLE_LARGE_S, LARGE = 600, 900, 24  # way (b) of opening a case; the longer time above 24 sockets
 ALARM_S = 120  # a danger that was heard and not answered by a tap is one
 LOOK_S = 15  # a quiet station is looked at this often
@@ -43,8 +65,8 @@ PER_SOCKET = 10  # known batteries per socket, a limit on memory
 MAX_DRIVERS = 2000
 KEEP_CLOSED = 20
 
-CURES = {"REPLUG": "PLUG_LOOSE", "POWER_CYCLE": "CHARGER_STUCK", "COOL": "CHARGER_HOT", "SET_ASIDE": "BATTERY_LOCKED"}
 BAD = (Status.NONE, Status.WEAK)
+SPEAKS = (Status.CHARGING, *BAD)  # full and silent say nothing about a socket
 OPEN = ("working", "waiting_power", "waiting_technician", "verifying", "human")
 
 
@@ -58,6 +80,7 @@ class Battery:
     bad: int = 0  # none or weak reports in a row
     was: bool = False  # it charged here before
     top_a: float = 0.0
+    last: tuple[Reading, ...] = ()  # the last three at this station
 
 
 @dataclass(slots=True)
@@ -75,6 +98,11 @@ class Open:
     before: frozenset[str] = frozenset()  # batteries that charged when he was asked
     heard: str = ""  # the words that sounded like danger, if this question is about them
 
+    @property
+    def slow(self) -> float:
+        """A charger needs ten minutes to cool down. In that time a silent partner is no missing reaction."""
+        return COOL_S if self.step.action == "COOL" else 0
+
 
 @dataclass(slots=True)
 class Case:
@@ -82,16 +110,16 @@ class Case:
     station: str
     opened: float
     opened_by: str
-    belief: Any
+    belief: Belief
     state: str = "working"
-    since: float = 0.0  # last step that may have changed the shop
-    # A place is a socket (above 0) or a socket nobody has named yet (below 0). The case closes when each is proven.
-    places: set[int] = field(default_factory=set)
-    where: dict[str, int] = field(default_factory=dict)  # battery: place
-    started: set[str] = field(default_factory=set)  # their current was seen to start, so they can prove a place
-    target: int = 1  # this many must draw at once before a place without a name counts as proven
-    fresh: dict[str, deque[Reading]] = field(default_factory=dict)  # last three readings since the last step
-    told: dict[str, float] = field(default_factory=dict)  # newest report the belief has already used
+    since: float = float("-inf")  # last step that may have changed the shop
+    fault: bool = False  # batteries showed it: one stopped, or a socket stayed idle
+    stopped: set[str] = field(default_factory=set)  # batteries whose stop is in the trace
+    idle: int = 0  # the same for idle sockets
+    out: set[int] = field(default_factory=set)  # taken out of service in this case, so to be proven too
+    fresh: dict[str, deque[Reading]] = field(default_factory=dict)  # what each battery showed since the last step
+    told: dict[str, tuple[float, Status]] = field(default_factory=dict)  # newest reading the belief has used
+    lines: deque[tuple[float, Line]] = field(default_factory=deque)  # since the last step, see _best
     history: History = field(default_factory=History)
     asked: Counter[str] = field(default_factory=Counter)
     reset: set[str] = field(default_factory=set)
@@ -106,9 +134,9 @@ class Case:
     refusals: str = ""
     wake: bool = True
     think_at: float = 0.0
-    compared: tuple | None = None  # which stations were dark when the neighbours were last compared
-    thought: tuple = ()  # the same at the last decision
-    causes: list[str] = field(default_factory=list)  # what a step cured
+    compared: int | None = None  # dark neighbours in the last comparison; None: not compared yet
+    thought: tuple = ()  # which stations were dark at the last decision
+    cause: str = ""  # the likeliest one when the case was proven
     answers: list[tuple[Step, str]] = field(default_factory=list)
     fixed_at: float | None = None
     technician: dict[str, Any] | None = None
@@ -134,7 +162,7 @@ class Site:
     aside: set[str] = field(default_factory=set)
     hot: str | None = None  # a battery that has just become hot
     held: int = 0
-    reliability: Any = None
+    reliability: Reliability = Reliability()
     right: int = 0
     judged: int = 0
 
@@ -171,7 +199,7 @@ class Engine:
         self.cases_made = self.steps_made = self.odd = 0
         self.dropped: Counter[str] = Counter()
         self.rate, self.rate_at = RATE_A, float("-inf")
-        self.prior: Any = None
+        self.prior: Prior = first_prior()
         self.mix: Counter[str] = Counter()
         self.drivers = dispatcher.Drivers()
         self.catalogue = catalogue()
@@ -233,12 +261,13 @@ class Engine:
         if old != r.station:
             b.good = b.bad = 0
             b.was = was_hot = False
-            before = None
+            before, b.last = None, ()
             if old is not None:
                 self._left(self.sites[old], r.battery)
             if site:
                 site.batteries.add(r.battery)
         status = reading.status
+        b.last = (*b.last[1 - IN_A_ROW:], reading)
         if status is Status.CHARGING:
             b.good, b.bad, b.was = b.good + 1, 0, True
             if r.source == "sim" and r.soc <= 0.8 and r.current_a and r.current_a > b.top_a:
@@ -253,24 +282,20 @@ class Engine:
             site.hot, site.event = r.battery, True
         if status is not before or b.bad == IN_A_ROW:
             site.event = True
-        if status is Status.CHARGING:
-            site.aside.discard(r.battery)  # it charges after all
-        case = site.case
-        if case is None:
-            return
-        if status is Status.CHARGING and before in BAD:
-            case.started.add(r.battery)
-        if r.ts > case.since or r.source != "sim":
-            case.fresh.setdefault(r.battery, deque(maxlen=IN_A_ROW)).append(reading)
+        if status is Status.CHARGING and r.battery in site.aside:
+            self._not_aside(site, r.battery)  # it charges after all
+        if site.case and status in SPEAKS and (r.ts > site.case.since or r.source != "sim"):
+            site.case.fresh.setdefault(r.battery, deque(maxlen=KEEP_REPORTS)).append(reading)
 
     def _left(self, site: Site, battery: str) -> None:
         site.batteries.discard(battery)
-        site.aside.discard(battery)
+        self._not_aside(site, battery)
         site.event = True
+
+    def _not_aside(self, site: Site, battery: str) -> None:
+        site.aside.discard(battery)
         if site.case:
-            for known in (site.case.where, site.case.fresh, site.case.told):
-                known.pop(battery, None)
-            site.case.started.discard(battery)
+            site.case.belief = replace(site.case.belief, aside=site.case.belief.aside - {battery})
 
     def _learn_rate(self, amps: list[float]) -> None:
         """The full rate is not in the asset register: take the middle of what batteries below 0.8 have shown."""
@@ -342,16 +367,18 @@ class Engine:
         return b.reading if age <= 0 else read(b.report, b.report.ts + age, self.rate)
 
     def _look(self, site: Site, unseen: float) -> None:
-        readings = {b: self.now(b) for b in site.batteries if b not in site.aside}
-        in_service = replace(site.station, sockets=site.station.sockets - len(site.retired))
-        site.line = replace(line(in_service, list(readings.values())), held=site.held)
+        readings = {b: self.now(b) for b in site.batteries}
+        used = [(b, r) for b, r in readings.items() if b not in site.aside]
+        whole = line(site.station, [
+            x for b, r in used for x in ((r,) if r.status is Status.SILENT else self.batteries[b].last)])
+        site.line = self._in_service(site, whole)
         gap = site.line.shortfall
         known = site.short_since[:gap] if unseen <= BLIND_S else []
         site.short_since = known + [self.clock] * (gap - len(known))
         patience = IDLE_LARGE_S if site.station.sockets > LARGE else IDLE_S
         idle = sum(self.clock - since >= patience for since in site.short_since)
         stopped = {
-            b for b, r in readings.items()
+            b for b, r in used
             if r.status in BAD and self.batteries[b].was and self.batteries[b].bad >= IN_A_ROW
         }
         if site.hot:
@@ -362,13 +389,40 @@ class Engine:
             if not stopped and not idle:
                 return
             case = self.open(site, "batteries")
-        self._work(site, case, readings, stopped, idle)
+        best = self._best(case, whole, patience)
+        self._work(site, case, readings, stopped, idle, best)
 
-    def _work(self, site: Site, case: Case, readings: dict[str, Reading], stopped: set[str], idle: int) -> None:
+    def _in_service(self, site: Site, whole: Line) -> Line:
+        smaller = replace(whole, sockets=whole.sockets - len(site.retired), held=site.held)
+        return replace(smaller, working=smaller.sockets - smaller.shortfall)
+
+    def _best(self, case: Case, now: Line, patience: float) -> Line:
+        """The line with the smallest shortfall since the last step, not older than way (b) waits.
+
+        Drivers always leave some socket free for a moment, and that is no fault. Only lines that can still be the
+        best are kept: a new one replaces every older one that is not better.
+        """
+        while case.lines and case.lines[-1][1].shortfall >= now.shortfall:
+            case.lines.pop()
+        case.lines.append((self.clock, now))
+        while case.lines[0][0] < self.clock - patience:
+            case.lines.popleft()
+        return case.lines[0][1]
+
+    def _work(
+        self, site: Site, case: Case, readings: dict[str, Reading], stopped: set[str], idle: int, best: Line
+    ) -> None:
         if case.state == "watching" and (stopped or idle):
-            self._reopen(site, case, "reopened")
-        if case.state == "hazard" or case.alarm:  # only a person goes on from here, but what stops is not forgotten
-            self._new_places(site, case, readings, stopped, 0)
+            self._reopen(case)
+            self._trace(case, "reopened", "reopened")
+        stands = case.state == "hazard" or case.alarm  # only a person goes on from here, but nothing is forgotten
+        out = case.step
+        if not stands and out and out.done is None and out.waits_for == "current" and self._came(site, case, out):
+            self._done(site, case, out, False)  # current is back before he told us
+        if case.state != "watching":
+            self._believe(site, case, readings, stopped)
+            self._saw(case, stopped, 0 if stands else idle)
+        if stands:
             site.short_since.clear()  # he was told to touch nothing, so no socket is idle by a fault
             if case.alarm and self.clock - case.alarm.asked >= ALARM_S:
                 self._hazard(site, "decided", "no_answer")
@@ -377,45 +431,36 @@ class Engine:
             if self.clock - case.watch_from >= WATCH_S:
                 self._close(site, case)
             return
-        out = case.step
-        if out and out.done is None and out.waits_for == "current" and self._came(site, case, out):
-            self._done(site, case, out, False)  # current is back before he told us
         if out and out.done is not None:
             if not self._settled(site, case, out, readings):
                 return
             self._outcome(site, case, out)
-        self._new_places(site, case, readings, stopped, idle)
         self._judge_fixed(site, case, readings)
-        if self._proven(site, case, readings, stopped):
+        if self._proven(site, case, stopped, best):
             self._watch(site, case)
             return
-        if case.state == "human" or (case.technician and case.technician["state"] == "arrived"):
-            return
-        if case.technician and case.technician["state"] == "done" and not self._after_technician(case, readings):
+        visit = case.technician and case.technician["state"]
+        if case.state == "human" or visit == "arrived" and case.history.dispatched:
+            return  # while a person works on it, nobody else gets instructions
+        if visit == "done" and not self._after_technician(case, readings):
             return
         if case.step:
             self._waiting(site, case)
             return
-        if case.places and not self._unmet(case, readings):
-            case.state = "verifying"  # it looks good: only the count is missing
-            return
         darkness = (site.dark, *(s.dark for s in self._near(site)))
         if case.wake or self.clock >= case.think_at or case.thought != darkness:
-            self._decide(site, case, readings, stopped, darkness)
+            self._decide(site, case, best, darkness)
 
     # Opening, proving, closing ---------------------------------------------------------------------------------
 
     def open(self, site: Site, by: str) -> Case:
         self.cases_made += 1
-        case = Case(
-            f"{self.room}-{self.cases_made}", site.station.id, self.clock or time.time(), by,
-            start(site.station, self.prior), since=float("-inf"),
-        )
-        case.target = max(1, site.line.drawing)
-        for b in site.batteries:  # what was measured before the case opened still counts as a start or a proof
-            known = self.batteries[b]
-            if known.good:
-                case.fresh[b] = deque([known.reading] * min(known.good, IN_A_ROW), maxlen=IN_A_ROW)
+        docks = self._docks(site)
+        belief = replace(start(site.station, self.prior), aside=frozenset(site.aside), places=docks, old_places=docks)
+        case = Case(f"{self.room}-{self.cases_made}", site.station.id, self.clock or time.time(), by, belief)
+        if by != "partner":  # if he saw something, only current from now on can say otherwise
+            for b in site.batteries:
+                case.fresh[b] = deque((x for x in self.batteries[b].last if x.status in SPEAKS), maxlen=KEEP_REPORTS)
         site.case = self.by_id[case.id] = case
         self.cases.append(case)
         closed = [c for c in self.cases if c.state == "closed"]
@@ -423,79 +468,79 @@ class Engine:
             self.cases.remove(closed[0])
             del self.by_id[closed[0].id]
         if by == "partner":
-            case.fresh.clear()  # he saw something: only current from now on can say otherwise
             self._trace(case, "heard", "opened_partner")
         return case
 
-    def _unmet(self, case: Case, readings: dict[str, Reading]) -> int:
-        """Places where no battery with a measured start is drawing right now."""
-        drawing = {
-            place for b, place in case.where.items()
-            if b in case.started and b in readings and readings[b].status is Status.CHARGING
-        }
-        return len(case.places - drawing)
+    def _docks(self, site: Site) -> dict[str, Place]:
+        """A laptop or phone is a socket itself: its number is the socket, and nobody can carry it to another one."""
+        ends = {b: re.search(r"\d+$", b) for b in site.batteries if self.batteries[b].report.source != "sim"}
+        numbers = {b: int(m[0]) for b, m in ends.items() if m}
+        return {b: Place(n, "measured") for b, n in numbers.items() if 1 <= n <= site.station.sockets}
 
-    def _new_places(
-        self, site: Site, case: Case, readings: dict[str, Reading], stopped: set[str], idle: int
-    ) -> None:
-        sockets, drawing = site.station.sockets, site.line.drawing
-        again = stopped & case.started  # current had come back and is gone once more
-        new = stopped - case.where.keys()
-        if new or again:
-            case.started -= again
-            case.target = max(case.target, min(sockets, drawing + len(stopped)))
-            for b in sorted(new):
-                self._place_unnamed(case, b)
+    def _believe(self, site: Site, case: Case, readings: dict[str, Reading], stopped: set[str]) -> None:
+        """Every reading is given to the belief once. Silence is news too, and it is as of now."""
+        new = []
+        for b, r in readings.items():
+            before, key = case.told.get(b, (float("-inf"), None)), (r.ts, r.status)
+            if key != before:
+                case.told[b] = key
+                new += [replace(r, ts=self.clock)] if r.status is Status.SILENT else [
+                    x for x in self.batteries[b].last if x.ts > before[0]]
+        near = [] if case.compared is None else self._near(site)
+        dark = sum(s.dark for s in near)
+        if new or dark != (case.compared or 0):
+            case.belief = see(case.belief, new, stopped, [s.line for s in near])
+        if near and dark != case.compared:
+            case.compared = dark
+            self._trace(case, "saw", "neighbours", dark=dark, n=len(near))
+
+    def _saw(self, case: Case, stopped: set[str], idle: int) -> None:
+        """What the batteries showed goes into the trace, and the agent thinks again."""
+        new = stopped - case.stopped
+        if new:
             key = "more_stopped" if case.trace else "opened_stopped"
-            self._trace(case, "saw", key, n=len(new), batteries=_short(new | again))
-            case.wake = True
-        more = idle - self._unmet(case, readings)
-        if more > 0:  # idle sockets that no battery points to
-            case.target = max(case.target, min(sockets, drawing + idle))
-            for _ in range(more):
-                self._place_unnamed(case, None)
+            self._trace(case, "saw", key, n=len(new), batteries=_short(new))
+        if idle > case.idle:
             self._trace(case, "saw", "opened_idle", n=idle)
-            case.wake = True
+        if new or idle > case.idle:
+            case.fault = case.wake = True
+        case.stopped, case.idle = set(stopped), idle
 
-    def _place_unnamed(self, case: Case, battery: str | None) -> None:
-        place = min([0, *case.places]) - 1
-        case.places.add(place)
-        if battery:
-            case.where[battery] = place
-
-    def _proven(self, site: Site, case: Case, readings: dict[str, Reading], stopped: set[str]) -> bool:
+    def _proven(self, site: Site, case: Case, stopped: set[str], best: Line) -> bool:
         """The closing rule. Its only inputs are readings; no word reaches it."""
-        testers = {b: place for b, place in case.where.items() if b in case.started}
-        speaks = {b for b, r in readings.items() if r.status is not Status.SILENT}
-        fresh = {b: list(rows) for b, rows in case.fresh.items() if b in speaks}
-        # Counting needs no map: when every socket draws at once, every socket works.
-        drew = sum(len(r) == IN_A_ROW and all(x.status is Status.CHARGING for x in r) for r in fresh.values())
-        rows = proof(sorted(case.places, reverse=True), fresh, testers) if case.places else []
-        case.proof = [
-            replace(p, ok=p.ok or drew >= (site.station.sockets if p.socket > 0 else case.target)) for p in rows
-        ]
-        named = proven(case.proof) if case.places else drew >= site.line.drawing
-        # A socket out of service makes the station smaller, but it does not make this rule easier.
-        whole = replace(site.line, sockets=site.station.sockets)
-        return bool(named) and drew > 0 and not stopped and whole.shortfall == 0
+        if case.fault or case.out:  # a socket out of service makes the station smaller, but not this rule easier
+            readings = [r for rows in case.fresh.values() for r in rows]
+            sockets, docks = {*affected(case.belief), *case.out}, self._docks(site)
+            if docks.keys() == site.batteries:  # a table of real devices has no other sockets
+                sockets &= {p.socket for p in docks.values()}
+            case.proof = proof(sockets, readings, case.belief.places, site.station.sockets)
+            # Whatever the sockets have shown: one that stopped and still stands in a socket keeps the case open.
+            return proven(case.proof, best, {*suspects(case.belief), *stopped & case.belief.places.keys()})
+        # Somebody called, but no battery ever stopped: every one that draws must show it from now on.
+        drew = sum(len(r) >= IN_A_ROW and all(x.status is Status.CHARGING for x in [*r][-IN_A_ROW:])
+                   for r in case.fresh.values())
+        return site.line.shortfall == 0 and drew >= site.line.drawing > 0
 
     def _watch(self, site: Site, case: Case) -> None:
         """The only way into `watching`. Called from one line, behind `_proven`."""
         case.state, case.watch_from, case.step, case.fixed_at = "watching", self.clock, None, None
         site.retired.clear()  # each of them has just been proven
-        cause = "+".join(sorted(set(case.causes))) or next(
-            (c for c, _ in top(case.belief, 3) if c not in ("NONE", "UNKNOWN")), "UNKNOWN")
-        self.prior = learn(self.prior, cause)
-        for part in cause.split("+"):
-            self.mix[part.partition(":")[0]] += 1
+        for b in site.batteries:
+            if self.batteries[b].bad >= IN_A_ROW:
+                self.batteries[b].was = False  # every socket works, so this one only waits
+        case.cause = top(case.belief, 1)[0][0]
+        if case.fault:
+            self.prior = learn(self.prior, case.cause)
+            for part in case.cause.split("+"):
+                self.mix[part.partition(":")[0]] += 1
         for step, value in case.answers:
             if step.action == "LOOK_BREAKER" and step.args[0] in case.reset:
                 name = "MAIN_TRIP" if step.args[0] == "main" else f"ROW_TRIP:{step.args[0]}"
-                self._judge(site, (value == "yes") == (name in case.causes))
+                self._judge(site, (value == "yes") == (name in case.cause.split("+")))
         case.answers.clear()
         if case.technician and case.technician["state"] == "sent":
-            case.technician["state"] = "cancelled"
-            self._trace(case, "sent", "cancelled")
+            self._cancel(case)
+        case.belief = transition(case.belief, Step("CLOSE"))
         self._trace(case, "closed", "proven")
 
     def _close(self, site: Site, case: Case) -> None:
@@ -504,74 +549,66 @@ class Engine:
         site.case = None
         self._trace(case, "closed", "closed")
 
-    def _reopen(self, site: Site, case: Case, key: str) -> None:
-        case.state, case.belief, case.since = "working", start(site.station, self.prior), self.clock
-        for known in (case.places, case.where, case.started, case.fresh, case.told, case.causes, case.asked):
+    def _reopen(self, case: Case) -> None:
+        """The same case: the belief keeps its causes, and the cure that did not last counts against the simple one."""
+        case.state, case.belief, case.since = "working", transition(case.belief, Step("REOPEN")), self.clock
+        for known in (case.stopped, case.out, case.fresh, case.told, case.lines, case.asked):
             known.clear()
-        # A breaker is reset once per case, however often the case opens again. The rest starts afresh.
+        # A breaker is reset once per case, however often the case opens again. Everything else may be asked again.
         case.history = History(steps=[s for s in case.history.steps if s.action == "RESET"])
-        case.smell_clear, case.technician, case.target = False, None, max(1, site.line.drawing)
+        case.fault, case.idle, case.smell_clear, case.technician = False, 0, False, None
         case.compared, case.decision, case.wake = None, "", True
-        self._trace(case, "reopened", key)
 
     # One step --------------------------------------------------------------------------------------------------
 
     def _watched(self, site: Site, case: Case, step: Step) -> set[str]:
         """The batteries whose current shows the result of this step."""
+        if step.action == "SET_ASIDE":
+            return set()
         if step.action == "MOVE":
             return {step.args[0]}
-        known = case.where.items()
-        if step.action in ("REPLUG", "POWER_CYCLE", "COOL"):
-            there = {b for b, place in known if place == int(step.args[0])}
-            if there:
-                return there
-        return {b for b, _ in known} or {b for b in site.batteries if self.batteries[b].reading.status in BAD}
+        places = case.belief.places
+        there = step.action != "RESET" and {b for b, p in places.items() if p.socket == int(step.args[0])}
+        return there or set(places) or {b for b in site.batteries if self.batteries[b].reading.status in BAD}
 
     def _touched(self, site: Site, case: Case, step: Step) -> set[str]:
         """The batteries whose proof starts again with this step."""
+        where = {b: p.socket for b, p in case.belief.places.items()}
+        if step.action == "MOVE":
+            return {step.args[0], *(b for b, socket in where.items() if socket == int(step.args[1]))}
         if step.action != "RESET":
             return self._watched(site, case, step)
         rows = site.station.rows if step.args[0] == "main" else [site.station.rows[int(step.args[0]) - 1]]
-        behind = {socket for row in rows for socket in row}
-        return {b for b in case.fresh if case.where.get(b, 0) <= 0 or case.where[b] in behind}  # or we cannot tell
+        behind = {None, *(socket for row in rows for socket in row)}  # None: we cannot tell
+        return {b for b in case.fresh if where.get(b) in behind}
 
     def _came(self, site: Site, case: Case, out: Open) -> set[str]:
         """Batteries of this step that draw now and did not when he was asked."""
-        watched = self._watched(site, case, out.step) & self.batteries.keys()
-        return {b for b in watched if self.batteries[b].good and b in site.batteries} - out.before
+        watched = self._watched(site, case, out.step) & site.batteries
+        return {b for b in watched if self.batteries[b].good > 1} - out.before  # one report may be wrong
 
     def _settled(self, site: Site, case: Case, out: Open, readings: dict[str, Reading]) -> bool:
-        """Three reports without current are a failure; the first one with current is a result."""
-        if out.step.action == "SET_ASIDE":
-            return True
-        cooling = out.step.action == "COOL" and self.clock < out.done + COOL_S
+        """Three reports from every battery that can show it are a result, whatever they say."""
+        cooling = self.clock < out.done + out.slow
         waiting = False
         for b in self._watched(site, case, out.step):
-            if b not in readings or readings[b].status is Status.SILENT:
-                continue
-            rows = case.fresh.get(b, ())
-            if not rows or rows[-1].status is not Status.CHARGING and (cooling or len(rows) < IN_A_ROW):
-                waiting = True
-        limit = COOL_S + SILENT_S if out.step.action == "COOL" else SILENT_S
-        return not waiting or self.clock >= out.done + limit
+            if b in readings and readings[b].status in SPEAKS:
+                rows = case.fresh.get(b, ())
+                waiting |= len(rows) < IN_A_ROW or cooling and self.batteries[b].good < IN_A_ROW
+        return not waiting or self.clock >= out.done + out.slow + SILENT_S
 
     def _outcome(self, site: Site, case: Case, out: Open) -> None:
         step, case.step = out.step, None
         case.wake = True
         case.history.steps.append(step)
-        case.belief = transition(case.belief, step)
         if step.action == "SET_ASIDE":
-            site.aside.add(step.args[0])
-            case.where.pop(step.args[0], None)
-            case.causes.append(f"BATTERY_LOCKED:{step.args[0]}")
             self._trace(case, "measured", "aside", battery=_short(step.args))
             return
+        if step.action == "MOVE" and step.args[0] in out.before and self.batteries[step.args[0]].good:
+            self._trace(case, "measured", "as_before", battery=_short(step.args[:1]))
+            return  # neither a failed step nor a wrong word: this battery cannot show where it stands
         came = self._came(site, case, out)
         if came:
-            if step.action == "RESET":
-                case.causes.append("MAIN_TRIP" if step.args[0] == "main" else f"ROW_TRIP:{step.args[0]}")
-            elif step.action in CURES:
-                case.causes.append(f"{CURES[step.action]}:{step.args[0]}")
             self._trace(case, "measured", "moved", step=str(step), batteries=_short(came))
         else:
             case.history.failed.append(step)
@@ -585,7 +622,7 @@ class Engine:
         if why:  # the area went dark while the question was open
             case.step, case.wake = None, True
             self._trace(case, "refused", "withdrawn", steps=f"{out.step} ({why})")
-        elif self.clock - out.quiet >= ASK_S:
+        elif self.clock - out.quiet >= ASK_S + out.slow:
             if out.again:
                 self._human(case, "no_reaction")
             else:
@@ -593,53 +630,38 @@ class Engine:
                 self._ask_again(case, out)
                 self._trace(case, "asked", "asked_again", say=_both(out.step))
 
-    def _decide(self, site: Site, case: Case, readings: dict[str, Reading], stopped: set[str], darkness: tuple) -> None:
+    def _decide(self, site: Site, case: Case, best: Line, darkness: tuple) -> None:
         case.wake, case.think_at, case.thought = False, self.clock + AGAIN_S, darkness
-        self._believe(case, readings, stopped, None)
-        for _ in range(4):  # a comparison and a dispatch may come before the next question
-            choice = choose(case.belief, site.line, case.history, self.catalogue, None)
-            step = self._allowed(site, case, choice, darkness)
-            action = step.action if step else "HUMAN"
+        for _ in range(6):  # a comparison and a dispatch may come before the next question
+            choice = self._choose(site, case, self._in_service(site, best))
+            step = choice.step
             if str(step) != case.decision:
-                case.decision = str(step)
-                case.options = tuple(replace(o, chosen=o.step == step) for o in choice.options)
+                case.decision, case.options = str(step), choice.options
                 self._row(case, "decided", (choice.why_en, choice.why_hi), options=case.options)
-                if action not in ("DISPATCH", "HUMAN") and self.catalogue[action]["who"] == "agent":
-                    case.asked[action] += 1
-            if action == "NEIGHBOURS":
-                case.compared = darkness
-                near = self._near(site)
-                self._trace(case, "saw", "neighbours", dark=sum(s.dark for s in near), n=len(near))
-                case.history.steps.append(step)
-                self._believe(case, {}, set(), [s.line for s in near])
-            elif action == "DISPATCH":
-                if self._called(case):
-                    case.state = "waiting_technician"
-                    return
-                self._dispatch(case, step)
-            elif action == "WAIT_POWER":
-                case.state = "waiting_power"
-                return
-            elif action == "VERIFY":
-                case.state = "verifying"
-                return
-            elif action == "CANCEL_DISPATCH":
-                case.technician["state"] = "cancelled"
-                self._trace(case, "sent", "cancelled")
-                return
-            elif action == "HUMAN":
+                if self.catalogue[step.action]["who"] == "agent":
+                    case.asked[step.action] += 1
+            if step.action == "HUMAN":
                 break
-            else:
+            if self.catalogue[step.action]["who"] == "partner":
                 self._ask(site, case, step)
                 return
+            case.history.steps.append(step)
+            if step.action == "NEIGHBOURS":
+                near = self._near(site)
+                case.compared = sum(s.dark for s in near)
+                self._trace(case, "saw", "neighbours", dark=case.compared, n=len(near))
+                case.belief = see(case.belief, (), (), [s.line for s in near])
+            elif step.action == "DISPATCH":
+                self._dispatch(case, step)
+            elif step.action == "CANCEL_DISPATCH":
+                self._cancel(case)
+            else:
+                case.belief = transition(case.belief, step)
+                comes = case.technician and case.technician["state"] in ("sent", "arrived")
+                waits = "waiting_technician" if comes else "verifying"
+                case.state = "waiting_power" if step.action == "WAIT_POWER" else waits
+                return
         self._human(case, "human")
-
-    def _believe(self, case: Case, readings: dict[str, Reading], stopped: set[str], near: list[Line] | None) -> None:
-        """Every reading and every comparison is given to the belief once, never twice."""
-        sent = {b: self.batteries[b].own_ts for b, r in readings.items() if r.status is not Status.SILENT}
-        new = [readings[b] for b, ts in sent.items() if ts > case.told.get(b, float("-inf"))]
-        case.told.update(sent)
-        case.belief = see(case.belief, new, stopped, near)
 
     def _facts(self, site: Site, case: Case) -> Facts:
         near = self._near(site)
@@ -647,32 +669,28 @@ class Engine:
             station=site.station, hazard=case.state == "hazard", smell_clear=case.smell_clear,
             hot_battery=any((self.batteries[b].report.temp_c or 0) >= HOT_C for b in site.batteries),
             area_dark=any(s.dark for s in near) and all(s.dark or not s.line.wanting for s in near),
-            batteries=frozenset(site.batteries - site.aside), where=case.where, asked=case.asked,
-            reset=frozenset(case.reset),
+            batteries=frozenset(site.batteries - site.aside), asked=case.asked, reset=frozenset(case.reset),
+            where={b: p.socket for b, p in case.belief.places.items() if p.socket}, retired=frozenset(site.retired),
         )
 
-    def _allowed(self, site: Site, case: Case, choice: Any, darkness: tuple) -> Step | None:
-        """The brain's step if the gate lets it through, else the cheapest other option that passes."""
-        others = sorted(choice.options, key=lambda o: o.cost_min)
-        refused = []
+    def _choose(self, site: Site, case: Case, now: Line) -> Choice:
+        """What the brain wants, if the gate lets it through. If not, the brain hears so and chooses again."""
+        refused: dict[Step, str] = {}
         facts = self._facts(site, case)
-        for step in dict.fromkeys([choice.step, *(o.step for o in others)]):
-            waits = step.action == "DISPATCH" and self._called(case)  # he is already on the way
-            why = None if waits else refusal(step, self.catalogue, facts)
-            if step.action == "NEIGHBOURS" and case.compared == darkness:
-                why = "nothing new there"
-            if step.action == "CANCEL_DISPATCH" and not (case.technician and case.technician["state"] == "sent"):
-                why = "nobody is on the way"
+        for _ in range(4):
+            history = replace(case.history, refused=[*case.history.refused, *refused])
+            choice = choose(case.belief, now, history, self.catalogue)
+            why = refusal(choice.step, self.catalogue, facts)
             if why is None:
                 break
-            refused.append(f"{step} ({why})")
+            refused[choice.step] = why
         else:
-            step = None
-        said = ", ".join(refused)
+            choice = replace(choice, step=Step("HUMAN"))
+        said = ", ".join(f"{step} ({why})" for step, why in refused.items())
         if refused and said != case.refusals:
             self._trace(case, "refused", "refused", steps=said)
         case.refusals = said
-        return step
+        return choice
 
     def _ask(self, site: Site, case: Case, step: Step) -> None:
         if self.catalogue[step.action]["who"] != "partner":
@@ -691,16 +709,16 @@ class Engine:
         if out.step.action == "SMELL_HEAT":
             case.smell_asked.add(out.id)
 
-    def _called(self, case: Case) -> bool:
-        return case.technician is not None and case.technician["state"] in ("sent", "arrived")
-
     def _dispatch(self, case: Case, step: Step) -> None:
-        case.asked["DISPATCH"] += 1
-        case.history.dispatched = True
-        case.history.steps.append(step)
-        part = step.args[0] if step.args else "unknown"
+        case.history.dispatched, case.belief = True, transition(case.belief, step)
+        part = step.args[0]
         case.technician = {"state": "sent", "part": part, "sent": self.clock}
         self._trace(case, "sent", "sent", part=(part, PART_HI.get(part, part)))
+
+    def _cancel(self, case: Case) -> None:
+        case.history.dispatched, case.belief = False, transition(case.belief, Step("CANCEL_DISPATCH"))
+        case.technician["state"] = "cancelled"
+        self._trace(case, "sent", "cancelled")
 
     def _human(self, case: Case, key: str) -> None:
         case.state, case.step = "human", None
@@ -710,19 +728,16 @@ class Engine:
         return [s for s in self.feeders.get(site.station.feeder or "", ()) if s is not site]
 
     def _after_technician(self, case: Case, readings: dict[str, Reading]) -> bool:
-        """He says done. Without current after three reports he is still needed."""
-        waiting = [
-            b for b in case.where if b in readings and readings[b].status in BAD
-            and len(case.fresh.get(b, ())) < IN_A_ROW
-        ]
-        if waiting:
+        """He says done. Without current after three reports he is still needed, and the agent goes on as well.
+
+        If no battery stands at a known place without current, only time can tell: the agent waits ten minutes.
+        """
+        low = [b for b in case.belief.places if b in readings and readings[b].status in BAD]
+        if any(len(case.fresh.get(b, ())) < IN_A_ROW for b in low) or not low and self.clock < case.since + AGAIN_S:
             return False
-        dead = [b for b in case.where if b in readings and readings[b].status in BAD]
-        if dead:
-            case.technician["state"], case.state = "arrived", "waiting_technician"
-            case.causes = [c for c in case.causes if not c.startswith("CHARGER_DEAD")]
+        if low:
+            case.technician["state"] = "arrived"
             self._trace(case, "measured", "no_change", step="DISPATCH")
-            return False
         return True
 
     def _judge(self, site: Site, right: bool) -> None:
@@ -734,7 +749,7 @@ class Engine:
     def _judge_fixed(self, site: Site, case: Case, readings: dict[str, Reading]) -> None:
         if case.fixed_at is None:
             return
-        placed = [readings[b] for b in case.where if b in readings and readings[b].status != Status.SILENT]
+        placed = [readings[b] for b in case.belief.places if b in readings and readings[b].status in SPEAKS]
         if placed and all(r.ts >= case.fixed_at + 60 for r in placed):
             right = all(r.status is Status.CHARGING for r in placed)
             self._judge(site, right)
@@ -800,7 +815,7 @@ class Engine:
             return ("all_well" if fine else "no_current") if kind == "fixed" else "noted"
         live = out is not None and case.step is out and out.done is None
         if live:
-            out.quiet, out.again = self.clock, False  # he reacts: the five minutes start again
+            out.quiet = self.clock  # he reacts: the five minutes start again, but a step is repeated only once
         if kind == "answer" and live and out.waits_for == "current" and claim.value == "yes":
             kind = "done"
         if kind == "unknown" or (kind in ("answer", "where") and not live):
@@ -808,6 +823,7 @@ class Engine:
         self._heard(case, claim)
         if kind == "fixed" and not (live and out.waits_for == "current"):
             case.fixed_at = self.clock
+            case.belief = hear(case.belief, claim, site.reliability)
             return "checking" if fine else "no_current"
         if not live:
             return "checking" if case.step is out and out and out.done is not None else "noted"
@@ -826,16 +842,15 @@ class Engine:
                 return None  # he spoke of another battery, or two of them end in this number
             if claim.socket is not None and not 1 <= claim.socket <= site.station.sockets:
                 return None
-            self._place(case, battery, claim.socket)
             claim = replace(claim, battery=battery)
         elif kind != "answer" or claim.value not in ("yes", "no") or out.waits_for != "word":
             return None
         case.history.steps.append(out.step)
         if out.step.action == "SMELL_HEAT":
             case.smell_clear = True
-        else:
-            case.answers.append((out.step, claim.value or ""))
-            case.belief = hear(case.belief, claim, site.reliability)
+        elif kind == "answer":
+            case.answers.append((out.step, claim.value))
+        case.belief = hear(case.belief, claim, site.reliability, out.step)
         self._finish(case)
         return "noted"
 
@@ -849,42 +864,27 @@ class Engine:
     def _finish(self, case: Case) -> None:
         case.step, case.wake = None, True
 
-    def _place(self, case: Case, battery: str, socket: int | None) -> None:
-        """He tapped where this battery is: its place now has a name, or it only stands on the shelf."""
-        old = case.where.pop(battery, None)
-        if socket is None:
-            self.batteries[battery].was = False  # it only waits; its old socket still has to be proven
-            return
-        for other in [b for b, p in case.where.items() if p == socket]:
-            del case.where[other]
-        if old is not None and old < 0:
-            case.places.discard(old)
-        case.places.add(socket)
-        case.where[battery] = socket
-
     def _done(self, site: Site, case: Case, out: Open, fixed: bool) -> None:
-        """He says he did it. Now three reports decide."""
+        """He says he did it. The belief keeps both stories, done and not done; now three reports decide."""
         step = out.step
         out.done, out.fixed = self.clock, fixed
         case.since = self.clock
+        case.lines.clear()
         for b in self._touched(site, case, step):
             case.fresh.pop(b, None)
+        case.belief = transition(case.belief, step)
         if step.action == "RESET":
             case.reset.add(step.args[0])
-        if step.action == "MOVE":
-            battery, socket = step.args[0], int(step.args[1])
-            for other in [b for b, p in case.where.items() if p == socket]:
-                del case.where[other]
-                self.batteries[other].was = False  # taken out on our own request: not a fault
-            case.where[battery] = socket
-            # A battery that charged all along proves nothing about its new place: perhaps he never moved it.
-            if battery in out.before:
-                case.started.discard(battery)
+        if step.action == "SET_ASIDE":
+            site.aside.add(step.args[0])
 
     def _hazard(self, site: Site, kind: str = "heard", key: str = "hazard", **values: str) -> None:
         case = site.case or self.open(site, "batteries" if kind == "measured" else "partner")
         if case.state != "hazard":
+            if case.state == "watching":  # what was proven before the danger proves nothing after it
+                self._reopen(case)
             case.state, case.step, case.alarm, case.smell_clear = "hazard", None, None, False
+            case.belief = replace(case.belief, hazard=True, smell_clear=False)
             self.steps_made += 1
             case.stop_id, case.stop_at = f"{case.id}-{self.steps_made}", self.clock
             self._trace(case, kind, key, Claim("hazard") if kind == "heard" else None, **values)
@@ -896,19 +896,21 @@ class Engine:
         case = site.case or self.open(site, "partner")
         case.alarm = Open("", Step("SMELL_HEAT"), self.clock, "word", self.clock, heard=heard)
         self._ask_again(case, case.alarm)
-        case.smell_clear = False
+        case.smell_clear, case.belief = False, replace(case.belief, smell_clear=False)
         self._trace(case, "heard", "alarm", Claim("hazard"))
         self.changed = True
         self.store.commit()
 
     def _no_danger(self, case: Case) -> None:
+        question, no = case.alarm.step, Claim("answer", "no")
         case.alarm, case.smell_clear, case.wake = None, True, True
-        case.history.steps.append(Step("SMELL_HEAT"))
+        case.history.steps.append(question)
+        case.belief = hear(case.belief, no, self.sites[case.station].reliability, question)
         if case.step and case.step.step.action == "SMELL_HEAT":
             case.step = None
         elif case.step:
             self._ask_again(case, case.step)
-        self._trace(case, "heard", "heard", Claim("answer", "no"), what="no")
+        self._trace(case, "heard", "heard", no, what="no")
         self.changed = True
         self.store.commit()
 
@@ -917,7 +919,8 @@ class Engine:
         if site.case is None:
             self.open(site, "partner")
         elif site.case.state == "watching":
-            self._reopen(site, site.case, "reopened_partner")
+            self._reopen(site.case)
+            self._trace(site.case, "reopened", "reopened_partner")
         else:
             self._trace(site.case, "heard", "opened_partner")
         site.event = self.changed = True
@@ -939,7 +942,10 @@ class Engine:
             raise Refused(409, "not_now")
         case.technician["state"] = event
         case.step = None  # while he works, nobody else gets instructions
+        case.belief = transition(case.belief, Step("VERIFY"))  # from now on his hands change things, not the partner's
         self._trace(case, "heard", f"tech_{event}")
+        if event != "arrived":
+            case.history.dispatched = False  # he was here
         if event == "cannot":
             self._human(case, "human")
         elif case.state != "human":  # what a person took over stays with that person
@@ -947,10 +953,8 @@ class Engine:
         if event == "done":
             case.since, case.wake = self.clock, True
             case.fresh.clear()
-            case.history.dispatched = False
-            site.retired -= case.places  # back in service, and to be proven like the others
-            if case.technician["part"] == "charger":
-                case.causes += [f"CHARGER_DEAD:{p}" for p in case.places if p > 0]
+            case.lines.clear()
+            site.retired.clear()  # back in service, and to be proven like the others
         self.changed = True
         self.store.commit()
 
@@ -958,6 +962,7 @@ class Engine:
         site, case = self._case(case_id)
         if event == "lift_hazard" and case.state == "hazard":
             case.state, case.wake = "working", True
+            case.belief = replace(case.belief, hazard=False)
             case.asked["SMELL_HEAT"] = 0  # ask again before anybody touches anything
             case.history.steps = [s for s in case.history.steps if s.action != "SMELL_HEAT"]
             self._trace(case, "decided", "lifted")
@@ -971,10 +976,11 @@ class Engine:
             if socket in site.retired:
                 raise Refused(409, "not_now")
             site.retired.add(socket)
-            case.places.add(socket)  # it stays in the case until current is measured there
+            case.out.add(socket)  # it stays in the case until current is measured there
             self._trace(case, "decided", "retired", socket=socket)
-            if not self._called(case):
-                self._dispatch(case, Step("DISPATCH", ("charger",)))
+            if not case.history.dispatched:
+                case.history.steps.append(Step("DISPATCH", ("charger",)))
+                self._dispatch(case, case.history.steps[-1])
             if case.state != "human":
                 case.wake = True
         else:
@@ -1000,5 +1006,5 @@ class Engine:
         self.store.trace(case.id, row)
         self.store.case(self.room, {
             "id": case.id, "station": case.station, "opened": case.opened, "opened_by": case.opened_by,
-            "state": case.state, "places": sorted(case.places), "causes": case.causes, "technician": case.technician,
+            "state": case.state, "cause": case.cause, "technician": case.technician,
         })

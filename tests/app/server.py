@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 
 import httpx
 import uvicorn
-from feeder import T0
+from feeder import T0, honest
 
 from theek.api import create_app
 
@@ -79,6 +79,17 @@ class Table:
         self.feed(3)
         until(lambda: self.case is not None)
         return self
+
+    def answer_until(self, wanted):
+        """He answers every question as it is, until the open step is one that is wanted."""
+        while not wanted(self.case.step.step.action):
+            open_ = self.case.step
+            claim = honest(open_.step)
+            tap = str(claim.socket) if claim.kind == "where" else claim.value
+            assert self.person("partner", f"partner/{self.station}/answer", {"step": open_.id, "tap": tap}).status_code == 200
+            self.feed(1)
+            until(lambda old=open_: self.case.step not in (None, old))
+        return self.case.step
 
     @property
     def case(self):

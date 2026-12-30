@@ -1,10 +1,11 @@
 """What each role may see. Every view is built up from named fields; nothing is ever copied and then stripped."""
 
+from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Any
 
 from theek.brain import top
-from theek.engine import ALARM_S, ASK_S, COOL_S, VISIT_MIN, Case, Engine, Open, Site
+from theek.engine import ALARM_S, ASK_S, VISIT_MIN, Case, Engine, Open, Site
 from theek.texts import PART_HI, Refused, join, reply
 from theek.words import phrase, say
 
@@ -65,19 +66,10 @@ def step(engine: Engine, case: Case | None) -> dict[str, Any] | None:
 
 def _seconds_left(engine: Engine, out: Open) -> int:
     if out.done is None:
-        end = out.quiet + (ALARM_S if out.heard else ASK_S)
+        end = out.quiet + (ALARM_S if out.heard else ASK_S + out.slow)
     else:
-        end = out.done + MEASURE_S + (COOL_S if out.step.action == "COOL" else 0)
+        end = out.done + MEASURE_S + out.slow
     return max(0, round(end - engine.clock))
-
-
-def proof(case: Case) -> list[dict[str, Any]]:
-    """A socket that nobody has named yet is null."""
-    return [
-        {"socket": p.socket if p.socket > 0 else None, "battery": p.battery, "reports": p.reports, "needed": p.needed,
-         "ok": p.ok, "basis": p.basis}
-        for p in case.proof
-    ]
 
 
 def technician(engine: Engine, case: Case) -> dict[str, Any] | None:
@@ -93,7 +85,8 @@ def brief(case: Case) -> tuple[str, str]:
     likely = case.trace[-1]["belief"][:2] if case.trace else []
     causes = ", ".join(f"{b['cause']} {b['p']:.0%}" for b in likely)
     failed = ", ".join(map(str, case.history.failed))
-    unproven = ", ".join(str(p.socket) if p.socket > 0 else "?" for p in case.proof if not p.ok)
+    down = case.belief.hit | case.out  # not every unproven socket is broken: some have only had no battery yet
+    unproven = ", ".join(str(p.socket) for p in case.proof if not p.ok and p.socket in down)
     part = case.technician["part"]
     return (
         f"Likely: {causes}. Tried without current: {failed or 'nothing'}. No current yet at socket: {unproven or '-'}. "
@@ -108,8 +101,8 @@ def case_view(engine: Engine, case: Case) -> dict[str, Any]:
     site = engine.sites[case.station]
     return {
         "id": case.id, "station": case.station, "opened": iso(case.opened), "state": case.state,
-        "opened_by": case.opened_by, "affected": sorted(p for p in case.places if p > 0), "belief": [],
-        "unknown_p": None, "step": step(engine, case), "trace": [], "proof": proof(case),
+        "opened_by": case.opened_by, "affected": sorted(case.belief.hit | case.out), "belief": [],
+        "unknown_p": None, "step": step(engine, case), "trace": [], "proof": [asdict(p) for p in case.proof],
         "retired": sorted(site.retired), "technician": technician(engine, case), "line": line(site),
         "reliability": None,
     }
@@ -123,9 +116,8 @@ def rows(case: Case, kinds: tuple[str, ...] | None, number: int) -> list[dict[st
 
 
 def ranked(case: Case) -> dict[str, Any]:
-    causes = top(case.belief, 5000)
-    return {"belief": [{"cause": c, "p": round(float(p), 4)} for c, p in causes[:5]],
-            "unknown_p": next((round(float(p), 4) for c, p in causes if c == "UNKNOWN"), 0.0)}
+    return {"belief": [{"cause": c, "p": round(p, 4)} for c, p in top(case.belief, 5)],
+            "unknown_p": round(case.belief.chance("UNKNOWN", active=False), 4)}
 
 
 def reliability(site: Site) -> float:

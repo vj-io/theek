@@ -5,9 +5,16 @@ from dataclasses import replace
 from theek.engine import Engine
 from theek.rooms import layout
 from theek.store import Store
-from theek.types import Report
+from theek.types import Claim, Report, Step
 
 T0 = 1_800_000_000.0
+
+
+def honest(step: Step) -> Claim:
+    """What an honest partner taps at a question: battery B-000N is in socket N, and only a socket is dead."""
+    if step.action == "WHERE":
+        return Claim("where", socket=int(step.args[0][-1]), battery=step.args[0])
+    return Claim("answer", "no" if step.action in ("SMELL_HEAT", "LOOK_BREAKER") else "yes")
 
 
 class Shop:

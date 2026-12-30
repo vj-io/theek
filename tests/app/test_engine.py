@@ -1,7 +1,7 @@
 import random
 
 import pytest
-from feeder import T0, Shop
+from feeder import T0, Shop, honest
 
 from theek import engine as engine_module
 from theek.texts import Refused
@@ -22,7 +22,7 @@ def script(monkeypatch, *steps):
     """The brain wants exactly these steps, one after the other; the last one for ever."""
     left = [Step(s.split(":")[0], tuple(s.split(":")[1:])) for s in steps]
 
-    def choose(belief, line, history, catalogue, costs):
+    def choose(belief, line, history, catalogue):
         step = left.pop(0) if len(left) > 1 else left[0]
         return Choice(step, (Option(step, 1.0),), "scripted", "scripted")
 
@@ -57,13 +57,13 @@ def test_each_idle_socket_needs_its_own_ten_minutes():
     shop = Shop()
     shop.dead.add(("T1", 2))
     shop.run(25)
-    assert len(shop.case.places) == 1
+    assert shop.case.idle == 1
     shop.extra["B-0004"] = {"station": None}  # a driver takes it, and the one he brings waits for its socket
     shop.shelf["B-0099"], shop.soc["B-0099"] = "T1", 0.4
     shop.run(20)
-    assert shop.site.line.shortfall == 2 and len(shop.case.places) == 1
+    assert shop.site.line.shortfall == 2 and shop.case.idle == 1
     shop.run(1)
-    assert len(shop.case.places) == 2
+    assert shop.case.idle == 2
 
 
 def test_way_b_waits_fifteen_minutes_in_a_large_station():
@@ -152,10 +152,11 @@ def test_moving_a_charging_battery_in_words_only_proves_nothing(monkeypatch):
     # Three batteries want, three draw: only the place of B-0001 is his word.
     shop.extra["B-0002"] = {"station": None}
     assert shop.step.step == Step("MOVE", ("B-0001", "2"))
-    shop.say(DONE)
+    shop.say(FIXED)
     shop.run(10)
     assert shop.case.state != "watching"
     assert [p.ok for p in shop.case.proof] == [False]
+    assert not shop.case.history.failed and not shop.site.judged  # and it says nothing against him either
 
 
 def test_a_battery_that_has_proven_one_socket_does_not_prove_the_next_by_his_word(monkeypatch):
@@ -168,8 +169,8 @@ def test_a_battery_that_has_proven_one_socket_does_not_prove_the_next_by_his_wor
     shop.say(Claim("where", socket=3))
     shop.dead.remove(("T1", 2))
     shop.say(DONE)
-    shop.run(1)
-    assert "B-0002" in shop.case.started and shop.step.step == Step("MOVE", ("B-0002", "3"))
+    shop.run(3)
+    assert shop.case.belief.places["B-0002"].source == "measured" and shop.step.step == Step("MOVE", ("B-0002", "3"))
     shop.say(DONE)  # it still sits in socket 2 and charges there
     shop.run(5)
     assert {p.socket: p.ok for p in shop.case.proof} == {2: False, 3: False}
@@ -236,8 +237,9 @@ def test_done_cannot_and_fixed_are_taken_at_any_time_but_act_only_on_their_own_s
     assert healthy.say(claim) == ("all_well" if claim == FIXED else "noted") and healthy.case is None
 
 
-def test_fixed_at_the_safety_question_is_heard_answered_by_the_batteries_and_changes_nothing():
+def test_fixed_at_the_safety_question_is_heard_answered_by_the_batteries_and_changes_nothing(monkeypatch):
     """The moment of the demo: he presses "theek hai" while the question about smoke is open."""
+    script(monkeypatch, "SMELL_HEAT")
     shop = broken_socket()
     question, asked = shop.step, shop.step.asked
     shop.run(1)
@@ -283,12 +285,12 @@ def test_a_step_restarts_the_proof_only_where_it_touched(monkeypatch):
     shop.say(DONE)
     shop.run(4)
     assert shop.step.step == Step("REPLUG", ("3",))
-    assert [(p.socket, p.reports) for p in shop.case.proof] == [(3, 0), (2, 3)]
+    assert [(p.socket, p.ok) for p in shop.case.proof] == [(2, True), (3, False)]
     shop.dead.clear()
     shop.say(DONE)
-    shop.run(1)
-    assert [(p.socket, p.reports) for p in shop.case.proof] == [(3, 1), (2, 3)]
-    assert shop.run(1).case.state != "watching" and shop.run(1).case.state == "watching"
+    shop.run(2)
+    assert [(p.socket, p.ok) for p in shop.case.proof] == [(2, True), (3, False)]
+    assert shop.case.state != "watching" and shop.run(1).case.state == "watching"
 
 
 SMOKE = Claim("hazard", "smoke")
@@ -347,7 +349,8 @@ def test_a_danger_that_was_heard_waits_for_a_tap_in_every_state(monkeypatch):
 
 
 @pytest.mark.parametrize("claim", [NO, YES, Claim("cannot"), DONE, FIXED])
-def test_speech_never_clears_the_safety_question(claim):
+def test_speech_never_clears_the_safety_question(monkeypatch, claim):
+    script(monkeypatch, "SMELL_HEAT", "VERIFY")
     shop = broken_socket()
     shop.run(9)
     asked = shop.step
@@ -382,7 +385,7 @@ def test_sockets_that_nobody_may_touch_do_not_count_as_idle():
     shop.run(60)
     shop.engine.control(shop.case.id, "lift_hazard")
     shop.run(1)
-    assert len(shop.case.places) == 1
+    assert shop.site.line.shortfall == 2 and shop.case.idle == 0
 
 
 def test_a_spoken_battery_number_must_be_the_one_that_was_asked_for(monkeypatch):
@@ -396,10 +399,11 @@ def test_a_spoken_battery_number_must_be_the_one_that_was_asked_for(monkeypatch)
     shop.shelf["B-0102"] = None
     shop.run(1)
     assert shop.say(Claim("where", socket=2, battery="02"), heard="...") == "noted"
-    assert shop.case.where == {"B-0002": 2}
+    assert shop.case.belief.places["B-0002"].socket == 2
 
 
-def test_a_late_yes_to_the_smell_question_still_stops_everything():
+def test_a_late_yes_to_the_smell_question_still_stops_everything(monkeypatch):
+    script(monkeypatch, "SMELL_HEAT", "VERIFY")
     shop = broken_socket()
     first = shop.step.id
     shop.say(NO, step=first)
@@ -413,6 +417,19 @@ def test_no_reaction_asks_once_more_and_then_calls_a_person():
     assert shop.step.again and shop.case.state == "working"
     shop.run(10)
     assert shop.case.state == "human" and shop.case.step is None
+
+
+def test_a_charger_may_cool_for_ten_minutes_before_he_says_anything(monkeypatch):
+    script(monkeypatch, "SMELL_HEAT", "COOL:2")
+    shop = broken_socket()
+    shop.say(NO)
+    shop.run(1)
+    first = shop.step
+    assert first.step == Step("COOL", ("2",))
+    shop.run(28)
+    assert shop.step is first and not first.again
+    shop.run(1)
+    assert first.again  # five minutes later he is asked once more
 
 
 # Watching, reopening, closing --------------------------------------------------------------------------------------
@@ -483,7 +500,7 @@ def test_a_breaker_step_that_is_out_is_withdrawn_when_the_area_goes_dark(monkeyp
     out = shop.step
     assert out.step == Step("RESET", ("main",))
     shop.dark = {"S01", "S02", "S03"}
-    shop.run(3)
+    shop.run(4)
     assert shop.step is None
     assert "RESET:main (area_dark)" in next(r["text_en"] for r in shop.case.trace if r["kind"] == "refused")
     asked = shop.case.trace[-1]["n"]
@@ -495,7 +512,7 @@ def test_a_breaker_step_that_is_out_is_withdrawn_when_the_area_goes_dark(monkeyp
 
 
 def test_the_technician_is_cancelled_when_current_returns_first(monkeypatch):
-    script(monkeypatch, "DISPATCH:charger")
+    script(monkeypatch, "DISPATCH:charger", "VERIFY")
     shop = broken_socket()
     assert shop.case.state == "waiting_technician" and shop.case.technician["state"] == "sent"
     shop.dead.clear()
@@ -504,7 +521,7 @@ def test_the_technician_is_cancelled_when_current_returns_first(monkeypatch):
 
 
 def test_the_technicians_word_does_not_close_it_either(monkeypatch):
-    script(monkeypatch, "DISPATCH:charger")
+    script(monkeypatch, "DISPATCH:charger", "VERIFY")
     shop = broken_socket()
     shop.engine.technician(shop.case.id, "arrived")
     shop.engine.technician(shop.case.id, "done")
@@ -514,6 +531,96 @@ def test_the_technicians_word_does_not_close_it_either(monkeypatch):
     shop.engine.technician(shop.case.id, "done")
     shop.run(4)
     assert shop.case.state == "watching"
+
+
+def test_nobody_is_sent_again_before_the_current_could_show_the_first_visit(monkeypatch):
+    script(monkeypatch, "DISPATCH:charger", "VERIFY", "DISPATCH:charger", "VERIFY")
+    shop = broken_socket()
+    shop.extra["B-0002"] = {"station": None}  # no battery stands in the broken socket any more
+    shop.run(1)
+    shop.engine.technician(shop.case.id, "done")
+    shop.run(19)
+    assert shop.case.technician["state"] == "done"
+    shop.run(2)
+    assert shop.case.technician["state"] == "sent"
+
+
+# The brain is called as its author wrote ------------------------------------------------------------------------------
+
+
+def spy(monkeypatch, name):
+    """The arguments of every call of this function of the brain."""
+    calls, real = [], getattr(engine_module, name)
+    monkeypatch.setattr(engine_module, name, lambda *args: calls.append(args) or real(*args))
+    return calls
+
+
+def test_one_wrong_report_does_not_change_the_station_line():
+    shop = broken_socket()
+    assert (shop.site.line.wanting, shop.site.line.drawing) == (4, 3)
+    shop.extra["B-0002"] = {"current_a": 10.0}
+    shop.run(1)
+    assert shop.site.line.drawing == 3
+    shop.run(1)
+    assert shop.site.line.drawing == 4  # two of the last three
+
+
+@pytest.mark.parametrize("ends", ["a step", "ten minutes"])
+def test_the_best_line_of_ten_minutes_counts_until_the_next_step(monkeypatch, ends):
+    """In a large station some socket is always free for a moment."""
+    script(monkeypatch, "SMELL_HEAT", "REPLUG:2")
+    shop, seen = broken_socket(), spy(monkeypatch, "proven")
+    shop.say(NO)
+    shop.extra["B-0002"] = {"station": None}  # the broken socket is empty, nobody waits, and nothing has shown it whole
+    shop.run(1)
+    assert shop.site.line.shortfall == 0
+    shop.extra["B-0001"] = {"current_a": 0.0}
+    shop.run(10)
+    assert shop.site.line.shortfall == 1 and seen[-1][1].shortfall == 0
+    if ends == "a step":
+        shop.say(DONE)
+        shop.run(5)
+    else:
+        shop.run(12)
+    assert seen[-1][1].shortfall == 1
+
+
+def test_a_battery_set_aside_does_not_wait_for_a_socket(monkeypatch):
+    script(monkeypatch, "SMELL_HEAT", "SET_ASIDE:B-0002", "VERIFY")
+    shop = broken_socket()
+    shop.say(NO)
+    shop.run(1)
+    shop.say(DONE)
+    shop.run(2)
+    assert shop.site.aside == {"B-0002"} and shop.site.line.wanting == 3
+
+
+def test_an_answer_is_heard_with_its_question(monkeypatch):
+    shop, heard = broken_socket(), spy(monkeypatch, "hear")
+    for _ in range(6):
+        question = shop.step.step
+        shop.say(honest(question))
+        assert heard[-1][3] == question
+        shop.run(1)
+        if shop.engine.catalogue[shop.step.step.action]["touches"]:
+            break
+    assert len(heard) > 1
+
+
+def test_a_case_that_opens_again_remembers_its_causes_and_asks_about_smoke_again(monkeypatch):
+    steps = spy(monkeypatch, "transition")
+    shop = repaired()
+    assert steps[-1][1] == Step("CLOSE")
+    shop.dead.add(("T1", 2))
+    shop.run(3)
+    assert Step("REOPEN") in [step for _, step in steps] and shop.case.belief.again
+    assert not shop.case.belief.smell_clear
+    asked = []
+    while not shop.engine.catalogue[shop.step.step.action]["touches"]:
+        asked.append(shop.step.step.action)
+        shop.say(honest(shop.step.step))
+        shop.run(1)
+    assert "SMELL_HEAT" in asked
 
 
 def test_a_retired_socket_makes_a_smaller_station_and_the_case_stays():
@@ -526,30 +633,43 @@ def test_a_retired_socket_makes_a_smaller_station_and_the_case_stays():
 
 
 def test_a_retired_socket_does_not_hide_the_next_fault(monkeypatch):
-    script(monkeypatch, "SMELL_HEAT", "WHERE:B-0002", "VERIFY")
-    shop = broken_socket()
+    script(monkeypatch, "SMELL_HEAT", "WHERE:B-0002", "REPLUG:2", "VERIFY")
+    shop = Shop()
+    shop.dead = {("T1", 3)}  # never charged, so nothing stopped there
+    shop.run(4)
+    shop.dead.add(("T1", 2))
+    shop.run(3)
     shop.say(NO)
     shop.say(Claim("where", socket=2))
+    shop.dead.remove(("T1", 2))
+    shop.say(DONE)
+    shop.run(3)
     shop.engine.control(shop.case.id, "retire_socket", 2)
-    shop.dead.clear()
-    shop.run(2)
-    shop.dead.add(("T1", 3))
-    shop.run(1)
-    assert [p.ok for p in shop.case.proof] == [True]
+    shop.run(5)
+    assert [(p.socket, p.ok) for p in shop.case.proof] == [(2, True)]
     assert shop.site.line.shortfall == 0  # three sockets in service and three draw
     assert shop.case.state != "watching"  # but a fourth battery wants current and gets none
 
 
+def test_nobody_is_sent_to_a_socket_that_is_out_of_service(monkeypatch):
+    script(monkeypatch, "SMELL_HEAT", "REPLUG:2")
+    shop = broken_socket()
+    shop.engine.control(shop.case.id, "retire_socket", 2)
+    shop.say(NO)
+    assert shop.step is None and "REPLUG:2 (no such place)" in str(shop.case.trace)
+
+
 def test_a_silent_battery_elsewhere_does_not_keep_a_proven_case_open(monkeypatch):
     """Silence is unknown, not a fault: socket 4 may well work. The affected socket still has to be proven."""
-    script(monkeypatch, "SMELL_HEAT", "WHERE:B-0002", "VERIFY")
+    script(monkeypatch, "SMELL_HEAT", "WHERE:B-0002", "REPLUG:2", "VERIFY")
     shop = broken_socket()
     shop.say(NO)
     shop.say(Claim("where", socket=2))
     shop.shelf["B-0099"], shop.soc["B-0099"] = "T1", 0.4  # waits for a free socket
     del shop.place["T1", 4]
-    shop.run(10)
+    shop.run(8)
     shop.dead.clear()
+    shop.say(DONE)
     shop.run(4)
     assert (shop.site.line.silent, shop.site.line.wanting, shop.site.line.drawing) == (1, 4, 3)
     assert shop.case.state == "watching"
@@ -609,7 +729,7 @@ def test_a_battery_that_fell_silent_proves_nothing():
 
 
 def test_a_technician_does_not_take_a_case_out_of_the_hands_of_the_control_room(monkeypatch):
-    script(monkeypatch, "DISPATCH:charger")
+    script(monkeypatch, "DISPATCH:charger", "VERIFY")
     shop = broken_socket()
     shop.engine.control(shop.case.id, "take_over")
     shop.engine.technician(shop.case.id, "done")
@@ -617,14 +737,19 @@ def test_a_technician_does_not_take_a_case_out_of_the_hands_of_the_control_room(
     assert shop.case.state == "human"
 
 
-def test_after_a_reaction_he_gets_the_full_time_again():
+def test_after_a_reaction_he_gets_the_full_time_again_but_the_step_is_repeated_only_once():
+    """An answer that fits no step went round for eight hours: repeated, answered, repeated."""
     shop = broken_socket()
-    shop.run(11)
-    assert shop.step.again
+    shop.run(9)
     assert shop.say(Claim("unknown")) == "repeat"
-    shop.run(11)
+    shop.run(9)
+    assert not shop.step.again
+    shop.run(1)
+    assert shop.step.again
+    shop.say(Claim("unknown"))
+    shop.run(9)
     assert shop.case.state == "working"
-    shop.run(10)
+    shop.run(1)
     assert shop.case.state == "human"
 
 
@@ -676,7 +801,9 @@ def test_random_people_never_talk_a_dead_socket_closed(seed):
         if case and case.state == "watching" and was != "watching":
             CLOSED.append(seed)
             here = shop.site.batteries  # one that reports from the road is in no socket
-            known = [b for at, b in shop.place.items() if at in shop.dead and b in here and shop.engine.batteries[b].bad]
+            known = {b: shop.engine.batteries[b] for at, b in shop.place.items() if at in shop.dead and b in here}
+            # One or two bad reports are no stop yet: at the third the case opens again.
+            known = [f"{name}: {b.bad} bad, {b.was=}" for name, b in known.items() if b.bad >= 3]
             assert not known, f"closed while {known} reported no current"
         if case and case.state in ("human", "hazard", "watching"):
             assert case.step is None

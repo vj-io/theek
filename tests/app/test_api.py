@@ -15,8 +15,8 @@ import pytest
 from feeder import T0, Shop
 from server import Table, running, states, until
 
-from theek import rooms as rooms_module
 from theek import cli, views
+from theek import rooms as rooms_module
 from theek.cli import start_world, stop
 from theek.drivers import Driver
 from theek.rooms import ALPHABET, ROLES, Rooms

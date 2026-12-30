@@ -42,11 +42,8 @@ UNCLEAR = "well what do i know"  # the rules cannot read it
 
 
 def table_at_the_where_question(service):
-    """A broken table; the smell question is answered by tap and the next question is out."""
     table = Table(*service).broken()
-    table.person("partner", f"partner/{table.station}/answer", {"step": table.case.step.id, "tap": "no"})
-    table.feed(1)
-    until(lambda: table.case.step and table.case.step.step.action == "WHERE")
+    table.answer_until("WHERE".__eq__)
     return table
 
 
@@ -67,12 +64,11 @@ def test_the_rules_answer_at_once_and_the_model_may_add_a_danger(service, model)
 
 
 def test_the_model_answers_only_the_step_that_was_open_when_he_spoke(service, model):
-    table = table_at_the_where_question(service)
-    model.says = {"kind": "cannot"}
+    table, model.says = Table(*service).broken(), {"kind": "cannot"}
+    question = table.answer_until("SMELL_HEAT".__eq__)
     say(table, UNCLEAR)
     until(lambda: model.asked)
-    question = table.case.step
-    table.person("partner", f"partner/{table.station}/answer", {"step": question.id, "tap": "2"})
+    table.person("partner", f"partner/{table.station}/answer", {"step": question.id, "tap": "no"})
     until(lambda: table.case.step and table.case.step is not question)
     after = table.case.step
     model.go.set()
@@ -84,7 +80,7 @@ def test_the_model_answers_only_the_step_that_was_open_when_he_spoke(service, mo
 
 def test_the_model_does_not_clear_the_safety_question(service, model):
     table = Table(*service).broken()
-    question, model.says = table.case.step, {"kind": "answer", "value": "no"}
+    question, model.says = table.answer_until("SMELL_HEAT".__eq__), {"kind": "answer", "value": "no"}
     model.go.set()
     say(table, UNCLEAR)
     until(lambda: model.asked and not listening(service))
