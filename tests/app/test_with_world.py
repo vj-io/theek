@@ -3,12 +3,15 @@
 Only what a browser may ask of the world is used here (docs/CONTRACTS.md, section 8).
 """
 
+import contextlib
+import queue
 import socket
 import sys
+import threading
 
 import httpx
 import pytest
-from server import Table, running, until
+from server import Table, running, states, until
 
 from theek.cli import start_world, stop
 
@@ -28,6 +31,8 @@ def city():
                     "code": room.code, "ingest_token": room.tokens["ingest"], "seed": 7, "speed": 60,
                     "layout": room.made["layout"]})
                 assert made.status_code == 200, made.text
+                room.truth = f"{world.base_url}/rooms/{room.code}/truth"
+                until(lambda: all(s.line.drawing for s in room.engine.sites.values()), 30)
                 yield room, lambda path, **body: world.post(f"/rooms/{room.code}/{path}", json=body).raise_for_status()
         finally:
             stop(child)
@@ -43,7 +48,6 @@ def answers(world):
 def test_a_fault_of_the_world_opens_a_case_and_its_repair_closes_it(city):
     room, world = city
     sites = room.engine.sites
-    until(lambda: all(s.line.drawing for s in sites.values()), 30)
     began = room.engine.clock
     until(lambda: room.engine.clock > began + 300, 30)
     assert not room.engine.cases  # five healthy minutes
@@ -57,3 +61,51 @@ def test_a_fault_of_the_world_opens_a_case_and_its_repair_closes_it(city):
     world("repair", station="S05")
     until(lambda: case.state == "watching", 30)
     assert case.proof and all(p.ok for p in case.proof)
+
+
+def test_when_the_power_of_the_area_returns_the_cases_close_without_a_question(city):
+    room, world = city
+    dark = [s for s in room.engine.sites.values() if s.station.feeder == "F2"]
+    world("sabotage", station="S05", fault="GRID_CUT")
+    until(lambda: all(s.case and s.case.state == "waiting_power" for s in dark), 40)
+    cases = [s.case for s in dark]
+    assert len(cases) == 3 and not any(c.technician for c in cases)
+    world("sabotage", station="S05", fault="NONE")
+    until(lambda: all(c.state == "watching" for c in cases), 60)
+    assert not any(row["kind"] == "asked" and "RESET" in row["text_en"] for c in cases for row in c.trace)
+
+
+@pytest.mark.parametrize("fault", ["PLUG_LOOSE", "MAIN_TRIP"])
+def test_the_simulated_partner_does_the_steps_until_current_proves_the_repair(city, fault):
+    """As the stage page does it: the open step goes to the world's partner, and what he says is tapped back."""
+    room, world = city
+    site, heard = room.engine.sites["S05"], queue.Queue()
+
+    def listen():
+        with contextlib.suppress(httpx.TransportError), httpx.stream("GET", room.truth, timeout=None) as r:
+            for state in states(r):
+                for said in state.get("said") or ():
+                    heard.put(said["claim"])
+
+    threading.Thread(target=listen, daemon=True).start()
+    world("sabotage", station="S05", fault=fault)
+    until(lambda: site.case, 30)
+    case, given, answered = site.case, None, []
+
+    def turn():
+        nonlocal given
+        out = case.step
+        if out and out.done is None and out.id != given:
+            given = out.id
+            step = {"action": out.step.action, "args": list(out.step.args)}
+            world("robot", on=True, wrong_word=0, obeys=1, station="S05", step=step)
+        while not heard.empty():
+            claim = heard.get()
+            tap = str(claim["socket"]) if claim["kind"] == "where" else claim["value"] or claim["kind"]
+            answered.append(room.person("partner", "partner/S05/answer", {"step": given, "tap": tap}).status_code)
+        return case.state == "watching"
+
+    until(turn, 60)
+    # 409: the current was measured before he said "done", so that step was over.
+    assert len(answered) > 1 and answered[0] == 200 and set(answered) <= {200, 409}
+    assert case.causes and case.causes[0].startswith(fault) and case.technician is None
