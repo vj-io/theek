@@ -4,9 +4,10 @@ import pickle
 from dataclasses import replace
 
 import pytest
-from evaluation import arms
+from evaluation import arms, runs
 from evaluation.arms import checklist, primary, technician
 from evaluation.runs import seed_rows
+from evaluation.score import ERRORS
 from evaluation.shop import ID, Healthy, right, until_open
 
 from theek.types import Claim
@@ -144,11 +145,25 @@ def test_the_technicians_luck_belongs_to_the_case(healthy):
     assert 170 <= fixed[True] <= 190 and 125 <= fixed[False] <= 155
 
 
+def test_a_case_that_is_the_same_at_two_error_rates_runs_once(monkeypatch):
+    """And its rows are those of a case that runs alone at each rate."""
+    ran, real = [], runs.primary
+    monkeypatch.setattr(runs, "primary", lambda shop, arm: ran.append(arm) or real(shop, arm))
+    options = {"mixes": ("hardware",), "use": ("word", "current")}
+    for seed in (SEED + 2, SEED + 3):
+        together = sorted(seed_rows(seed, **options), key=lambda r: (r["error"], r["arm"]))
+        n = len(ran)
+        alone = [r for e in ERRORS for r in seed_rows(seed, errors=(e,), **options)]
+        assert together == sorted(alone, key=lambda r: (r["error"], r["arm"]))
+        assert 2 < n < 8 and len(ran) - n == 8
+        ran.clear()
+
+
 def test_one_row_for_each_case_and_arm():
     rows = seed_rows(SEED + 1, mixes=("mixed",), errors=(0.0, 0.1), use=("word", "current", "checklist", "technician"))
-    assert [(r["arm"], r["error"]) for r in rows] == [
+    assert sorted((r["arm"], r["error"]) for r in rows) == sorted([
         ("word", 0.0), ("word", 0.1), ("current", 0.0), ("current", 0.1), ("checklist", 0.1), ("technician", 0.1)
-    ]  # fmt: skip
+    ])  # fmt: skip
     assert len({r["opened_min"] for r in rows}) == len({r["truth"] for r in rows}) == 1
     always = rows[-1]
     assert always["right"] is None and always["visits"] >= 1

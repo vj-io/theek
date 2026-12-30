@@ -15,6 +15,17 @@ LARGE = (5, 8)
 MOVES = ("right", "lost", "visits", "closed_dead", "dead_at_limit")  # what the technician's numbers can change
 
 
+class Chance(float):
+    """How often the partner is wrong. It remembers the numbers it was compared with."""
+
+    def __init__(self, value: float):
+        self.drawn: list[float] = []
+
+    def __gt__(self, number: float) -> bool:
+        self.drawn.append(number)
+        return float(self) > number
+
+
 def seed_rows(
     seed: int,
     mixes: Sequence[str] = MIXES,
@@ -38,12 +49,22 @@ def _case(healthy: Healthy, mix: str, errors: Sequence[float], use: Sequence[str
         case.robot, case.setting = Robot(case.world, ID, error), setting
         return case
 
-    def simple(error: float, arm: str) -> list[dict]:
-        case = fresh(saved, error)
+    def simple(arm: str, errors: Sequence[float]) -> dict[float, list[dict]]:
+        """His mistakes are drawn for each step, so a case in which no number fell between two error rates is the same
+        case at both of them: it runs once."""
         if not opened:
-            return [case.row()]
-        {"checklist": checklist, "technician": technician}.get(arm, lambda x: primary(x, arm))(case)
-        return case.outcomes(SETTINGS if error == SIDE_ERROR else SETTINGS[:1])
+            return {error: [fresh(saved, error).row()] for error in errors}
+        found: dict[float, list[dict]] = {}
+        for error in sorted(errors, reverse=True):
+            if error in found:
+                continue
+            case = fresh(saved, chance := Chance(error))
+            {"checklist": checklist, "technician": technician}.get(arm, lambda x: primary(x, arm))(case)
+            wrong = max((x for x in chance.drawn if x < error), default=-1.0)
+            same = [e for e in errors if wrong < e <= error]
+            rows = case.outcomes(SETTINGS if SIDE_ERROR in same else SETTINGS[:1])
+            found |= {e: [dict(x) for x in (rows if e == SIDE_ERROR else rows[:1])] for e in same}
+        return found
 
     def engine() -> list[dict]:
         found = []
@@ -60,8 +81,8 @@ def _case(healthy: Healthy, mix: str, errors: Sequence[float], use: Sequence[str
 
     rows = []
     for arm in use:
-        for error in errors if arm in ("word", "current") else (SIDE_ERROR,):
-            found = engine() if arm == "product" else simple(error, arm)
+        some = errors if arm in ("word", "current") else (SIDE_ERROR,)
+        for error, found in ({SIDE_ERROR: engine()} if arm == "product" else simple(arm, some)).items():
             for x in found:
                 x["right"] = None if arm == "technician" else right(x["cause"], truth)
             row = {"mix": mix, "seed": healthy.seed, "error": error, "arm": arm, "opened": opened}
