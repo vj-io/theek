@@ -166,6 +166,16 @@
   font-size: 15px;
   font-weight: 500;
 }
+/* Beside the shop there is less height, and a mouse. */
+.stage .answers.rack {
+  grid-template-columns: repeat(6, 1fr);
+}
+/* "On the shelf" stands in one line under the numbers. */
+.answers.rack .rocker:has(.small) {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  gap: 10px;
+}
 .phone .rocker.main .small {
   color: inherit;
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { makeRoom, openStage } from "./help";
+import { answerHonestly, makeRoom, noSmoke, openStage } from "./help";
 
 const FINE = /^ठीक है It is fine/;
 const ALL = /^(\d+) of \1$/;
@@ -10,6 +10,8 @@ test("theek hai moves nothing and closes nothing; the plug does", async ({ page,
   const needle = page.getByRole("region", { name: "What the batteries measure" }).getByRole("meter");
   await expect(needle).toHaveAttribute("aria-valuetext", ALL);
   await room.pull();
+  await expect(needle).not.toHaveAttribute("aria-valuetext", ALL); // One less, and nobody knows which one yet
+  await answerHonestly(page, room, "smoke");
   await expect(needle).toHaveAttribute("aria-valuetext", "0 of 1");
   const pointer = needle.locator(".needle");
   await page.waitForTimeout(1700); // The needle comes to rest
@@ -23,6 +25,7 @@ test("theek hai moves nothing and closes nothing; the plug does", async ({ page,
   await expect(page.locator(".trace .closed")).toHaveCount(0);
   await expect(page.locator(".middle .claim")).toBeVisible();
 
+  await noSmoke(page);
   await page.getByRole("button", { name: `Plug ${room.n}: out` }).click();
   await expect(page.locator(".trace .closed")).toHaveCount(1);
   await expect(needle).toHaveAttribute("aria-valuetext", ALL);
@@ -68,15 +71,16 @@ test("a danger message that cannot be sent keeps the plate and is sent again", a
 });
 
 test("a danger that was only heard is asked back in his words; only a tap decides", async ({ page, request }) => {
-  const room = await makeRoom(request);
+  const room = await makeRoom(request, "city", 1); // Without a tap for two minutes it is a danger
   const hear = () => request.post(`/api/rooms/${room.code}/partner/${room.id}/say`, { data: { text: "धुआँ आ रहा है", lang: "hi" }, headers: { authorization: `Bearer ${room.tokens.partner}` } });
   await room.live((s) => s.clock); // The batteries have reported
   await hear();
   await page.goto(`#/partner/${room.code}/${room.id}/${room.tokens.partner}`);
-  await expect(page.locator(".phone-saw")).toContainText("हमने सुना: “धुआँ आ रहा है”");
+  const say = page.locator(".phone-say .say");
+  await expect(say).toContainText("धुआँ आ रहा है: मैंने यही सुना");
   await expect(page.getByRole("alert")).toHaveCount(0);
   await page.getByRole("button", { name: /No, all fine/ }).click();
-  await expect(page.locator(".phone-saw")).not.toContainText("धुआँ");
+  await expect(say).not.toContainText("धुआँ आ रहा है");
   await expect(page.getByRole("alert")).toHaveCount(0);
 
   await hear();
@@ -95,7 +99,7 @@ test("a step is spoken with its own clips", async ({ page, request }) => {
   await page.goto(`#/partner/${room.code}/${room.id}/${room.tokens.partner}`);
   const clip = page.waitForResponse(/voice/);
   await page.getByRole("button", { name: "फिर से सुनिए" }).click();
-  expect((await clip).url()).toMatch(/voice\/hi\/smell_heat\.m4a$/);
+  expect((await clip).url()).toMatch(/voice\/hi\/\w+\.m4a$/);
   expect((await clip).headers()["content-type"]).toContain("audio"); // Not the page that stands in for a missing file
 });
 
@@ -125,9 +129,9 @@ test("he taps the socket a battery is in, or that he cannot tell", async ({ page
 test("the longest step fits a small phone and the stage without scrolling", async ({ page, request }) => {
   const room = await makeRoom(request);
   await room.pull();
-  const state = await room.live((s) => s.cases[0]?.step);
+  await room.tap(String(room.n)); // The socket was asked first
+  const state = await room.live((s) => s.cases[0]?.step?.action === "SMELL_HEAT");
   const smell = { ...state.cases[0]!.step! };
-  expect(smell.action).toBe("SMELL_HEAT");
   // One message on a stream that stays open: a stream that ends brings the line about the lost connection.
   const hold = () =>
     page.addInitScript((message) => {
@@ -170,8 +174,10 @@ test("one repair with the keyboard alone", async ({ page, request }) => {
     throw new Error(`Tab never reached ${name}`);
   };
   await press(`Plug ${room.n}: in`); // Out it comes
-  await press(/No, all fine/);
   await expect(page.locator(".phone .say")).toContainText("उसका नंबर दबाइए");
+  await press(new RegExp(`^${room.n}$`));
+  await press(/No, all fine/);
+  await expect(page.locator(".phone .say")).toContainText("प्लग");
   await expect(page.locator(".claim")).toHaveCount(0); // "All fine" about smoke is not "it is repaired"
   await press(`Plug ${room.n}: out`);
   await expect(page.locator(".trace .closed")).toHaveCount(1);

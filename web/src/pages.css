@@ -549,6 +549,9 @@ figure svg {
 .narrow {
   max-width: 640px;
 }
+.narrow td {
+  white-space: normal;
+}
 .file {
   margin-left: 6px;
   font-weight: 400;

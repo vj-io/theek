@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from "@playwright/test";
+import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import type { Health, Live, Room, Truth } from "../src/contract";
 
 const base = process.env.THEEK_URL ?? "http://localhost:8000/";
@@ -41,6 +41,17 @@ export async function makeRoom(request: APIRequestContext, kind: Room["kind"] = 
     await post("/rooms", { code, ingest_token: tokens.ingest, seed: 86, speed, layout });
     stopLast = () => fetch(`${world}/rooms/${code}/clock`, { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"paused":true}' }).then(() => {});
   }
+  /** He taps an answer to the open step, without a page. */
+  const tap = async (answer: string) => {
+    const step = (await live((s) => s.cases[0]?.step)).cases[0]!.step!;
+    const headers = { authorization: `Bearer ${tokens.partner}` };
+    expect((await request.post(`/api/rooms/${code}/partner/${id}/answer`, { data: { step: step.id, tap: answer }, headers })).ok()).toBe(true);
+  };
+  /** Every battery has said that it charges. One that never did cannot be seen to stop. */
+  const reported = async () => {
+    const start = Date.parse((await live((s) => s.clock)).clock);
+    await live((s) => Date.parse(s.clock) >= start + 60_000);
+  };
   // Sockets that charge now, the emptiest battery first
   const shop = kind === "city" ? await look() : null;
   const soc = (b: string | null) => shop!.batteries.find((x) => x.id === b)!.soc;
@@ -50,16 +61,55 @@ export async function makeRoom(request: APIRequestContext, kind: Room["kind"] = 
     id,
     look,
     live,
+    tap,
+    danger: () => request.post(`/api/rooms/${code}/partner/${id}/danger`, { data: {}, headers: { authorization: `Bearer ${tokens.partner}` } }),
     busy: busy.map((s) => ({ n: s.socket, battery: s.battery!.slice(-2) })),
     empty: shop?.sockets.find((s) => !s.battery)?.socket ?? 0,
     /** The socket in which the tests hide their faults */
     n: busy[0]?.socket ?? 0,
-    hide: (fault: string) => post(`/rooms/${code}/sabotage`, { station: id, fault }),
+    hide: async (fault: string) => {
+      await reported();
+      await post(`/rooms/${code}/sabotage`, { station: id, fault });
+    },
     hands: (act: string, args: object) => post(`/rooms/${code}/hands`, { station: id, act, args }),
-    pull: () => post(`/rooms/${code}/hands`, { station: id, act: "unplug", args: { socket: busy[0]!.socket } }),
+    pull: async () => {
+      await reported();
+      await post(`/rooms/${code}/hands`, { station: id, act: "unplug", args: { socket: busy[0]!.socket } });
+    },
   };
 }
 export type TestRoom = Awaited<ReturnType<typeof makeRoom>>;
+
+/** One battery stopped, so the phone asks for its socket, then about smoke. He answers both as it is. */
+export async function answerHonestly(page: Page, room: TestRoom, upTo: "smoke" | "plug" = "plug") {
+  const say = page.locator(".phone-say .say");
+  await expect(say).toContainText("नंबर दबाइए");
+  await page.locator(".answers").getByRole("button", { name: String(room.n), exact: true }).click();
+  await expect(say).toContainText("धुआं");
+  if (upTo === "smoke") return;
+  await noSmoke(page);
+}
+
+/** No smoke. Then the agent may want to compare two batteries first; he carries none, so it asks for the plug. */
+export async function noSmoke(page: Page) {
+  const say = page.locator(".phone-say .say");
+  await page.getByRole("button", { name: /No, all fine/ }).click();
+  await expect(say).toContainText("सॉकेट");
+  await expect(async () => {
+    if (!(await say.textContent())!.includes("प्लग")) await page.locator(".phone-always").getByRole("button", { name: /I cannot/ }).click();
+    await expect(say).toContainText("प्लग", { timeout: 1500 });
+  }).toPass();
+}
+
+/** He can do nothing himself. The agent asks for other steps for a while, then it sends somebody. */
+export async function untilTechnician(page: Page, room: TestRoom) {
+  await answerHonestly(page, room);
+  const sent = async () => !!(await room.live(() => true)).cases[0]?.technician;
+  await expect(async () => {
+    if (!(await sent())) await page.locator(".phone-always").getByRole("button", { name: /I cannot/ }).click({ timeout: 1000 });
+    expect(await sent()).toBe(true);
+  }).toPass({ timeout: 60_000 });
+}
 
 /** Open the stage in this room, without the guide unless asked for. */
 export async function openStage(page: Page, room: Room, guide = false) {

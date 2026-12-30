@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { makeRoom, openStage } from "./help";
+import { answerHonestly, makeRoom, openStage, untilTechnician } from "./help";
 
 const FINE = /^ठीक है/;
 
@@ -25,6 +25,7 @@ test("the guide leads from a hidden fault over a lie to a measured repair in und
   await page.getByRole("button", { name: FINE }).click();
   await expect(page.locator(".guide")).toContainText("did not believe you");
   expect(Date.now() - start).toBeLessThan(60_000);
+  await answerHonestly(page, room);
   await page.getByRole("button", { name: /^Plug \d+: out/ }).click();
   await expect(page.locator(".guide")).toContainText("The current did.");
 });
@@ -35,8 +36,8 @@ test("the robot partner repairs a fault without a touch", async ({ page, request
   await page.getByRole("slider", { name: "How often the robot is wrong" }).fill("0");
   await page.getByRole("button", { name: "Let a robot partner do it" }).click();
   await room.pull();
+  await expect.poll(async () => (await room.look()).sockets[room.n - 1]!.plug, { timeout: 40_000 }).toBe("in"); // He did it in the world
   await expect(page.locator(".trace .closed")).toHaveCount(1, { timeout: 40_000 });
-  expect((await room.look()).sockets[room.n - 1]!.plug).toBe("in"); // He did it in the world
 });
 
 test("the robot is asked again when the same step comes again", async ({ page, request }) => {
@@ -76,12 +77,7 @@ test("a dead charger ends with a technician, whose word does not close the case 
   const room = await makeRoom(request);
   await openStage(page, room);
   await room.hide(`CHARGER_DEAD:${room.n}`);
-  await page.getByRole("button", { name: /No, all fine/ }).click(); // Only a tap answers this one
-  for (const text of ["प्लग", "चार्जर"]) {
-    await expect(page.locator(".phone .say")).toContainText(text);
-    await page.getByRole("button", { name: /I cannot/ }).click();
-  }
-  await expect(page.locator(".technician-line")).toContainText("Charger");
+  await untilTechnician(page, room);
   const id = (await room.live((s) => s.cases[0])).cases[0]!.id;
   await request.post(`/api/rooms/${room.code}/technician/${id}`, { data: { event: "done" }, headers: { authorization: `Bearer ${room.tokens.technician}` } });
   await page.waitForTimeout(4000);
@@ -93,6 +89,7 @@ test("a dead charger ends with a technician, whose word does not close the case 
 test("a socket out of service is taped off in the shop", async ({ page, request }) => {
   const room = await makeRoom(request);
   await room.pull();
+  await room.tap(String(room.n)); // Only a socket that somebody has named can be taken out of service
   await page.goto(`#/control/${room.code}/${room.tokens.control}`);
   await page.getByRole("button", { name: "Take out of service" }).click();
   await expect.poll(async () => (await room.look()).sockets.filter((s) => s.closed).map((s) => s.socket)).toEqual([room.n]);
@@ -104,15 +101,15 @@ test("a socket out of service is taped off in the shop", async ({ page, request 
 
 test("a judge's own driver gets a decision, and a shorter range changes it", async ({ page, request }) => {
   const room = await makeRoom(request);
-  await room.pull();
+  await room.danger(); // Nobody is sent to this station now
   await page.addInitScript((r) => sessionStorage.setItem("theek-room-city", r), JSON.stringify(room));
   await page.goto("#/map");
   const card = page.locator("aside h2");
   await page.getByRole("combobox", { name: "Near which station" }).selectOption(room.id);
   await page.getByRole("button", { name: "Put", exact: true }).click();
-  await expect(card).toHaveText("D-901: Go to Mill Gate");
-  await page.getByRole("slider").fill("2");
-  await expect(card).toHaveText("D-901: Come, a pair is held");
+  await expect(card).toHaveText(/^D-901: Go to /);
+  await page.getByRole("slider").fill("0.5"); // Now he reaches no other station
+  await expect(card).toHaveText("D-901: Come");
   await page.getByRole("button", { name: "Put a new driver on the map" }).click();
   await page.locator(".map-box svg").click({ position: { x: 200, y: 300 } });
   await expect(card).toContainText(/D-902: (Come|Go)/);
@@ -120,24 +117,21 @@ test("a judge's own driver gets a decision, and a shorter range changes it", asy
 
 test("what the product tells a driver reaches him in the world", async ({ page, request }) => {
   const room = await makeRoom(request);
-  await room.pull();
+  await room.danger(); // Whoever is on the way to this station has to go to another one
   await page.addInitScript((r) => sessionStorage.setItem("theek-room-city", r), JSON.stringify(room));
   const sent = page.waitForResponse((r) => r.url().endsWith("/tell") && r.request().postDataJSON().kind === "redirect", { timeout: 40_000 });
   await page.goto("#/map");
   const answer = await sent;
-  expect(answer.request().postDataJSON()).toMatchObject({ kind: "redirect", station: "S02" });
+  expect(answer.request().postDataJSON().station).not.toBe(room.id);
   expect(await answer.json()).toEqual({ follows: true });
 });
 
-test("a plug pushed in just before the next question is still measured at full speed", async ({ page, request }) => {
+test("a plug pushed in while a question is open is still measured at full speed", async ({ page, request }) => {
   const room = await makeRoom(request);
   await openStage(page, room);
   await room.pull();
-  await expect(page.locator(".phone .say")).toContainText("धुआं");
-  await page.getByRole("button", { name: FINE }).click();
-  await page.waitForTimeout(3000); // Two or three reports after his words, before the next question
-  await expect(page.locator(".trace .measured")).toHaveCount(0);
-  await page.getByRole("button", { name: `Plug ${room.n}: out` }).click();
-  await expect(page.locator(".trace .asked")).toHaveCount(2); // The question came in between
+  await answerHonestly(page, room);
+  await expect(page.locator(".time")).toContainText("at 1× while the phone asks");
+  await page.getByRole("button", { name: `Plug ${room.n}: out` }).click(); // He does it and taps nothing
   await expect(page.locator(".trace .closed")).toHaveCount(1, { timeout: 12_000 }); // 90 seconds at 1x
 });

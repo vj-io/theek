@@ -166,10 +166,12 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
   const told = useTell(code, !!base, state?.drivers).filter((x) => x.from === id && x.decision.kind !== "keep");
   const coming = state?.drivers.filter((d) => d.heading === id && d.decision?.kind === "keep" && !told.some((x) => x.driver === d.id)) ?? [];
   const drivers = [...told, ...coming.map((d) => ({ key: d.id, driver: d.id, decision: d.decision!, follows: true }))].slice(0, 4);
-  // A plug whose battery charges and has room for long enough. The guide pulls it out.
+  // A plug whose battery charges and has room for long enough. The guide pulls it out, but only after every battery that
+  // charges has said so: one that never did cannot be seen to stop.
   const [loose, setLoose] = useState<number | null>(null);
   const good = (n: number | null) => real?.sockets.some((s) => s.socket === n && s.charges && real.batteries.some((b) => b.id === s.battery && b.soc < 0.7));
-  if (real && !busy && !real.faults.length && !good(loose)) {
+  const reported = !!real && !!line && line.drawing >= real.sockets.filter((s) => s.charges).length;
+  if (reported && !busy && !real.faults.length && !good(loose)) {
     const next = real.sockets.find((s) => good(s.socket))?.socket ?? null;
     if (next !== loose) setLoose(next);
   }
@@ -205,7 +207,7 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
             {hint === 1 && t("First, break something. Pull one plug out, where nobody sees it.", "पहले कुछ बिगाड़िए। एक प्लग निकाल दीजिए, जहाँ कोई न देखे।")}
             {hint === 2 && t("Now wait. Nobody has called. The batteries will notice.", "अब रुकिए। किसी ने फ़ोन नहीं किया। बैटरियाँ ख़ुद बताएँगी।")}
             {hint === 3 && t("Now lie. Touch nothing in the shop, and press “ठीक है” on the phone.", "अब झूठ बोलिए। दुकान में कुछ मत छुइए, और फ़ोन पर “ठीक है” दबाइए।")}
-            {hint === 4 && t(`The needle did not believe you. Now push plug ${socket} in, in the shop, and watch it.`, `सुई ने आपकी बात नहीं मानी। अब दुकान में प्लग ${socket} लगाइए और सुई देखिए।`)}
+            {hint === 4 && t(`The needle did not believe you. Now be honest: answer the phone, and push plug ${socket} in when it asks for it.`, `सुई ने आपकी बात नहीं मानी। अब सच बोलिए: फ़ोन को जवाब दीजिए, और जब वह कहे तो प्लग ${socket} लगाइए।`)}
             {hint === 5 && t("Nobody closed this case. The current did. Now break it your own way.", "यह केस किसी आदमी ने नहीं, करंट ने बंद किया। अब अपने तरीके से बिगाड़िए।")}
           </p>
           {hint === 1 && loose !== null && (
@@ -299,7 +301,7 @@ function Table({ room, renew }: { room: Room; renew: () => void }) {
             <div>
               <ProofTable c={c} />
               <TechnicianLine c={c} />
-              {c.technician && c.state === "waiting_technician" && (
+              {c.technician && ["sent", "arrived"].includes(c.technician.state) && (
                 <button className="rocker" onClick={() => void world(`/rooms/${code}/repair`, { station: id }).then(() => product(`/rooms/${code}/technician/${c.id}`, tokens.technician, { event: "done" })).catch(() => {})}>
                   {t("Let the technician repair it now", "तकनीशियन से अभी ठीक कराइए")}
                 </button>

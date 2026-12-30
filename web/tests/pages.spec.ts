@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import sample from "./results.sample.json" with { type: "json" };
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { makeRoom, type TestRoom } from "./help";
+import { makeRoom, type TestRoom, untilTechnician } from "./help";
 
 type State = { route: string; open: (page: Page, room: TestRoom) => Promise<unknown> };
 const battery = (page: Page) =>
@@ -25,7 +25,8 @@ const STATES: Record<string, State> = {
     open: async (p) => (await p.goto("#/stage"), await p.locator(".cell").nth(11).waitFor(), await p.locator("[popovertarget]").click(), await p.getByRole("radio").nth(4).check(), p.locator(".drawer select").waitFor()),
   },
   "partner without a case": { route: "partner", open: async (p, r) => (await p.goto(partner(r)), p.getByRole("meter").waitFor()) },
-  "partner with a step": { route: "partner", open: async (p, r) => (await r.pull(), await p.goto(partner(r)), p.locator(".answers .main").nth(1).waitFor()) },
+  "partner with a step": { route: "partner", open: async (p, r) => (await r.pull(), await r.tap(String(r.n)), await p.goto(partner(r)), p.locator(".answers .main").nth(1).waitFor()) },
+  "partner asked for a socket": { route: "partner", open: async (p, r) => (await r.pull(), await p.goto(partner(r)), p.locator(".answers.rack").waitFor()) },
   "partner in danger": { route: "partner", open: async (p, r) => (await p.goto(partner(r)), await p.locator(".is-danger").click(), p.locator(".phone.danger").waitFor()) },
   map: { route: "map", open: async (p, r) => (await r.pull(), await p.goto("#/map"), await p.locator(".new-driver select").selectOption("S01"), await p.locator(".new-driver .rocker").nth(1).click(), await p.locator(".range input").waitFor(), p.locator(".score tbody tr").nth(2).waitFor()) },
   control: { route: "control", open: async (p, r) => (await r.pull(), await p.goto(`#/control/${r.code}/${r.tokens.control}`), p.locator(".case .trace li").nth(1).waitFor()) },
@@ -36,13 +37,7 @@ const STATES: Record<string, State> = {
     open: async (p, r) => {
       await r.hide(`CHARGER_DEAD:${r.n}`);
       await p.goto(partner(r));
-      await p.getByRole("button", { name: /No, all fine/ }).click();
-      // Two safe steps, each refused, and the technician is sent.
-      for (const text of ["प्लग", "चार्जर"]) {
-        await p.locator(".say").filter({ hasText: text }).waitFor();
-        await p.locator(".phone-always .rocker").nth(1).click();
-      }
-      await p.locator(".say").filter({ hasText: "तकनीशियन" }).waitFor();
+      await untilTechnician(p, r);
       await p.goto(`#/technician/${r.code}/${r.tokens.technician}`);
       await p.locator(".part").waitFor();
     },
