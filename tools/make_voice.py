@@ -6,7 +6,7 @@
     HF_HUB_OFFLINE=1 $PY tools/make_voice.py --check --model base
 
 The model files are read from ~/.cache/brag-scaled/kokoro. Nothing is downloaded.
-AAC in MP4 (.m4a), mono, 24 kHz: Chrome, Safari and iOS Safari all play it, whatever their version.
+AAC in MP4 (.m4a), mono, 24 kHz, because Chrome and Safari play it (not yet tried in a browser here).
 """
 
 import argparse

@@ -112,3 +112,40 @@ def test_a_lit_lamp_named_outside_the_lamp_steps_is_not_a_fire():
     for text in ("लाल बत्ती जल रही है", "light jal rahi hai"):
         assert kinds(text, "REPLUG:4") == [("unknown", None)], text
     assert kinds("लाइट के पास कुछ जल रहा है", "REPLUG:4") == [("hazard", None)]
+
+
+ENGLISH = ["bloated", "scorched", "charred", "steaming", "flooded", "burning", "melted", "swelling", "smoking"]
+
+
+@pytest.mark.parametrize("text", ENGLISH + ["bang", "emergency", "धुआं", "स्मोक", "स्मेल आ रही", "बदबू", "दुर्गंध", "गन्ध",
+    "चिन्गारी", "चिंगारियां", "ब्लास्ट", "हीट", "ओवरहीट", "फायर", "बैटरी फूलने लगी", "फूलकर", "फूलती", "फुली हुई", "जलकर",
+    "जलने", "फटकर", "पिघलने लगा", "करन्ट लगा", "करन्ट मार रहा", "डेंजर"])
+def test_every_class_of_danger_word(text):
+    assert kinds(text) == [("hazard", None)]
+
+
+@pytest.mark.parametrize("text", [
+    "बैटरी फुल है", "battery full ho gayi", "फटाफट कर दिया", "fatafat kar diya", "जल्दी आओ", "jaldi aao", "करंट आ रहा है",
+])
+def test_everyday_words_that_look_like_danger(text):
+    assert understand(text, "hi", "REPLUG:4")[0].kind != "hazard"
+
+
+@pytest.mark.parametrize("text", ["ठीक नहीं है", "theek nahi hai", "abhi dekha nahi", "sab theek nahi", "nahi dekh sakta abhi"])
+def test_smell_heat_is_cleared_only_by_a_plain_no(text):
+    assert understand(text, "hi", "SMELL_HEAT")[0].kind != "answer"
+
+
+@pytest.mark.parametrize("text,step", [("upar nahi hai", "LOOK_BREAKER:main"), ("band nahi hai", "LOOK_LAMP:1")])
+def test_a_denied_no_is_asked_again(text, step):
+    assert kinds(text, step) == [("unknown", None)]
+
+
+def test_a_no_before_the_no_word_is_still_no():
+    assert kinds("नहीं, ऊपर है", "LOOK_BREAKER:main") == [("answer", "no")]
+    assert kinds("nahi band hai", "LOOK_LAMP:1") == [("answer", "no")]
+
+
+@pytest.mark.parametrize("text,value", [("हाँ", "yes"), ("haan ji", "yes"), ("no", "no"), ("नहीं जी", "no")])
+def test_a_bare_answer_without_an_open_step(text, value):
+    assert kinds(text) == [("answer", value)]

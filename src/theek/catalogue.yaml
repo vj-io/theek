@@ -37,7 +37,7 @@ steps:
                     say_en: "{socket}: clear the space around it so air flows.",
                     tap: [{id: done, hi: "हो गया", en: "Done"}, {id: cannot, hi: "मुझसे नहीं होगा", en: "I cannot"}]}
   MOVE:           {who: partner, minutes: 2.0, max_times: 2, touches: true, needs: [smell_heat_clear, target_free_or_swappable], forbidden_when: [hazard, hot_battery], evidence: current,
-                    say_hi: "{battery}, {socket}: इस बैटरी को इस सॉकेट में लगाइए।",
+                    say_hi: "{battery}, {socket}: इसे उस सॉकेट में लगाइए।",
                     say_en: "{battery}, {socket}: put this battery into this socket.",
                     tap: [{id: done, hi: "हो गया", en: "Done"}, {id: cannot, hi: "मुझसे नहीं होगा", en: "I cannot"}]}
   RESET:          {who: partner, minutes: 1.0, max_times: 1, touches: true, needs: [smell_heat_clear], forbidden_when: [hazard, area_dark, tripped_again], evidence: current,

@@ -46,10 +46,15 @@ _ONES += "thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
 _TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
 
 
+def _plain(text: str) -> str:
+    """No nukta, chandrabindu and half nasals as anusvara: करन्ट and करंट are one word."""
+    text = unicodedata.normalize("NFD", text).replace("\u093c", "").replace("\u0901", "\u0902")
+    return re.sub("[ङञणनम]\u094d", "\u0902", text)
+
+
 def _norm(text: str) -> str:
-    """Lower case, no nukta, chandrabindu as anusvara, ASCII digits, apostrophes gone."""
-    text = unicodedata.normalize("NFD", text.lower()).replace("\u093c", "").replace("\u0901", "\u0902")
-    text = text.replace("'", "").replace("’", "").replace("\u200c", "").replace("\u200d", "")
+    """Lower case, one spelling (_plain), ASCII digits, apostrophes gone."""
+    text = _plain(text.lower()).replace("'", "").replace("’", "").replace("\u200c", "").replace("\u200d", "")
     return "".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in text)
 
 
@@ -153,46 +158,46 @@ def clip_texts() -> dict[str, dict[str, str]]:
 
 def _words(pattern: str) -> re.Pattern:
     """A pattern that must start and end on word borders. \\b does not work with Devanagari vowel signs."""
-    return re.compile(rf"(?<!\S)(?:{_norm_pattern(pattern)})(?!\S)")
+    return re.compile(rf"(?<!\S)(?:{_plain(pattern)})(?!\S)")
 
 
-def _norm_pattern(pattern: str) -> str:
-    return unicodedata.normalize("NFD", pattern).replace("\u093c", "").replace("\u0901", "\u0902")
-
-
-# Each entry may match a word or a few words. \S* takes the rest of a word (endings and suffixes).
+# Stems with their endings. A false alarm is the permitted mistake, so a stem takes the rest of the word.
 DANGER = _words("|".join((
     # smoke, fire, spark
-    r"ध[ुू]ं?[आएव]\S*", r"dh(?:u|oo)(?:a|aa|an|aan|wa|waa|wan|va|van|en|ein|e)n?", r"smok\S*", r"fumes?",
-    r"आग", r"aa*g", r"agg", r"fire", r"flames?", r"लपट\S*", r"lapat\S*",
-    r"चिं?न?गारी\S*", r"chin?ga+r\S*", r"(?:स्|स)?पार्क\S*", r"spark\S*",
+    r"ध[ुू]ं?[आएव]\S*", r"dh(?:u|oo)(?:a|aa|an|aan|wa|waa|wan|va|van|en|ein|e)n?", r"स्मोक\S*", r"smok\S*", r"fumes?",
+    r"steam\S*", r"आग", r"aa*g", r"agg", r"फायर\S*", r"fire\S*", r"फ्लेम\S*", r"flam\S*", r"लपट\S*", r"lapat\S*",
+    r"शोल\S*", r"चिं?न?गार\S*", r"chin?ga+r\S*", r"(?:स्|स)?पार्क\S*", r"spark\S*", r"sizzl\S*", r"crackl\S*",
     # smell
-    r"बदबू\S*", r"बद बू", r"bad ?b(?:u|oo)\S*", r"महक\S*", r"m[ae]h[ae]k\S*", r"गंध\S*", r"gandh", r"smell\S*",
-    r"stink\S*", r"odou?r",
-    # swelling, bursting
-    r"फ[ूु]ल(?:ा|ी|े)?", r"फूल \S+", r"सूज\S*", r"ph(?:oo|u)l(?:a|i|e|ke)?", r"f(?:oo|u)l(?:a|i|e)", r"s(?:oo|u)j\S*",
-    r"swell\S*", r"swollen", r"bulg\S*", r"puff(?:ed|y)", r"फट", r"फट[ाीे]\S*", r"फटन\S*", r"ph?at+(?:a|i|e|ne)?",
-    r"ph?at ?(?:gay\S*|raha|rahi)", r"धमाका\S*", r"dhamak\S*", r"burst\S*", r"blast\S*", r"explo\S*", r"crack\S*",
-    # water
-    r"पानी\S*", r"pa+ni", r"भीग\S*", r"bh(?:ee|i)g\S*", r"गील\S*", r"g(?:ee|i)l[aei]", r"water\S*", r"wet", r"leak\S*",
-    r"लीक\S*",
-    # shock. "current" alone is the everyday word and is not danger.
-    r"शॉक\S*", r"शाक", r"shock(?:ed|s|ing)?", r"झटक\S*", r"jhat[a]?k\S*", r"electrocut\S*",
+    r"बदबू\S*", r"बद बू", r"बू", r"boo", r"bad ?b(?:u|oo)\S*", r"महक\S*", r"m[ae]h[ae]k\S*", r"(?:दुर्)?गंध\S*",
+    r"(?:dur)?gandh\S*", r"स्मेल\S*", r"smell\S*", r"stink\S*", r"odou?r\S*",
+    # swelling, bursting. "फुल" and "full" alone mean a charged battery and are not here.
+    r"फूल\S*", r"फुल(?:ा|ी|े|ने|कर|त)\S*", r"ph(?:oo|u)l(?:a|i|e|ke|ne|kar|ta|ti)?", r"phool\S*",
+    r"f(?:oo|u)l(?:a|i|e|ne|kar|ta|ti)\S*", r"(?:ph|f)(?:oo|u)l (?:gay|gai|rah|lag)\S*", r"सूज\S*", r"s(?:oo|u)j\S*",
+    r"गुब्बार\S*", r"gubba?a?r\S*", r"स्वेल\S*", r"swell\S*", r"swollen", r"bulg\S*", r"bloat\S*", r"puff(?:ed|y|ing)",
+    r"deform\S*", r"expand(?:ed|ing)", r"(?!फटाफट)फट(?:[ा-ौ]\S*|न\S*|कर\S*|त\S*)?",
+    r"(?!p?h?atafat|fatafat)ph?at+(?:a|i|e|ne|kar|ta|ti)?\S*", r"ph?at ?(?:gay|raha|rahi)\S*", r"धमाक\S*",
+    r"dhamak\S*", r"ब्लास्ट\S*", r"blast\S*", r"burst\S*", r"explo\S*", r"crack\S*", r"बूम", r"boom", r"bang",
+    # water, acid
+    r"पानी\S*", r"pa+ni\S*", r"भीग\S*", r"bh(?:ee|i)g\S*", r"गील\S*", r"g(?:ee|i)l[aei]\S*", r"वाटर", r"water\S*",
+    r"wet", r"flood\S*", r"leak\S*", r"लीक\S*", r"रिस रह\S*", r"ris rah\S*", r"तेज़ाब\S*", r"एसिड", r"acid\S*",
+    r"tez(?:a|aa)b\S*",
+    # shock, short circuit. "current" alone is the everyday word and is not danger.
+    r"शॉक\S*", r"शाक", r"shock\S*", r"झटक\S*", r"jhat[a]?k\S*", r"electrocut\S*",
     r"(?:करंट|करेंट|current|karant|karent) (?:\S+ )?(?:लग|मार)\S*",
     r"(?:current|karant|karent) (?:\S+ )?(?:lag(?:a|i|e|ta|ti)?|ma+r\S*)",
-    # heat, burning, melting
-    r"गरम\S*", r"गर्म\S*", r"ga+ra+m\S*", r"garm\S*", r"तप रह\S*", r"tap rah\S*", r"hot", r"heat\S*", r"overheat\S*",
-    r"पिघल\S*", r"pigh(?:al|l)\S*", r"melt\S*", r"जल(?:ा|ी|े|ता|ती|ते|न|ने)?", r"जल (?:गय|रह)\S*", r"झुलस\S*",
-    r"ja+l(?:a|i|e|ta|ti|te|ne|an)?", r"ja+l (?:gay|gai|gya|gyi|rah|rhi|rha)\S*", r"jhulas\S*", r"burn\S*",
-    # other words for the same: smoke, a bad smell, a swollen battery, a short, a black mark, acid, a bang
-    r"स्मोक\S*", r"बू", r"boo", r"गुब्बार\S*", r"gubba?a?r\S*", r"(?:ph|f)(?:oo|u)l(?:ne)? (?:gay|gai|rah|lag)\S*",
-    r"(?:शॉर्ट|शार्ट|short|shot) ?(?:सर्किट|circuit)\S*", r"काल[ाी] (?:पड़|हो)\S*", r"kaa?l[ai] (?:pad|ho)\S*",
-    r"तेज़ाब\S*", r"एसिड", r"acid", r"tez(?:a|aa)b", r"बूम", r"boom", r"शोल\S*",
     r"(?:करंट|current) (?:\S+ ){0,3}(?:बॉडी|हाथ|body|haa?th)\S*", r"(?:को|ko) (?:करंट|current)",
+    r"(?:शॉर्ट|शार्ट|short|shot) ?(?:सर्किट|circuit)\S*",
+    # heat, burning, melting, black marks
+    r"गरम\S*", r"गर्म\S*", r"ga+ra+m\S*", r"garm\S*", r"तप (?:रह|गय)\S*", r"तपत\S*", r"tap (?:rah|gay)\S*",
+    r"हॉट", r"hot", r"हीट\S*", r"ओवर ?हीट\S*", r"heat\S*", r"over ?heat\S*", r"warm\S*", r"boil\S*",
+    r"पिघल\S*", r"pigh(?:al|l)\S*", r"मेल्ट\S*", r"melt\S*", r"जल(?:[ा-ौ]\S*|न\S*|कर\S*|त\S*)?",
+    r"जल (?:गय|रह|चुक)\S*", r"झुलस\S*", r"ja+l(?:a|i|e|ta|ti|te|n\w*|kar\w*)?",
+    r"ja+l (?:gay|gai|gya|gyi|rah|rhi|rha)\S*",
+    r"jhulas\S*", r"बर्न\S*", r"burn\S*", r"scorch\S*", r"charr?ed", r"blister\S*", r"काल[ाीे] (?:पड़|हो|हु)\S*",
+    r"kaa?l[aie] (?:pad|ho|hu)\S*",
     # said outright
-    r"खतर\S*", r"khat(?:a)?r\S*", r"danger\S*", r"बचाओ", r"bachao",
+    r"डेंजर", r"खतर\S*", r"khat(?:a)?r\S*", r"danger\S*", r"emergency", r"बचाओ", r"bachao",
 )))
-_BURNING = _words(r"जल(?:ा|ी|े|ता|ती|ते|न|ने| रह\S*)?|ja+l(?:a|i|e|ta|ti|te| rah\S*| rhi| rha)?")
 _LIT = _words(r"जल(?:ता|ती| रह\S*)?|ja+l(?:ta|ti| rah\S*| rhi| rha)?")
 _LAMP = r"(?:बत्ती|लाइट|लैंप|bat+i|light|lamp|indicator)"
 _THING = _words(r"कुछ|प्लग|तार|बैटरी|सॉकेट|kuch|plug|ta+r|wire|battery|socket")
@@ -273,6 +278,10 @@ _DONE = _words(
 )
 _NEG = _words(rf"{_NOT}|न|ना|na|no|nope|not|नो|isnt|arent|doesnt")
 _YES = _words(r"हां|हा|जी|हम्म|बिल्कुल|यस|haa*n?|han|hanji|haanji|ji|hmm+|bilkul|yes|yeah|yep|yup|sahi|सही")
+_A_YES = r"(?:हां|हा|जी|यस|बिल्कुल|सही|है|haa*n?|han|hanji|haanji|ji|yes|yeah|yep|yup|bilkul|sahi|hai)"
+_PLAIN_YES = _words(rf"{_A_YES}(?: {_A_YES})*")
+_SOMETHING = _words(r"कुछ है|kuch hai|something")
+_LEADING_NO = re.compile(rf"^(?:जी |ji )?(?:{_NOT}|no|nope) ")
 _ON = _words(r"lit|on|चालू|chalu|चल रह\S*|chal rah\S*|working|आ रही|aa rahi")
 _OFF = _words(r"बंद|band|off|गय\S*|चली गय\S*|gayi|gai|gone|dark|अंधेरा|andhera|बुझ\S*|bujh\S*|dead")
 _DOWN = _words(r"नीचे|neeche|niche|down|गिर\S*|gir\S*|tripped|ट्रिप\S*|off|बंद|band")
@@ -291,30 +300,46 @@ _QUESTIONS = ("SMELL_HEAT", "LOOK_LIGHTS", "LOOK_BREAKER", "LOOK_LAMP")
 _TOLD_WHERE = "WHERE"
 
 
+_NO_WORD = rf"(?:{_NOT}|ना|na|no|nope|nothing|none)"
+_FILL = (r"(?:कुछ|कोई|भी|तो|जी|सर|भाई|बिलकुल|बिल्कुल|ऐसा|अभी|यहां|है|हे|हैं|दिख|रहा|kuch|koi|bhi|to|ji|sir|bhai|bilkul|aisa|"
+         r"abhi|yahan|hai|hain|dikh|raha|at all|there|here|is|it)")
+_OK_WORD = r"(?:ठीक|सही|theek|thik|teek|sahi|fine|ok|okay|good)"
+_PLAIN_NO = _words(rf"(?:{_FILL} )*{_NO_WORD}(?: (?:{_FILL}|{_NO_WORD}))*")
+_ALL = r"(?:सब|sab|all|everything|everything is|its)"
+_ALL_OK = _words(rf"(?:(?:{_NO_WORD}|{_FILL}) )*(?:{_ALL} )?{_OK_WORD}(?: {_FILL})*")
+
+
+def _all_clear(clauses: list[str]) -> bool:
+    """Every part is a plain "no" or "all fine". "theek nahi hai" and "abhi dekha nahi" are neither."""
+    return all(_PLAIN_NO.fullmatch(c) or _ALL_OK.fullmatch(c) for c in clauses)
+
+
 def _value(match: re.Match) -> int:
     word = match["a"] or match.groupdict().get("b")
     return int(word) if word.isdigit() else NUMBERS[word]
 
 
-def _answer(text: str, step: str, neg: bool) -> Claim | None:
-    """Yes or no to a question step."""
-    yes = bool(_YES.search(text))
+def _answer(clauses: list[str], step: str) -> Claim | None:
+    """Yes or no to a question step, or to a question nobody named."""
+    text = " ".join(clauses)
+    yes, neg = bool(_YES.search(text)), bool(_NEG.search(text))
     if step == "SMELL_HEAT":
-        if neg:
+        if _all_clear(clauses):  # only this lets a hand near the charger
             return Claim("answer", "no")
-        if _FIXED.search(text):  # "sab theek hai": nothing wrong. With a yes in front it could mean either.
-            return None if yes else Claim("answer", "no")
-        return Claim("hazard", "yes") if yes or _words(r"कुछ है|kuch hai|something").search(text) else None
+        something = _SOMETHING.search(text) or (yes and not _FIXED.search(text))
+        return Claim("hazard", "yes") if something and not neg else None
+    if not step:
+        if all(_PLAIN_NO.fullmatch(c) for c in clauses):
+            return Claim("answer", "no")
+        return Claim("answer", "yes") if all(_PLAIN_YES.fullmatch(c) for c in clauses) else None
+    # "upar" is the no of a breaker, "band" the no of a lamp. "upar nahi hai" denies the no: ask again.
+    yes_word, no_word = (_DOWN, _UP) if step == "LOOK_BREAKER" else (_ON, _OFF)
+    on, off = bool(yes_word.search(text)), bool(no_word.search(text))
     if neg:
-        return Claim("answer", "no")
-    if step == "LOOK_BREAKER":
-        down, up = _DOWN.search(text), _UP.search(text)
-        if down or up:
-            return None if down and up else Claim("answer", "yes" if down else "no")
-    else:
-        on, off = _ON.search(text), _OFF.search(text)
-        if on or off:
-            return None if on and off else Claim("answer", "yes" if on else "no")
+        inner = bool(_NEG.search(_LEADING_NO.sub("", text)))
+        return None if off and inner else Claim("answer", "no")
+    if on or off:
+        return None if on and off else Claim("answer", "yes" if on else "no")
     return Claim("answer", "yes") if yes else None
 
 
@@ -350,9 +375,11 @@ def understand(text: str, lang: str = "hi", open_step: str | Step | None = None)
     elif _DONE.search(said) and not neg:
         claim = Claim("done")
     elif step in _QUESTIONS:
-        claim = _answer(said, step, neg)
+        claim = _answer(clauses, step)
     elif _FIXED.search(said) and not neg and not _WILL.search(said):
         claim = Claim("fixed")
+    elif not step:
+        claim = _answer(clauses, step)
 
     if claim:
         return [Claim(claim.kind, claim.value, socket, battery, claim.confidence)]

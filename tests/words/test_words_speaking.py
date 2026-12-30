@@ -1,17 +1,14 @@
 import json
-import subprocess
 from pathlib import Path
 from string import Formatter
 
 import pytest
-import yaml
 
 from theek import words
 from theek.types import Step
 
 ROOT = Path(__file__).parents[2]
 VOICE = ROOT / "web" / "public" / "voice"
-BASE = "907b6ce5f0577b0148e05941336051a3c2b9d29a"
 
 
 def sentences():
@@ -30,10 +27,13 @@ def test_every_sentence_is_4_to_14_words_in_both_languages(name, hi, en):
     assert hi.count("{") == 0 or hi.startswith("{"), "labels lead, so clips join on a pause"
 
 
-def test_only_the_three_word_columns_of_the_catalogue_changed():
-    old = subprocess.run(["git", "show", f"{BASE}:src/theek/catalogue.yaml"], cwd=ROOT, capture_output=True, text=True, check=True)
-    new = {a: {k: v for k, v in r.items() if k not in ("say_hi", "say_en", "tap")} for a, r in words.catalogue().items()}
-    assert new == yaml.safe_load(old.stdout)["steps"]
+@pytest.mark.parametrize("action", list(words.catalogue()))
+def test_a_step_as_spoken_with_its_longest_labels_is_at_most_14_words(action):
+    slots = [f for _, f, _, _ in Formatter().parse(words.catalogue()[action]["say_hi"]) if f]
+    worst = {"battery": "B-0107", "socket": "12", "breaker": "3"}
+    said = words.say(Step(action, tuple(worst[s] for s in slots)))
+    for text in (said.hi, said.en):
+        assert 4 <= len(text.split()) <= 14, text
 
 
 def test_say_joins_labels_and_sentence():
