@@ -181,8 +181,8 @@ function words(r, text) {
       ask(r, c);
     }
   } else if (c?.step?.action === "SMELL_HEAT" && text === "ठीक है") {
-    answer(r, c.step.id, "no"); // "It is fine" answers this question. words.py reads it so too
-    return { understood: [{ kind: "answer", value: "no", confidence: 1 }], reply_en: "", reply_hi: "" };
+    // Here the bare words mean "no smoke", and speech never clears this question.
+    return { understood: [{ kind: "answer", value: "no", confidence: 1 }], reply_en: CLIPS.en.say_tap_please, reply_hi: CLIPS.hi.say_tap_please };
   } else if (c?.state === "working" && kind === "fixed") {
     trace(r, c, "heard", "Partner: “theek hai”.", "पार्टनर: “ठीक है”।");
     c.retry = c.step?.waits_for === "word";

@@ -11,7 +11,7 @@ type Words = [hi: string, en: string];
 export const claimed = (c?: Case | null) =>
   !!c?.trace.some((x) => x.kind === "heard" && /ठीक|theek|fixed|fine/i.test(x.text_hi + x.text_en));
 
-/** What "ठीक है" stands for: it is repaired. The bare words would also answer "no" to the question about smoke. */
+/** What "ठीक है" stands for: it is repaired. At the question about smoke the bare words mean "no smoke". */
 export const FIXED = "ठीक हो गया";
 
 /** One asking of one step: the same step may be asked again later. */
@@ -214,7 +214,7 @@ export function Phone({
   const busy = c && ["working", "verifying"].includes(c.state);
   const view = step && !waiting ? { big: [step.say_hi, step.say_en] as Words, more: undefined } : situation(c, station.line);
   const measured = busy ? c.trace.findLast((x) => x.kind === "measured") : undefined;
-  const heard: Words | null = step?.heard && !waiting ? [`हमने सुना: “${step.heard}”`, `We heard: “${step.heard}”`] : null;
+  const heard: Words | null = step?.heard && !waiting && !step.say_hi.includes(step.heard) ? [`हमने सुना: “${step.heard}”`, `We heard: “${step.heard}”`] : null;
   const saw = heard || (reply?.on === (step && asked(step)) && reply?.w) || (measured && step && !waiting ? [measured.text_hi, measured.text_en] : null);
   // He taps the socket itself. "I cannot" has its own button below, always.
   const taps = !step ? [] : step.action === "WHERE" ? Array.from({ length: station.line.sockets }, (_, i) => String(i + 1)).map((n) => ({ id: n, hi: n, en: n })) : step.tap.filter((x) => x.id !== "cannot");
