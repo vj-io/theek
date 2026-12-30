@@ -42,7 +42,7 @@ Three decisions shape everything:
 
 1. **The product cannot see the truth.** The simulated shop is a separate program. It sends battery reports, like a fleet would, and nothing else. `src/theek` has no import of it and no address for it, and a test fails if that changes. When Theek names a cause, it has worked it out.
 2. **The diagnosis is arithmetic, not a language model.** A model may listen to a free sentence. It never picks a step, never sends one and never closes a case. The same reports give the same decision every time, without a network.
-3. **One process, one database file.** A station case is small and a city is a few thousand of them. Section 8 says what changes for a real network.
+3. **One process, one database file.** A station case is small and a city is a few thousand of them. Section 8 says what changes for a real network. A restart ends the open rooms; the trace in the database stays.
 
 ## 2. The agent loop
 
@@ -68,7 +68,7 @@ flowchart TD
 
 ## 3. Belief
 
-Input is one line per battery: charging, weak, none, full, silent. The state is a probability for every cause at every place, for every pair of two causes at once, for "something I do not know" and for "nothing is wrong". For a station of 12 sockets that is about 1,600 to 2,200 combinations, small enough to compute exactly. There is no sampling and no training.
+Input is one line per battery: charging, weak, none, full, silent. The state is a probability for every cause at every place, for every pair of two causes at once, for "something I do not know" and for "nothing is wrong". For a station of 12 sockets that is about 1,500 combinations, small enough to compute exactly. There is no sampling and no training.
 
 - **Evidence is what a measured action does.** "Push the plug at socket 3" is followed by three reports of the battery there. If its current starts, a loose plug gains, a dead charger loses.
 - **Words count as evidence with a known error.** Each partner has a reliability, learned from the times when his word could be compared with the current. A yes or no moves the belief a little and proves nothing.
@@ -80,7 +80,7 @@ The starting values are in `src/theek/brain/beliefs.yaml` with a reason beside e
 
 ## 4. Choice
 
-For each allowed step the agent adds up, in minutes of one socket not charging: the time and patience of the partner, the chance that the step repairs something, the sockets that stay dark meanwhile, the drivers on the way, and the price and delay of a technician. It takes the lowest sum. The trace shows the alternatives with their numbers, so a person can disagree with a reason.
+For each allowed step the agent adds up, in minutes of one socket not charging: the time and patience of the partner, the chance that the step repairs something, the sockets that stay dark meanwhile, the drivers on the way, and the price and delay of a technician. It takes the lowest sum. Where stations share a power line, it first waits one minute, because neighbours go dark and come back a little apart. The trace shows the alternatives with their numbers, so a person can disagree with a reason.
 
 ## 5. The gate
 
@@ -94,7 +94,7 @@ For each allowed step the agent adds up, in minutes of one socket not charging: 
 | A danger that was only heard | Everything stops, and it is asked back once by tap |
 | Speech cannot clear a danger | The answer to the smoke question must be a tap |
 | One breaker reset per case | A second trip means a technician |
-| No repair in the dark | While the area has no power, nobody is asked to touch anything |
+| No breaker in the dark | While the area has no power, no breaker is touched. The choice asks for no other repair either, because none could show a current |
 
 ## 6. A case from first sign to close
 
@@ -105,8 +105,10 @@ sequenceDiagram
   participant P as Partner
   participant D as Drivers
   B->>T: battery 86 had current, now none, three times
-  T->>T: opens the case, compares the neighbours
+  T->>T: opens the case
   T->>D: hold a pair, or go to the next station
+  T->>P: Battery 86: tap the number of its socket
+  P->>T: 3
   T->>P: Smoke, smell, heat, water? (tap)
   P->>T: No
   T->>P: Push the plug at socket 3
@@ -121,7 +123,7 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-  [*] --> working: batteries, partner or driver
+  [*] --> working: batteries or partner
   working --> waiting_power: area dark
   waiting_power --> working: current returns
   working --> waiting_technician: tools needed, steps used up, or unknown
@@ -135,10 +137,13 @@ stateDiagram-v2
   hazard --> working: control room only
   working --> human: taken over, or no answer
   human --> working: handed back
+  human --> watching: closing rule met
+  verifying --> hazard: danger
+  watching --> hazard: danger
   closed --> [*]
 ```
 
-**The closing rule.** Every affected socket showed current in three reports in a row since the last step, in a battery with room to charge, and no battery under suspicion is still without current. A full battery draws nothing and therefore proves nothing. A socket that nobody could test is listed as "not proven" and keeps the case open.
+**The closing rule.** Every affected socket showed current in three reports in a row since the last step, in a battery with room to charge, and no battery under suspicion is still without current. A full battery draws nothing and therefore proves nothing. The battery must be known to stand in that socket, because its current changed when that socket was touched. Where nobody knows its place, counting can prove it: when all twelve batteries of twelve sockets charge at once, every socket works. A socket that nobody could test is listed as "not proven" and keeps the case open.
 
 ## 7. Drivers
 

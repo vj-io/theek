@@ -113,7 +113,7 @@ export interface Case {
   station: string;
   opened: string;
   state: CaseState;
-  opened_by: "batteries" | "partner" | "driver";
+  opened_by: "batteries" | "partner";
   affected: number[]; // Sockets known to be down. Empty while nobody knows which: then `proof` has all of them
   belief: Belief[];
   unknown_p: number | null;
