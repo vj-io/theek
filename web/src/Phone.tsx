@@ -216,8 +216,8 @@ export function Phone({
   const measured = busy ? c.trace.findLast((x) => x.kind === "measured") : undefined;
   const heard: Words | null = step?.heard && !waiting ? [`हमने सुना: “${step.heard}”`, `We heard: “${step.heard}”`] : null;
   const saw = heard || (reply?.on === (step && asked(step)) && reply?.w) || (measured && step && !waiting ? [measured.text_hi, measured.text_en] : null);
-  // He taps the socket itself. What he cannot do has its own button below, always.
-  const taps = !step ? [] : step.action === "WHERE" ? [...Array.from({ length: station.line.sockets }, (_, i) => String(i + 1)).map((n) => ({ id: n, hi: n, en: n })), ...step.tap.filter((x) => !Number(x.id))] : step.tap.filter((x) => x.id !== "cannot");
+  // He taps the socket itself. "I cannot" has its own button below, always.
+  const taps = !step ? [] : step.action === "WHERE" ? Array.from({ length: station.line.sockets }, (_, i) => String(i + 1)).map((n) => ({ id: n, hi: n, en: n })) : step.tap.filter((x) => x.id !== "cannot");
   const claim = !!busy && (said === c.id || claimed(c));
   return (
     <section className="phone" aria-label={both([`पार्टनर का फ़ोन, ${station.name}`, `Partner's phone, ${station.name}`])[0]}>
@@ -240,7 +240,7 @@ export function Phone({
         </p>
       )}
       <div className="phone-body">
-        <div className="phone-saw" aria-live="polite">{saw && <><strong lang={langs[0]}>{both(saw)[0]}</strong> <span className="second small" lang={langs[1]}>{both(saw)[1]}</span></>}</div>
+        <div className="phone-saw" aria-live="polite">{saw && <><strong lang={langs[0]}>{both(saw)[0]}</strong> {!heard && <span className="second small" lang={langs[1]}>{both(saw)[1]}</span>}</>}</div>
         <div className="phone-picture">
           {step && !waiting ? <StepPicture step={step} /> : <RackPicture sockets={station.line.sockets} missing={busy ? c.affected : []} />}
           {step && !waiting && (

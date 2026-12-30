@@ -98,18 +98,60 @@ test("a step is spoken with its own clips", async ({ page, request }) => {
   expect((await clip).headers()["content-type"]).toContain("audio"); // Not the page that stands in for a missing file
 });
 
-test("he taps the socket a battery is in; the service lists only what he cannot do", async ({ page, request }) => {
+// The longest sentences of src/theek/catalogue.yaml
+const CANNOT = { id: "cannot", hi: "मुझसे नहीं होगा", en: "I cannot" };
+const WHERE = { id: "WHERE:B-0086", action: "WHERE", args: ["B-0086"], say_hi: "छियासी नंबर बैटरी: यह जिस सॉकेट में है, उसका नंबर दबाइए।", say_en: "Battery 86: tap the number of its socket.", tap: [CANNOT] };
+const MOVE = { id: "MOVE:B-0086:4", action: "MOVE", args: ["B-0086", "4"], say_hi: "छियासी नंबर बैटरी, चार नंबर वाला सॉकेट: इसे उस सॉकेट में लगाइए।", say_en: "Battery 86, Socket 4: put this battery into this socket.", tap: [{ id: "done", hi: "हो गया", en: "Done" }, CANNOT] };
+
+test("he taps the socket a battery is in, or that he cannot tell", async ({ page, request }) => {
   const room = await makeRoom(request);
   await room.pull();
   const state = await room.live((s) => s.cases[0]?.step);
-  Object.assign(state.cases[0]!.step!, { id: "WHERE:B-0086", action: "WHERE", args: ["B-0086"], tap: [{ id: "cannot", hi: "पता नहीं चल रहा", en: "I cannot tell" }] });
+  Object.assign(state.cases[0]!.step!, WHERE);
   await page.route("**/live", (r) => r.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify(state)}\n\n` }));
-  await page.route("**/answer", (r) => r.fulfill({ json: {} }));
-  await page.goto(`#/partner/${room.code}/${room.id}/${room.tokens.partner}`);
-  await expect(page.locator(".answers .rocker")).toHaveCount(13);
-  const sent = page.waitForRequest("**/answer");
-  await page.getByRole("button", { name: "7", exact: true }).click();
-  expect((await sent).postDataJSON()).toEqual({ step: "WHERE:B-0086", tap: "7" });
+  const sent: unknown[] = [];
+  await page.route("**/answer", (r) => (sent.push(r.request().postDataJSON()), r.fulfill({ json: {} })));
+  for (const name of [/^7$/, /I cannot/]) {
+    await page.goto(`#/partner/${room.code}/${room.id}/${room.tokens.partner}`);
+    await page.reload();
+    await expect(page.locator(".answers .rocker")).toHaveCount(12);
+    await page.getByRole("button", { name }).click();
+  }
+  await expect.poll(() => sent).toEqual([{ step: WHERE.id, tap: "7" }, { step: WHERE.id, tap: "cannot" }]);
+});
+
+test("the longest step fits a small phone and the stage without scrolling", async ({ page, request }) => {
+  const room = await makeRoom(request);
+  await room.pull();
+  const state = await room.live((s) => s.cases[0]?.step);
+  const smell = { ...state.cases[0]!.step! };
+  expect(smell.action).toBe("SMELL_HEAT");
+  // One message on a stream that stays open: a stream that ends brings the line about the lost connection.
+  const hold = () =>
+    page.addInitScript((message) => {
+      const real = window.fetch;
+      window.fetch = (url, init) =>
+        String(url).endsWith("/live") ? Promise.resolve(new Response(new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode(message)) }))) : real(url, init);
+    }, `data: ${JSON.stringify(state)}\n\n`);
+  const fits = async (height: number, step: string) => {
+    await page.locator(".answers .rocker").first().waitFor();
+    await expect(page.locator(".lost")).toHaveCount(0);
+    const [answer, always] = await Promise.all([page.locator(".answers .rocker").last().boundingBox(), page.locator(".phone-always").boundingBox()]);
+    expect(answer!.y + answer!.height, `${step} at ${height} px`).toBeLessThanOrEqual(always!.y);
+    expect(always!.y + always!.height, `${step} at ${height} px`).toBeLessThanOrEqual(height);
+  };
+  for (const step of [smell, MOVE, WHERE]) {
+    Object.assign(state.cases[0]!.step!, step);
+    await hold();
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto("about:blank");
+    await page.goto(`/#/partner/${room.code}/${room.id}/${room.tokens.partner}`);
+    await fits(640, step.action);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("about:blank");
+    await openStage(page, room, true);
+    await fits(720, step.action);
+  }
 });
 
 test("one repair with the keyboard alone", async ({ page, request }) => {

@@ -125,12 +125,12 @@
   flex: 1 0 auto;
 }
 .say {
-  font-size: 30px;
+  font-size: 28px;
   font-weight: 700;
   line-height: 1.4;
 }
 .say:lang(hi) {
-  line-height: 1.6;
+  line-height: 1.5;
 }
 .say2 {
   color: var(--ink-2);
@@ -188,6 +188,57 @@
   background: #fff;
   border: 3px solid var(--danger);
   box-shadow: 0 2px 0 var(--ink);
+}
+
+/* The longest sentence, its picture and its buttons fit without scrolling, on a small phone and on a 720 px laptop. */
+@media (max-height: 859px) {
+  .phone-top {
+    grid-template-columns: 126px 1fr;
+    padding: 8px 12px;
+  }
+  .phone-line {
+    gap: 0;
+  }
+  .phone-line dd {
+    font-size: 26px;
+  }
+  .phone-body {
+    padding: 4px 14px 8px;
+  }
+  .phone-saw {
+    min-height: 25px;
+    line-height: 1.4;
+  }
+  .phone-picture {
+    flex-basis: 118px;
+    min-height: 118px;
+  }
+  .say {
+    font-size: 24px;
+    line-height: 1.35;
+  }
+  .say:lang(hi) {
+    line-height: 1.45;
+  }
+  .say2 {
+    line-height: 1.4;
+  }
+  .answers {
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .phone .rocker {
+    min-height: 58px;
+  }
+  .answers.rack {
+    gap: 6px;
+  }
+  .answers.rack .rocker {
+    min-height: 44px;
+  }
+  .phone-always {
+    padding: 8px 14px 10px;
+  }
 }
 
 /* The plate on every transformer in India. Nothing else in the product is solid red. */
