@@ -253,7 +253,6 @@ export function Phone({
           <Claim side="left"><span lang="en">“It is fine”</span></Claim>
         ) : (
           <dl className="phone-line">
-            <div><dt lang={langs[0]}>{both(["चालू सॉकेट", "Working sockets"])[0]}</dt><dd>{reported ? station.line.working : "–"}<small>/{station.line.sockets}</small></dd></div>
             <div><dt lang={langs[0]}>{both(["तैयार जोड़ी", "Pairs ready"])[0]}</dt><dd>{reported ? Math.floor(station.line.full / 2) : "–"}</dd></div>
           </dl>
         )}

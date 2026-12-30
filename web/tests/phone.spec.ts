@@ -107,7 +107,7 @@ test("before the first report nothing is full and nothing is down", async ({ pag
   const room = await makeRoom(request, "table");
   await page.goto(partner(room));
   await expect(page.locator(".phone-say")).toContainText("Waiting for the batteries.");
-  await expect(page.locator(".phone-line")).not.toContainText("0");
+  await expect(page.locator(".phone-line")).toHaveText("तैयार जोड़ी–");
   await expect(page.getByRole("meter")).toHaveAttribute("aria-valuetext", "कोई माप नहीं");
   await page.goto(`#/control/${room.code}/${room.tokens.control}`);
   await expect(page.locator(".control")).toContainText("Waiting for the batteries.");

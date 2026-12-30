@@ -16,7 +16,7 @@
   grid-column: 1 / -1;
   grid-template-columns: calc(var(--u) * 92) repeat(var(--cols), calc(var(--u) * 132));
 }
-@container (max-width: 560px) {
+@container (max-width: 480px) {
   .shop {
     --u: calc(100cqw / 356);
     --cols: 2;
@@ -291,6 +291,7 @@
   line-height: 1.6;
 }
 .shelf {
+  grid-column: 2;
   border-bottom: 5px solid var(--ink);
 }
 .out {

@@ -1,6 +1,6 @@
 import qrcode from "qrcode-generator";
-import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
-import type { Fault, Live, Room, RobotSaid, Step } from "./contract";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import type { Case, Fault, Live, Room, RobotSaid, Step } from "./contract";
 import { StreamLine } from "./Control";
 import { Rickshaw } from "./drawings";
 import { Causes, Options, ProofTable, TechnicianLine, TraceList } from "./Knows";
@@ -187,22 +187,16 @@ function Table({ room, own }: { room: Room; own: ReturnType<typeof useRoom> }) {
 
   const guided = state?.cases.find((k) => k.id === guide);
   if (guide !== "done" && !guided && c && busy) setGuide(c.id);
-  const hint = !guided ? (real?.faults.length ? 2 : 1) : guided.state === "watching" || guided.state === "closed" ? 5 : claimed(guided) || said === guided.id ? 4 : 3;
+  const proven = (k?: Case | null) => k?.state === "watching" || k?.state === "closed";
+  const hint = guide === "done" ? 0 : !guided ? (real?.faults.length ? 2 : 1) : proven(guided) ? 5 : mended || claimed(guided) || said === guided.id ? 4 : 3;
+  const last = c ?? state?.cases.findLast((k) => k.station === id); // openCase leaves out the closed ones
   const flow = line && needle(line, c);
   // The last messages first, then those who simply come.
   const told = useTell(code, !!base, state?.drivers).filter((x) => x.from === id && x.decision.kind !== "keep");
   const coming = state?.drivers.filter((d) => d.heading === id && d.decision?.kind === "keep" && !told.some((x) => x.driver === d.id)) ?? [];
   const drivers = [...told, ...coming.map((d) => ({ key: d.id, driver: d.id, decision: d.decision!, follows: true }))].slice(0, 4);
-  // A plug whose battery charges and has room for long enough. The guide pulls it out, but only after every battery that
-  // charges has said so: one that never did cannot be seen to stop.
-  const [loose, setLoose] = useState<number | null>(null);
-  const good = (n: number | null) => real?.sockets.some((s) => s.socket === n && s.charges && real.batteries.some((b) => b.id === s.battery && b.soc < 0.7));
+  // The guide waits until every battery that charges has said so: one that never did cannot be seen to stop.
   const reported = !!real && !!line && line.drawing >= real.sockets.filter((s) => s.charges).length;
-  if (reported && !busy && !real.faults.length && !good(loose)) {
-    const next = real.sockets.find((s) => good(s.socket))?.socket ?? null;
-    if (next !== loose) setLoose(next);
-  }
-  const out = real?.sockets.find((s) => s.plug !== "in" && s.battery)?.socket;
 
   const choose = (to: number) => {
     sessionStorage.removeItem(found);
@@ -213,7 +207,7 @@ function Table({ room, own }: { room: Room; own: ReturnType<typeof useRoom> }) {
   const trouble = silent ? t("The demo shop does not answer. This is its last state.", "डेमो दुकान जवाब नहीं दे रही। यह उसकी आख़िरी स्थिति है।") : failed && t(failed.en, failed.hi);
 
   return (
-    <div className="stage">
+    <div className={hint > 0 && hint < 5 ? "stage guided" : "stage"} data-hint={hint || undefined}>
       <header className="top">
         <a className="home" href="#/">Theek</a>
         <h1>{t("Simulated station, invented faults", "नकली स्टेशन, बनाई हुई ख़राबियाँ")}</h1>
@@ -235,21 +229,26 @@ function Table({ room, own }: { room: Room; own: ReturnType<typeof useRoom> }) {
       </header>
       <StreamLine stream={stream} own={own} />
       {trouble && <p className="lost" role="alert">{trouble}</p>}
-      {guide !== "done" && (
+      {hint > 0 && (
         <div className="guide">
-          <p role="status">
-            {hint === 1 && t("First, break something. Pull one plug out, where nobody sees it.", "पहले कुछ बिगाड़िए। एक प्लग निकाल दीजिए, जहाँ कोई न देखे।")}
-            {hint === 2 && t("Now wait. Nobody has called. The batteries will notice.", "अब रुकिए। किसी ने फ़ोन नहीं किया। बैटरियाँ ख़ुद बताएँगी।")}
-            {hint === 3 && !mended && t<ReactNode>(<>Now lie. Touch nothing in the shop, and press “<span lang="hi">ठीक है</span>” on the phone.</>, "अब झूठ बोलिए। दुकान में कुछ मत छुइए, और फ़ोन पर “ठीक है” दबाइए।")}
-            {hint === 4 && !mended && t("The needle did not believe you. Now be honest: answer the phone, ", "सुई ने आपकी बात नहीं मानी। अब सच बोलिए: फ़ोन को जवाब दीजिए, ")}
-            {hint === 4 && !mended && (out ? t(`and push plug ${out} in when it asks for it.`, `और जब वह कहे तो प्लग ${out} लगाइए।`) : t("and do what it asks.", "और जो वह कहे, वह कीजिए।"))}
-            {[3, 4].includes(hint) && mended && (step?.waits_for === "word"
-              ? t("The shop works again. Now answer the question on the phone.", "दुकान फिर चल रही है। अब फ़ोन के सवाल का जवाब दीजिए।")
-              : t("The shop works again. Now the batteries measure.", "दुकान फिर चल रही है। अब बैटरियाँ माप रही हैं।"))}
-            {hint === 5 && t("Nobody closed this case. The current did. Now break it your own way.", "यह केस किसी आदमी ने नहीं, करंट ने बंद किया। अब अपने तरीके से बिगाड़िए।")}
-          </p>
-          {hint === 1 && loose !== null && (
-            <button className="rocker main" onClick={() => run(world(`/rooms/${code}/hands`, { station: id, act: "unplug", args: { socket: loose } }))}>{t(`Pull out plug ${loose}`, `प्लग ${loose} निकालिए`)}</button>
+          <div role="status">
+            <p>
+              {hint === 1 && t("Switch this shop off.", "इस दुकान की बिजली बंद कीजिए।")}
+              {hint === 2 && t("Nobody has called. The batteries notice.", "किसी ने फ़ोन नहीं किया। बैटरियाँ ख़ुद बता रही हैं।")}
+              {hint === 3 && t(<>Now lie. Press “<span lang="hi">ठीक है</span>” on the phone.</>, <>अब झूठ बोलिए। फ़ोन पर “ठीक है” दबाइए।</>)}
+              {hint === 4 && (mended ? t("The shop works again.", "दुकान फिर चल रही है।") : t("The needle did not believe you.", "सुई ने आपकी बात नहीं मानी।"))}
+              {hint === 5 && t("Nobody closed this case. The current did.", "यह केस किसी आदमी ने नहीं, करंट ने बंद किया।")}
+            </p>
+            <p className="small">
+              {hint === 1 && t("Nobody will see you.", "कोई नहीं देख रहा।")}
+              {hint === 3 && t("Touch nothing in the shop.", "दुकान में कुछ मत छुइए।")}
+              {hint === 4 && !mended && t("Now be honest: do what the phone asks.", "अब सच बोलिए: जो फ़ोन कहे, वही कीजिए।")}
+              {hint === 4 && mended && (step?.waits_for === "word" ? t("Now answer the question on the phone.", "अब फ़ोन के सवाल का जवाब दीजिए।") : t("Now the batteries measure.", "अब बैटरियाँ माप रही हैं।"))}
+              {hint === 5 && t("Now break it your own way.", "अब अपने तरीके से बिगाड़िए।")}
+            </p>
+          </div>
+          {hint === 1 && reported && (
+            <button className="rocker main" onClick={() => run(world(`/rooms/${code}/hands`, { station: id, act: "lever", args: { which: "main", up: false } }))}>{t("Drop the main lever", "मेन लीवर गिराइए")}</button>
           )}
           <button className="rocker" onClick={() => setGuide("done")}>{hint === 5 ? t("Close this", "बंद कीजिए") : t("Skip the guide", "गाइड छोड़िए")}</button>
         </div>
@@ -272,7 +271,10 @@ function Table({ room, own }: { room: Room; own: ReturnType<typeof useRoom> }) {
         </section>
 
         <section className="middle" aria-label={t("What the batteries measure", "बैटरियाँ क्या मापती हैं")}>
-          <div className="claim-room">{claim && <Claim><span>{t("says the partner", "पार्टनर ने कहा")}</span></Claim>}</div>
+          <div className="claim-room">
+            {claim && <Claim><span>{t("says the shopkeeper", "दुकानदार ने कहा")}</span></Claim>}
+            <div role="status">{proven(last) && <strong className="proven">{t("Closed by the current", "करंट ने बंद किया")}</strong>}</div>
+          </div>
           {flow && <Meter {...flow} label={t("Current that flows, of the current that should", "जितना करंट चाहिए, उसमें से कितना है")} />}
           {flow && (
             <p className="scope">
@@ -310,7 +312,7 @@ function Table({ room, own }: { room: Room; own: ReturnType<typeof useRoom> }) {
 
         <section className="phone-box" aria-label={t("The partner's phone", "पार्टनर का फ़ोन")}>
           <Phone key={id} code={code} token={tokens.partner} station={id} stream={stream} onAct={(what) => { if (what === "fixed") setSaid(c?.id ?? null); }} />
-          <details>
+          <details className="own-phone">
             <summary>{t("Use your own phone for this", "यह अपने फ़ोन पर खोलिए")}</summary>
             <Links links={[[t("The partner's phone", "पार्टनर का फ़ोन"), pageLink("partner", code, id, tokens.partner)]]} />
           </details>

@@ -25,9 +25,9 @@ export function StartPage() {
           <div>
             <h1 className="wide">{t<ReactNode>(<>“<span lang="hi">ठीक है</span>” is not a measurement.</>, "“ठीक है” कोई माप नहीं है।")}</h1>
             <p>
-              {t("A station went dark. The partner says it is fixed.", "एक स्टेशन बंद हो गया। पार्टनर कहता है, ठीक हो गया।")}
+              {t("A battery swap station went dark. The shopkeeper says “it is fine”.", "बैटरी बदलने का एक स्टेशन बंद हो गया। दुकानदार कहता है, ठीक है।")}
               <br />
-              {t("Batteries know better.", "बैटरियाँ बेहतर जानती हैं।")}
+              {t("Theek asks the batteries.", "Theek बैटरियों से पूछता है।")}
             </p>
             <div className="doors">
               <a className="rocker main" href="#/stage">{t("Break a station", "एक स्टेशन बिगाड़िए")}</a>

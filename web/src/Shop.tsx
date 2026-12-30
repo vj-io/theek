@@ -232,7 +232,7 @@ export function Shop({ room, rows, truth, onAct, children }: { room: string; row
       <div className="shop-head">
         {children}
         <svg viewBox="0 0 120 30" role="img" aria-label={truth.lights ? t("The room light is on", "कमरे की लाइट जल रही है") : t("The room light is off", "कमरे की लाइट बंद है")}><Tube on={truth.lights} /></svg>
-        <p className="hand" role="status">
+        <p className="hand small" role="status">
           {held
             ? t(`Battery ${short(held)} is in your hand. Press a place to put it down.`, `बैटरी ${short(held)} आपके हाथ में है। जहाँ रखनी हो, वहाँ दबाइए।`)
             : t("Only you see this. Drag a battery, press a plug, tilt a lever.", "यह सिर्फ़ आप देखते हैं। बैटरी खींचिए, प्लग दबाइए, लीवर उठाइए।")}

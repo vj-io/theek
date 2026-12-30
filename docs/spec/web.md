@@ -34,8 +34,8 @@ Motion: flowing current is a slow dash moving along the wire (stops with `prefer
 One sentence, one meter, two doors.
 ```
  "ठीक है" is not a measurement.                          [ meter, needle at zero ]
- A station went dark. The partner says it is fixed.
- Batteries know better.
+ A battery swap station went dark. The shopkeeper says "it is fine".
+ Theek asks the batteries.
  [ Break a station ]      [ Make this laptop a socket ]
  How it was measured
 ```
@@ -45,20 +45,20 @@ One sentence, one meter, two doors.
 ```
 +-----------------------------+----------------+------------------------------+
 | THE SHOP (only you see it)  |  the needle    | PARTNER'S PHONE              |
-| breakers, wires, 12 sockets |  9 of 12       | same component as page 3     |
-| batteries, shelf, lamp      |                |                              |
-| your hands: drag a battery, |  city strip:   |                              |
+| breakers, wires, 12 sockets |  9 of 12       | same component as page 3,    |
+| batteries, shelf, lamp      |                | without its small needle:    |
+| your hands: drag a battery, |  city strip:   | there is one on the table    |
 | press a plug, tilt a lever  |  drivers told  |                              |
 +-----------------------------+----------------+------------------------------+
 | WHAT THEEK KNOWS (it never sees the shop): causes with probability,         |
 | the options it weighed with minutes, the trace, technician, proof per socket|
 +-----------------------------------------------------------------------------+
 ```
-A drawer "Hide a fault" holds the faults, known and sealed; it says "Theek was never told about these". A line on top always says: simulated station, invented faults. Speed: 1, 10, 30 times, pause. While a question waits for the judge, the speed falls to 1 by itself, and returns after the answer. A guided start (three hints, skippable) leads to the first lie in under 60 seconds: 1 hide a loose plug, 2 say "theek hai" without touching anything, 3 push the plug in and watch.
+A drawer "Hide a fault" holds the faults, known and sealed; it says "Theek was never told about these". A line on top always says: simulated station, invented faults. Speed: 1, 10, 30 times, pause. The clock belongs to the room: the page shows it, and sets it when somebody presses a control. One exception: while a question waits for a judge who has touched the page, the speed falls to 1 by itself, and returns after the answer. A guided start (five steps, skippable, one big line and one small line each) leads to the first lie in under 60 seconds: 1 drop the main lever, 2 the batteries notice, 3 say "theek hai" without touching anything, 4 do what the phone asks, 5 the current closes the case. Until step 5 the page hides what the guide does not need. In the place where his word stood, the closed case says "Closed by the current".
 A button "Let a robot partner do it" plays the steps for people who only watch; the slider beside it sets how often he is wrong.
 
 ### 3. `/partner` Phone
-Status line (12 sockets, 9 working, 4 pairs ready), then one instruction with its drawing (plug, lever, battery to socket), a speaker button (plays by itself after the first touch), the answers, and at the bottom always: "it is fine", "I cannot", "danger". A microphone when `/hear` answers. After each step: "looking at the batteries" with the small needle, then what it saw. "Theek hai" without current: the bubble stays on the screen, the needle stays down, the next step follows. No list of past steps, no jargon, no blame.
+Status line (the needle, 4 pairs ready), then one instruction with its drawing (plug, lever, battery to socket), a speaker button (plays by itself after the first touch), the answers, and at the bottom always: "it is fine", "I cannot", "danger". A microphone when `/hear` answers. After each step: "looking at the batteries" with the small needle, then what it saw. "Theek hai" without current: the bubble stays on the screen, the needle stays down, the next step follows. No list of past steps, no jargon, no blame.
 
 ### 4. `/map` Drivers
 Own drawing: roads are not needed; stations at their true relative places, joined by their feeder lines, drivers as small three-wheelers with a range ring. A judge picks a driver, lowers his range, or drops a new one anywhere and sees the decision and its reason at once. A strip counts arrived well, wasted, stranded, and next to it what would have happened without messages (from the world's ghost run if it exists, otherwise leave it out).

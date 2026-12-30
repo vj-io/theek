@@ -1,4 +1,4 @@
-import { chromium, expect, type Page, test } from "@playwright/test";
+import { chromium, expect, type Locator, type Page, test } from "@playwright/test";
 import { answerHonestly, base, listen, makeRoom, openStage, told, untilTechnician } from "./help";
 
 const FINE = /^ठीक है/;
@@ -45,19 +45,53 @@ test("the clock belongs to the room: a page that only looks shows it and does no
   expect(calls[0]).toEqual({ speed: 30, paused: false });
 });
 
-test("the guide leads from a hidden fault over a lie to a measured repair in under 60 seconds", async ({ page, request }) => {
-  const room = await makeRoom(request);
-  await openStage(page, room, true);
-  const start = Date.now();
-  await page.getByRole("button", { name: /^Pull out plug \d+$/ }).click();
-  await expect(page.locator(".guide")).toContainText("Now lie.");
-  await page.getByRole("button", { name: FINE }).click();
-  await expect(page.locator(".guide")).toContainText("did not believe you");
-  expect(Date.now() - start).toBeLessThan(60_000);
-  await answerHonestly(page, room);
-  await page.getByRole("button", { name: /^Plug \d+: out/ }).click();
-  await expect(page.locator(".guide")).toContainText("The current did.");
-});
+const GUIDE = {
+  en: ["Drop the main lever", "Now lie. Press “ठीक है” on the phone.", "The needle did not believe you.", "Nobody closed this case. The current did.", "Closed by the current", "Main lever", "Hide a fault"],
+  hi: ["मेन लीवर गिराइए", "अब झूठ बोलिए। फ़ोन पर “ठीक है” दबाइए।", "सुई ने आपकी बात नहीं मानी।", "यह केस किसी आदमी ने नहीं, करंट ने बंद किया।", "करंट ने बंद किया", "मेन लीवर", "ख़राबी छिपाइए"],
+};
+for (const [lang, [drop, lie, truth, end, closed, lever, hide]] of Object.entries(GUIDE))
+  test(`the guide leads from a blackout over a lie to a measured repair, ${lang}`, async ({ page, request }) => {
+    const room = await makeRoom(request);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.addInitScript((l) => localStorage.setItem("theek-lang", l), lang);
+    await openStage(page, room, true);
+    const start = Date.now();
+    const big = page.locator(".guide p").first();
+    const answers = page.locator(".answers");
+    const extra = page.locator(".controls > .rocker.main, .speed, .told, .time, .out, .own-phone");
+    /** No button of the phone lies behind the lower ones or under the edge of a 720 px window. */
+    const fits = async () => {
+      const [a, b] = [(await answers.boundingBox())!, (await page.locator(".phone-always").boundingBox())!];
+      expect(a.y + a.height).toBeLessThanOrEqual(b.y);
+      expect(b.y + b.height).toBeLessThanOrEqual(720);
+    };
+    await page.getByRole("button", { name: drop }).click();
+    await expect(big).toHaveText(lie!);
+    for (const x of await extra.all()) await expect(x).toBeHidden();
+    await expect(answers).toBeVisible();
+    await fits();
+    const colour = (l: Locator) => l.evaluate((e) => getComputedStyle(e).backgroundColor);
+    const it = page.locator(".phone-always .rocker").first();
+    expect(await colour(it)).toBe("rgb(22, 33, 29)"); // The button that the guide asks for, and no other, is black
+    expect(await colour(answers.locator(".rocker").first())).toBe("rgb(251, 252, 250)");
+    await it.click();
+    await expect(big).toHaveText(truth!);
+    await expect(page.locator(".phone-saw")).not.toBeEmpty();
+    await fits();
+    expect(Date.now() - start).toBeLessThan(60_000);
+    await expect(page.getByRole("meter").filter({ visible: true })).toHaveCount(1); // One needle, and it did not move
+    await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", "0");
+    await answers.locator(".rocker").first().click(); // No smoke
+    await expect(page.locator(".phone-say .say")).toContainText("लीवर");
+    await fits();
+    await expect(page.locator(".proven")).toHaveCount(0);
+    await page.getByRole("switch", { name: lever, exact: true }).click();
+    await expect(big).toHaveText(end!);
+    await expect(page.locator(".claim-room").getByRole("status")).toHaveText(closed!);
+    await expect(page.locator(".middle .claim")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: hide })).toBeVisible();
+    for (const x of await extra.all()) await expect(x).toBeVisible();
+  });
 
 test("the robot partner repairs a fault without a touch", async ({ page, request }) => {
   const room = await makeRoom(request);
@@ -165,38 +199,26 @@ test("a plug pushed in while a question is open is still measured at full speed"
   await expect(page.locator(".trace .closed")).toHaveCount(1, { timeout: 12_000 }); // 90 seconds at 1x
 });
 
-test("a plug that goes back without an answer: the guide asks for the answer, and the time runs on until the current closes the case", async ({ page, request }) => {
+test("a repair without an answer: the guide asks for the answer, and the time runs on until the current closes the case", async ({ page, request }) => {
   const room = await makeRoom(request, "city", 30);
   await openStage(page, room, true);
-  const guide = page.locator(".guide p");
-  await page.getByRole("button", { name: /^Pull out plug \d+$/ }).click();
+  const guide = page.locator(".guide [role=status]");
+  await page.getByRole("button", { name: "Drop the main lever" }).click();
   await expect(guide).toContainText("Now lie.");
+  await expect(page.locator(".answers")).toBeVisible();
   await page.getByRole("button", { name: FINE }).click();
-  await expect(guide).toContainText(/push plug \d+ in/);
+  await expect(guide).toContainText("Now be honest");
   await expect(page.locator(".phone-saw")).not.toBeEmpty(); // His words were answered
-  await expect(page.locator(".answers")).toBeVisible(); // and the question is still there
   await room.clock({ paused: true });
-  await page.getByRole("button", { name: /^Plug \d+: out/ }).click();
-  await expect(guide).toHaveText("The shop works again. Now answer the question on the phone.");
-  await page.reload(); // It keeps its place, and it names no plug that is not out
-  await expect(guide).toHaveText("The shop works again. Now answer the question on the phone.");
+  await page.getByRole("switch", { name: "Main lever" }).click();
+  await expect(guide).toHaveText("The shop works again.Now answer the question on the phone.");
+  await page.reload(); // It keeps its place
+  await expect(guide).toHaveText("The shop works again.Now answer the question on the phone.");
   await room.clock({ paused: false });
-  await expect(time(page)).toContainText("running at 30×");
-  await expect(guide).toContainText("The current did.", { timeout: 40_000 });
+  await expect(guide).toContainText("The current did.", { timeout: 40_000 }); // At 1x it would take 90 seconds
   await page.reload();
   await page.locator(".cell").nth(11).waitFor();
-  await expect(time(page)).toBeVisible();
   await expect(guide).toContainText("The current did.");
-});
-
-test("the guide names no plug when the fault is something else", async ({ page, request }) => {
-  const room = await makeRoom(request);
-  await openStage(page, room, true);
-  await room.hide(`CHARGER_DEAD:${room.n}`);
-  const guide = page.locator(".guide p");
-  await expect(guide).toContainText("Now lie.");
-  await page.getByRole("button", { name: FINE }).click();
-  await expect(guide).toHaveText("The needle did not believe you. Now be honest: answer the phone, and do what it asks.");
 });
 
 test("a control that did not reach the world says so, and so does a shop that stands still", async ({ page, request }) => {
@@ -228,7 +250,7 @@ test("after a restart of the service every page of the tab offers a new start an
   const [city, table] = [dead(await makeRoom(request)), dead(await makeRoom(request, "table"))];
   for (const [hash, key, room, alive] of [
     ["#/map", "theek-room-city", city, ".map-box"],
-    ["#/stage", "theek-room-city", city, ".phone-top"],
+    ["#/stage", "theek-room-city", city, ".phone-body"],
     ["#/control", "theek-room-city", city, ".learned"],
     ["#/dock", "theek-room-table", table, ".numbers .rocker:enabled"],
   ] as const) {

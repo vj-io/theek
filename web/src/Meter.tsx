@@ -76,7 +76,7 @@ export function Meter({ value, of, label, claim }: { value: number; of: number; 
           );
         })}
         <g className="needle" style={{ transform: `rotate(${deg(share)}deg)` }}>
-          <path d="M118.4 150 119.5 50h1L121.6 150Z" fill="var(--ink)" />
+          <path d="M116.8 150 119.2 50h1.6L123.2 150Z" fill="var(--ink)" />
         </g>
         <path d="M1.5 150H238.5V191.5a3 3 0 0 1-3 3H4.5a3 3 0 0 1-3-3Z" fill="var(--ink)" />
         <circle cx="120" cy="150" r="11" fill="var(--ink)" stroke="var(--face)" strokeWidth="1.5" />
