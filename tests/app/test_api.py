@@ -212,6 +212,7 @@ def test_no_field_reaches_the_wrong_role(role, monkeypatch):
     engine, case = shop.engine, shop.case
     monkeypatch.setattr(views, "reliability", lambda site: "RELIABILITY")
     monkeypatch.setattr(views, "top", lambda belief, n: [("BELIEF", 0.5)])
+    monkeypatch.setattr(views, "cause_words", lambda cause: (cause, cause))
     case.technician = {"state": "sent", "part": "PART", "sent": engine.clock}
     engine.drivers.known = {
         n: Driver(n, engine.clock, 28.6, 77.2, "S02", 9.0, 5.0, 1) for n in ("DRIVER-A", "DRIVER-B")

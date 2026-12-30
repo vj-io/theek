@@ -96,7 +96,8 @@ def test_a_danger_counts_also_in_a_sentence_that_came_too_late(service, model):
     until(lambda: table.case.alarm)
 
 
-def test_one_sentence_of_a_station_is_heard_at_a_time_and_only_a_few_wait(service, model):
+def test_one_sentence_of_a_station_is_heard_at_a_time_and_only_a_few_wait(service, model, monkeypatch):
+    monkeypatch.setattr(api, "SAID_PER_SECOND", 30)
     table, other = Table(*service).broken(), Table(*service).broken()
     for n in range(api.EARS + 3):
         assert say(table, f"{UNCLEAR} {n}")["understood"][0]["kind"] == "unknown"

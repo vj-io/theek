@@ -509,12 +509,12 @@ def test_8_where_current_was_measured_it_says_so():
 def test_15_the_same_word_is_written_once_a_minute_but_each_answer_and_each_danger_is_kept():
     shop = Shop().run(4)
     shop.engine.report("T1")
-    shop.say(Claim("hazard"), heard="smoke")
-    shop.say(NO)
-    shop.say(Claim("hazard"), heard="smoke")
-    shop.say(NO)
+    for _ in range(2):  # faster than the engine looks
+        shop.engine.claims("T1", [Claim("hazard")], heard="smoke")
+        shop.engine.claims("T1", [NO], shop.step.id)
     heard = [r["claim"]["kind"] for r in shop.case.trace if r["kind"] == "heard" and "claim" in r]
     assert heard == ["hazard", "answer", "hazard", "answer"]  # two dangers, and what he tapped to each
+    shop.engine.tick()
     n = len(shop.case.trace)
     for _ in range(50):
         shop.say(FIXED, step=None)
@@ -567,8 +567,9 @@ def test_23_one_battery_is_not_batteries():
 # 16 What is uploaded as a recording -----------------------------------------------------------------------------------
 
 
-def test_16_a_playlist_is_no_recording_and_nothing_it_names_is_opened(tmp_path):
+def test_16_a_playlist_is_no_recording_and_nothing_it_names_is_opened(tmp_path, monkeypatch):
     pytest.importorskip("av")
+    monkeypatch.chdir(tmp_path)
     sound = tmp_path / "secret.wav"
     with wave.open(str(sound), "wb") as w:
         w.setnchannels(1)
@@ -579,7 +580,7 @@ def test_16_a_playlist_is_no_recording_and_nothing_it_names_is_opened(tmp_path):
     with socket.create_server(("127.0.0.1", 0)) as other:
         other.settimeout(0.3)
         there = f"http://127.0.0.1:{other.getsockname()[1]}/a"
-        for playlist in (f"ffconcat version 1.0\nfile '{sound}'\n", f"ffconcat version 1.0\nfile '{there}.wav'\n",
+        for playlist in ("ffconcat version 1.0\nfile 'secret.wav'\n", f"ffconcat version 1.0\nfile '{there}.wav'\n",
                          f"#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXTINF:5,\n{there}.ts\n#EXT-X-ENDLIST\n"):
             with pytest.raises(Refused, match="bad_request"):
                 api._samples(playlist.encode())
