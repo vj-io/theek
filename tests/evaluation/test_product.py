@@ -5,7 +5,7 @@ import pickle
 
 import pytest
 from evaluation.arms import Loud, product
-from evaluation.shop import ID, Healthy, right, until_open
+from evaluation.shop import ID, TECHNICIAN, Healthy, Shop, right, until_open
 
 from world import Robot
 
@@ -54,11 +54,20 @@ def test_the_engine_hears_of_the_technician_and_goes_on(healthy):
     assert shop.notes[-1][0] <= shop.ended < shop.opened + 60 * float(shop.steps[-1].split()[0])
 
 
-def test_nobody_comes_to_a_case_that_the_engine_has_closed():
-    """It calls the technician off, or he is there in vain a second time, when the batteries show that all is well."""
-    for shop in (run(Healthy(100_005), None, 0.1), run(Healthy(100_058), None, 0.1, setting="half")):
-        assert [s.split()[1] for s in shop.steps][-2:] == ["CANCEL_DISPATCH", "CLOSE"]
-        assert shop.visits < shop.sent
+@pytest.mark.parametrize("calls", [1, 2])
+def test_nobody_comes_to_a_case_that_the_engine_has_closed(healthy, monkeypatch, calls):
+    """The fault goes away by itself when he was called, or called again after a visit in vain."""
+
+    def call(shop, real=Shop.call):
+        real(shop)
+        if shop.sent == calls:
+            shop.world.repair(ID)
+
+    monkeypatch.setattr(Shop, "call", call)
+    monkeypatch.setitem(TECHNICIAN, "base", (200, 1.0, 1.0))  # he takes long and never repairs anything
+    shop = run(healthy, "CHARGER_DEAD")
+    assert shop.steps[-1].endswith("CLOSE") and not shop.dead()
+    assert shop.sent == calls and shop.visits == calls - 1
 
 
 def test_a_mistake_inside_the_engine_stops_the_run(healthy, monkeypatch):
