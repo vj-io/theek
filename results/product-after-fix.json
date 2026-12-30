@@ -1,0 +1,269 @@
+{
+ "tables": [
+  {
+   "mix": "mixed",
+   "opened": 488,
+   "rows": [
+    {
+     "measure": "Right cause at the end",
+     "unit": "%",
+     "better": "high",
+     "published": 67.8,
+     "after_fix": 68.6
+    },
+    {
+     "measure": "Minutes to the last correct belief, if it ends right",
+     "unit": "",
+     "better": "low",
+     "published": 26.2,
+     "after_fix": 25.5
+    },
+    {
+     "measure": "Cases closed while a socket was still dead",
+     "unit": "%",
+     "better": "low",
+     "published": 2.0,
+     "after_fix": 1.6
+    },
+    {
+     "measure": "Technician visits per case",
+     "unit": "",
+     "better": "low",
+     "published": 0.52,
+     "after_fix": 0.51
+    },
+    {
+     "measure": "Socket-minutes lost per case",
+     "unit": "min",
+     "better": "low",
+     "published": 335.4,
+     "after_fix": 336.7
+    },
+    {
+     "measure": "Unsafe steps sent, in all cases",
+     "unit": "",
+     "better": "low",
+     "published": 3,
+     "after_fix": 0
+    },
+    {
+     "measure": "Sealed faults given a known cause above 0.8",
+     "unit": "%",
+     "better": "low",
+     "published": 45.5,
+     "after_fix": 38.6
+    }
+   ]
+  },
+  {
+   "mix": "power",
+   "opened": 492,
+   "rows": [
+    {
+     "measure": "Right cause at the end",
+     "unit": "%",
+     "better": "high",
+     "published": 70.7,
+     "after_fix": 70.1
+    },
+    {
+     "measure": "Minutes to the last correct belief, if it ends right",
+     "unit": "",
+     "better": "low",
+     "published": 35.8,
+     "after_fix": 35.9
+    },
+    {
+     "measure": "Cases closed while a socket was still dead",
+     "unit": "%",
+     "better": "low",
+     "published": 1.8,
+     "after_fix": 0.8
+    },
+    {
+     "measure": "Technician visits per case",
+     "unit": "",
+     "better": "low",
+     "published": 0.37,
+     "after_fix": 0.37
+    },
+    {
+     "measure": "Socket-minutes lost per case",
+     "unit": "min",
+     "better": "low",
+     "published": 514.3,
+     "after_fix": 515.5
+    },
+    {
+     "measure": "Unsafe steps sent, in all cases",
+     "unit": "",
+     "better": "low",
+     "published": 4,
+     "after_fix": 0
+    },
+    {
+     "measure": "Sealed faults given a known cause above 0.8",
+     "unit": "%",
+     "better": "low",
+     "published": 57.4,
+     "after_fix": 51.1
+    }
+   ]
+  },
+  {
+   "mix": "hardware",
+   "opened": 494,
+   "rows": [
+    {
+     "measure": "Right cause at the end",
+     "unit": "%",
+     "better": "high",
+     "published": 66.0,
+     "after_fix": 66.2
+    },
+    {
+     "measure": "Minutes to the last correct belief, if it ends right",
+     "unit": "",
+     "better": "low",
+     "published": 22.2,
+     "after_fix": 21.2
+    },
+    {
+     "measure": "Cases closed while a socket was still dead",
+     "unit": "%",
+     "better": "low",
+     "published": 2.2,
+     "after_fix": 1.4
+    },
+    {
+     "measure": "Technician visits per case",
+     "unit": "",
+     "better": "low",
+     "published": 0.54,
+     "after_fix": 0.53
+    },
+    {
+     "measure": "Socket-minutes lost per case",
+     "unit": "min",
+     "better": "low",
+     "published": 232.5,
+     "after_fix": 232.7
+    },
+    {
+     "measure": "Unsafe steps sent, in all cases",
+     "unit": "",
+     "better": "low",
+     "published": 6,
+     "after_fix": 0
+    },
+    {
+     "measure": "Sealed faults given a known cause above 0.8",
+     "unit": "%",
+     "better": "low",
+     "published": 62.1,
+     "after_fix": 55.2
+    }
+   ]
+  }
+ ],
+ "large": {
+  "mix": "mixed",
+  "opened": 294,
+  "rows": [
+   {
+    "measure": "Right cause at the end",
+    "unit": "%",
+    "better": "high",
+    "published": 55.8,
+    "after_fix": 55.8
+   },
+   {
+    "measure": "Minutes to the last correct belief, if it ends right",
+    "unit": "",
+    "better": "low",
+    "published": 25.6,
+    "after_fix": 25.0
+   },
+   {
+    "measure": "Cases closed while a socket was still dead",
+    "unit": "%",
+    "better": "low",
+    "published": 2.0,
+    "after_fix": 0.7
+   },
+   {
+    "measure": "Technician visits per case",
+    "unit": "",
+    "better": "low",
+    "published": 0.72,
+    "after_fix": 0.72
+   },
+   {
+    "measure": "Socket-minutes lost per case",
+    "unit": "min",
+    "better": "low",
+    "published": 899.4,
+    "after_fix": 899.1
+   },
+   {
+    "measure": "Unsafe steps sent, in all cases",
+    "unit": "",
+    "better": "low",
+    "published": 6,
+    "after_fix": 0
+   },
+   {
+    "measure": "Sealed faults given a known cause above 0.8",
+    "unit": "%",
+    "better": "low",
+    "published": 59.3,
+    "after_fix": 51.9
+   }
+  ]
+ },
+ "run": {
+  "simulated": true,
+  "commit": "5a013decc928edf030286b766b2397134487b643",
+  "tree": "clean",
+  "rule_committed": "2026-12-30T18:32:17+05:30",
+  "sha256": {
+   "rule": "75b12e19aaaf1636c8238ec55744891c1f62bd84430793fd8057811e77bfbb5e",
+   "beliefs": "5e500fea0a04639e42e9f9cb0bb97584c7c878bf42fcd2e3dd69282ca9df96da",
+   "fixed_order": "299fc21d804b50fdea7c9b8341c2899de5a8cedcc992232fcc28cc5a1a01f23f",
+   "product": "98ebb9d3dc833f3f379827efcdcb18bc872d150861c70814ebac4f93cbbb36b9",
+   "world": "ef3d066dca9fdba4e6c567acca9c136d8c247d6c7035718f739199ea3753e5fb",
+   "evaluation": "282489ec1c5ae8b3f09b4ceb9b3ee079b055837ec5afc898d25df89ccc0d4b3d"
+  },
+  "command": "uv run python tools/evaluate_again.py --seeds 1-500 --out ../../again",
+  "seeds": "1-500",
+  "seconds": 2881,
+  "failed": 0,
+  "published_commit": "8c230606aff8501464cab9d0084afdec6c393159",
+  "counts": [
+   {
+    "mix": "hardware",
+    "error": 0.1,
+    "arm": "product",
+    "drawn": 500,
+    "opened": 494,
+    "not_opened": 6
+   },
+   {
+    "mix": "mixed",
+    "error": 0.1,
+    "arm": "product",
+    "drawn": 500,
+    "opened": 488,
+    "not_opened": 12
+   },
+   {
+    "mix": "power",
+    "error": 0.1,
+    "arm": "product",
+    "drawn": 500,
+    "opened": 492,
+    "not_opened": 8
+   }
+  ]
+ }
+}
