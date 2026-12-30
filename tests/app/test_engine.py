@@ -490,7 +490,7 @@ def test_a_breaker_that_trips_again_is_not_reset_again(monkeypatch):
 def test_a_dark_feeder_waits_for_power_and_sends_nobody_to_the_breaker():
     shop = Shop("city").run(4)
     shop.dark = {"S01", "S02", "S03"}
-    shop.run(3)
+    shop.run(5)
     for name in shop.dark:
         assert shop.engine.sites[name].case.state == "waiting_power"
     assert not any(r["kind"] == "asked" for c in shop.engine.cases for r in c.trace)
@@ -513,11 +513,22 @@ def test_stations_that_get_their_power_back_one_after_the_other_need_nobody(orde
     assert not [r["text_en"] for c in shop.engine.cases for r in c.trace if r["kind"] in ("sent", "asked")]
 
 
+def test_neighbours_that_go_dark_a_little_later_are_still_a_power_cut():
+    """Seen beside the real world: compared 15 seconds too early, a power cut was called a main breaker."""
+    shop = Shop("city").run(4)
+    for name in ("S01", "S02", "S03"):
+        shop.dark.add(name)
+        shop.run(1)
+    shop.run(6)
+    assert shop.case.state == "waiting_power" and shop.case.belief and shop.case.compared == 2
+    assert not any(r["kind"] == "asked" for r in shop.case.trace)
+
+
 def test_a_breaker_step_that_is_out_is_withdrawn_when_the_area_goes_dark(monkeypatch):
     script(monkeypatch, "SMELL_HEAT", "RESET:main")
     shop = Shop("city").run(4)
     shop.dark = {"S01"}
-    shop.run(3)
+    shop.run(5)
     shop.say(NO)
     out = shop.step
     assert out.step == Step("RESET", ("main",))

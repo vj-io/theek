@@ -482,6 +482,8 @@ class Engine:
         if by != "partner":  # if he saw something, only current from now on can say otherwise
             for b in site.batteries:
                 case.fresh[b] = deque((x for x in self.batteries[b].last if x.status in SPEAKS), maxlen=KEEP_REPORTS)
+            if self._near(site):
+                case.turned = self.clock  # the next station's reports of the same moment may still be on their way
         site.case = self.by_id[case.id] = case
         self.cases.append(case)
         closed = [c for c in self.cases if c.state == "closed"]

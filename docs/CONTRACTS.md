@@ -81,7 +81,7 @@ Fields of a step in the catalogue: `id, who, minutes, max_times, touches, needs,
 
 **Opening again.** A case that was proven and stops charging within the 48 hours is the same case: it keeps its causes and counts the cure that did not last against the simple cause. A breaker is never reset a second time. Everything else may be asked again, and the smoke question must be: an old "no" is worth nothing.
 
-**Stations next door.** Stations on one power line go dark and come back a little apart. After such a change the agent waits one minute of station time before it compares again or decides on a new step. A danger, the proof by current and the withdrawal of a breaker step in the dark never wait for this.
+**Stations next door.** Stations on one power line go dark and come back a little apart. After such a change, and when the batteries open a case, the agent waits one minute of station time before it compares again or decides on a new step. A danger, the proof by current and the withdrawal of a breaker step in the dark never wait for this.
 
 States: `working`, `waiting_power`, `waiting_technician`, `verifying`, `watching`, `closed`, `hazard`, `human`. A case enters `watching` only through the closing rule and becomes `closed` 48 hours of station time later.
 
