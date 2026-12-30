@@ -5,6 +5,8 @@ import gc
 import io
 import json
 import logging
+import os
+import re
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
@@ -25,7 +27,7 @@ from theek import views
 from theek.engine import Engine
 from theek.ingest import ingest
 from theek.listener import available, listen
-from theek.rooms import ROLES, Room, Rooms
+from theek.rooms import ONLY_REPORT, ROLES, SAID_PER_SECOND, Room, Rooms
 from theek.store import Store
 from theek.texts import ERRORS, Refused, reply
 from theek.types import Claim, Step
@@ -34,6 +36,7 @@ from theek.words import from_tap, understand
 MAX_BODY = 1_000_000
 MAX_STREAMS = 200  # per room
 MAX_AUDIO_S = 10.5
+RECORDINGS = "matroska,webm,mov,mp4,ogg,wav"  # a playlist could make this server open what it names
 EARS = 4  # sentences of one station that wait for a language model
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE.parents[1] / "results"
@@ -48,7 +51,7 @@ class RoomIn(BaseModel):
 
 class AnswerIn(BaseModel):
     step: str | None = Field(None, max_length=64)  # none is open: he can still press danger or "it is fixed"
-    tap: str = Field(max_length=32)
+    tap: str = Field(max_length=32, pattern=r"^[ -~]*$")  # "²" is a digit for Python, but no number
 
 
 class SayIn(BaseModel):
@@ -67,10 +70,14 @@ class ControlIn(BaseModel):
 
 
 class Guard:
-    """Body limit and security headers, for every answer including errors and static files."""
+    """Known host names, body limit and security headers, for every answer including errors and static files.
+
+    A page elsewhere could give its own name the address of this computer and then read our answers as its own.
+    """
 
     def __init__(self, app: Any, headers: list[tuple[bytes, bytes]]):
         self.app, self.headers = app, headers
+        self.hosts = {"localhost", "127.0.0.1", "[::1]", *os.environ.get("THEEK_HOST", "").lower().split(",")} - {""}
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         if scope["type"] != "http":
@@ -91,7 +98,9 @@ class Guard:
                 message["headers"] = [*message["headers"], *self.headers]
             await send(message)
 
-        await self.app(scope, limited, guarded)
+        host = dict(scope["headers"]).get(b"host", b"").decode("latin-1").lower()
+        known = re.sub(r":\d+$", "", host) in self.hosts
+        await (self.app if known else error(400, "bad_host"))(scope, limited, guarded)
 
 
 def _security(also: str | None) -> list[tuple[bytes, bytes]]:
@@ -170,9 +179,14 @@ def create_app(db: str | Path = "theek.db", world: str | None = None) -> FastAPI
     async def failed(_: Request, e: Exception) -> JSONResponse:
         return error(500, "failed")
 
-    def who(request: Request, roles: tuple[str, ...], code: str | None = None) -> tuple[Room, str]:
+    def who(
+        request: Request, roles: tuple[str, ...], code: str | None = None, count: bool = True
+    ) -> tuple[Room, str]:
         scheme, _, token = request.headers.get("authorization", "").partition(" ")
-        return rooms.check(token if scheme.lower() == "bearer" else "", roles, code)
+        room, role = rooms.check(token if scheme.lower() == "bearer" else "", roles, code)
+        if count:
+            room.count(role)
+        return room, role
 
     @app.post("/api/rooms")
     async def make_room(body: RoomIn, request: Request) -> dict[str, Any]:
@@ -204,6 +218,8 @@ def create_app(db: str | Path = "theek.db", world: str | None = None) -> FastAPI
             try:
                 sent, at = -1, time.monotonic()
                 while rooms.rooms.get(code) is room:
+                    if role not in ONLY_REPORT:
+                        room.used = time.time()
                     if room.engine.v != sent:
                         try:
                             text = room.state(role, name)
@@ -217,20 +233,24 @@ def create_app(db: str | Path = "theek.db", world: str | None = None) -> FastAPI
                     await asyncio.sleep(0.25)
             finally:
                 room.streams -= 1
-                room.used = time.time()
 
         return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-store"})
 
     @app.post("/api/rooms/{code}/partner/{station}/answer")
     async def answer(code: str, station: str, body: AnswerIn, request: Request) -> dict[str, str]:
-        engine = who(request, ("partner",), code)[0].engine
+        room, role = who(request, ("partner",), code, count=False)
+        engine = room.engine
         case = engine.site(station).case
         out = case.shown if case and case.shown and case.shown.id == body.step else None
-        return replied(engine.claims(station, [tapped(out.step if out else None, body.tap)], body.step))
+        claim = tapped(out.step if out else None, body.tap)
+        if claim.kind != "hazard":
+            room.count(role)
+        return replied(engine.claims(station, [claim], body.step))
 
     @app.post("/api/rooms/{code}/partner/{station}/say")
     async def say(code: str, station: str, body: SayIn, request: Request) -> dict[str, Any]:
-        room, _ = who(request, ("partner",), code)
+        room, _ = who(request, ("partner",), code, count=False)
+        room.count("say", SAID_PER_SECOND)
         engine = room.engine
         case = engine.site(station).case
         out = case.shown if case else None
@@ -252,8 +272,9 @@ def create_app(db: str | Path = "theek.db", world: str | None = None) -> FastAPI
 
     @app.post("/api/rooms/{code}/partner/{station}/danger")
     async def danger(code: str, station: str, request: Request) -> dict[str, str]:
-        """The danger button: pressed, not heard, so there is nothing to ask back."""
-        return replied(who(request, ("partner",), code)[0].engine.claims(station, [Claim("hazard")]))
+        """The danger button: pressed, not heard, so there is nothing to ask back, and never too often."""
+        room, _ = who(request, ("partner",), code, count=False)
+        return replied(room.engine.claims(station, [Claim("hazard")]))
 
     @app.post("/api/rooms/{code}/partner/{station}/report")
     async def report(code: str, station: str, request: Request) -> dict[str, str]:
@@ -319,12 +340,12 @@ def _samples(audio: bytes) -> Any:
     rate, found, length = 16_000, [], 0
     to = av.AudioResampler(format="flt", layout="mono", rate=rate)
     try:
-        with av.open(io.BytesIO(audio)) as recording:
+        with av.open(io.BytesIO(audio), options={"format_whitelist": RECORDINGS}) as recording:
             for frame in recording.decode(recording.streams.audio[0]):
-                found += [part.to_ndarray()[0] for part in to.resample(frame)]
                 length += frame.samples / frame.sample_rate
                 if length > MAX_AUDIO_S:
                     raise Refused(413, "too_large")
+                found += [part.to_ndarray()[0] for part in to.resample(frame)]
     except (av.FFmpegError, IndexError) as e:  # not a recording, or one without sound
         raise Refused(400, "bad_request") from e
     if not found:

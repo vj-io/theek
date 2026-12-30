@@ -69,6 +69,7 @@ def test_proof_needs_three_reports_in_a_row():
         (["charging"] * 2, False),
         (["charging", "charging", "none", "charging"], False),
         (["charging"] * 3 + ["none"], False),
+        (["charging"] * 4 + ["none"] * 3 + ["charging"] * 2, False),  # a plug that flickers starts again
         (["none"] + ["charging"] * 3, True),
         (["charging"] * 3 + ["full"], True),
     ]:

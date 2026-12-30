@@ -50,7 +50,7 @@ def km(a: Driver | Station, b: Station) -> float:
 
 def minutes_to_full(soc: float, per_hour: float) -> float:
     """Full rate up to 0.80, then a straight fall to a tenth of it at 0.95 (contracts, section 3)."""
-    tail = 0.15 / 0.9 * math.log((1 - 0.9 * max(0.0, soc - 0.8) / 0.15) / 0.1)
+    tail = 0.15 / 0.9 * math.log((1 - 0.9 * max(0.0, min(soc, 0.95) - 0.8) / 0.15) / 0.1)
     return 60 * (max(0.0, 0.8 - soc) + max(0.0, tail)) / per_hour
 
 
@@ -193,7 +193,7 @@ class Drivers:
         for reading in map(now, site.batteries - site.aside):
             if reading.status is Status.FULL:
                 times.append(0.0)
-            elif reading.status is Status.CHARGING and reading.basis == "current":  # nobody swaps a laptop
+            elif reading.status is Status.CHARGING and reading.ratio is not None:  # nobody swaps a laptop: it has none
                 times.append(minutes_to_full(reading.soc, self.per_hour))
         return times
 

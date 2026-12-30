@@ -9,6 +9,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import time
 from contextlib import asynccontextmanager
 from dataclasses import asdict
@@ -267,6 +268,7 @@ def create_app() -> FastAPI:
     if url and not url.startswith(("http://", "https://")):
         raise SystemExit("THEEK_INGEST_URL must start with http:// or https://")
     origins = os.environ.get("THEEK_ORIGIN", "http://localhost:8000,http://127.0.0.1:8000").split(",")
+    hosts = {"localhost", "127.0.0.1", "[::1]", *os.environ.get("THEEK_HOST", "").lower().split(",")} - {""}
     rooms: dict[str, Room] = {}
 
     async def run() -> None:
@@ -315,8 +317,12 @@ def create_app() -> FastAPI:
         return error(400, "bad_request", f"{where}: {e.errors()[0]['msg']}", "अनुरोध में गलती है।")
 
     @app.middleware("http")
-    async def small_bodies_only(request: Request, call_next):
-        size = request.headers.get("content-length", "0")
+    async def known_hosts_and_small_bodies_only(request: Request, call_next):
+        if re.sub(r":\d+$", "", request.headers.get("host", "").lower()) not in hosts:
+            return error(400, "bad_host", "This server has another name.", "इस सर्वर का नाम दूसरा है।")
+        size = request.headers.get("content-length")
+        if request.method == "POST" and (size is None or "transfer-encoding" in request.headers):
+            return error(411, "no_length", "Say first how long this is.", "पहले बताइए कि यह कितना लंबा है।")
         if request.method == "POST" and not (size.isdigit() and int(size) <= MAX_BODY):
             return error(413, "too_large", "This is too much at once.", "यह बहुत बड़ा है।")
         return await call_next(request)

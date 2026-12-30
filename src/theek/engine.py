@@ -11,8 +11,10 @@ import re
 import statistics
 import time
 from collections import Counter, deque
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import asdict, dataclass, field, replace
+from heapq import nlargest
+from operator import itemgetter
 from typing import Any
 
 from theek import drivers as dispatcher
@@ -28,6 +30,7 @@ from theek.brain import (
     learn,
     learn_partner,
     line,
+    part_for,
     proof,
     proven,
     read,
@@ -39,7 +42,7 @@ from theek.brain import (
 )
 from theek.permit import HOT_C, Facts, refusal
 from theek.store import Store
-from theek.texts import PART_HI, Refused, trace
+from theek.texts import PART_HI, Refused, his_word, trace
 from theek.types import Choice, Claim, History, Line, Proof, Reading, Report, Station, Status, Step
 from theek.words import catalogue, say
 
@@ -52,19 +55,23 @@ ALARM_S = 120  # a danger that was heard and not answered by a tap is one
 LOOK_S = 15  # a quiet station is looked at this often
 QUIET = 500  # of them in one turn of the loop, so that news never waits long: 30,000 stations at real speed, 500 at 60×
 BLIND_S = 180  # after a gap in the reports as long as this, idle time is counted from the start again
-ASK_S = 300  # no reaction: ask once more, then a person
+ASK_S = 300  # no reaction: ask once more, then a person. A breaker is asked for once only
 AGAIN_S = 600  # a waiting case is thought about again this often
 CALM_S = 60  # stations on one power line go dark and come back a little apart: wait this long after the last change
 COOL_S = 600
+LAPSES = 2  # so many proven repairs that did not last: somebody with tools must look, and he is not called off
 SILENT_S = 120  # after a step: do not wait longer than this for batteries that say nothing
 WATCH_S = 48 * 3600
-JUMP_S = 3600
+AHEAD_S = 60  # the clock of the room is at most this far ahead of the second newest battery, and no report further
+JUMP_S = 3600  # in a room with one battery nobody can say that its clock is wrong, so such a jump must repeat itself
+JUMPS = 10
 STALE_S = 600
-JUMPS = 10  # this many reports in a row from another time are not a mistake any more
 RATE_A = 10.0  # until the batteries of this room have shown their full rate
+RATE_MIN_A = 7.0  # assumption, to be calibrated: where all draw less, all are weak, and that is not the full rate
 VISIT_MIN = 90  # assumption, docs/EVALUATION.md
-PER_SOCKET = 10  # known batteries per socket, a limit on memory
-MAX_DRIVERS = 2000
+PER_SOCKET = 10  # known batteries per socket in the whole room, a limit on memory
+AT_SOCKET = 2.5  # the same at one station, a limit on time: the worst mixture there costs a look of one second
+MAX_DRIVERS = 200  # one plan for so many takes half a second
 KEEP_CLOSED = 20
 
 BAD = (Status.NONE, Status.WEAK)
@@ -125,7 +132,8 @@ class Case:
     lines: deque[tuple[float, Line]] = field(default_factory=deque)  # since the last step, see _best
     history: History = field(default_factory=History)
     asked: Counter[str] = field(default_factory=Counter)
-    reset: set[str] = field(default_factory=set)
+    reset: set[str] = field(default_factory=set)  # breakers he was asked to lift: once per case, never again
+    lapses: int = 0  # how often a proven repair did not last
     smell_clear: bool = False
     stop_id: str = ""  # of the stop script, new for each danger
     stop_at: float | None = None
@@ -192,7 +200,7 @@ class Engine:
     def __init__(self, room: str, stations: list[Station], store: Store):
         self.room, self.store = room, store
         self.clock: float | None = None
-        self.sim = False  # swap batteries report here, so the clock is theirs and not a laptop's
+        self.newest: dict[str, float] = {}  # own time of the two newest swap batteries: they make the clock
         self.batteries: dict[str, Battery] = {}
         self.sites = {s.id: Site(s, Line(s.sockets, 0, 0, 0, 0, 0)) for s in stations}
         self.max_batteries = PER_SOCKET * sum(s.sockets for s in stations)
@@ -218,6 +226,9 @@ class Engine:
     def take(self, reports: list[Report], wall: float | None = None) -> int:
         """Keep what is new and possible, count the rest. Returns how many were accepted."""
         wall = time.monotonic() if wall is None else wall
+        before = self.clock if len(self.newest) > 1 else None  # of a long batch in order nothing is late
+        self._tell_time(reports)
+        shared = min(self.newest.values(), default=0.0)  # so late it is for two batteries, or for the only one
         if self.rate_at == float("-inf"):
             self._learn_rate([r.current_a or 0.0 for r in reports if r.source == "sim" and r.soc <= 0.8])
         accepted = 0
@@ -232,28 +243,50 @@ class Engine:
                 self.dropped["foreign"] += 1
                 continue
             real = r.source != "sim"
-            clock = b.own_ts if real and b else self.clock if self.sim and not real else None
-            if clock is not None and own_ts - clock > JUMP_S and self.odd < JUMPS:
-                self.odd += 1
+            if not real and own_ts - self.clock > AHEAD_S:
                 self.dropped["jump"] += 1
                 continue
-            if clock is not None and not real and clock - own_ts > STALE_S:
+            if not real and before is not None and before - own_ts > STALE_S:
                 self.dropped["late"] += 1
                 continue
-            if b is None and len(self.batteries) >= self.max_batteries:
+            site = self.sites.get(r.station)
+            full = site and len(site.batteries) >= AT_SOCKET * site.station.sockets and r.battery not in site.batteries
+            if full or b is None and len(self.batteries) >= self.max_batteries:
                 self.dropped["too_many"] += 1
                 continue
-            self.odd = 0
             if real:  # a real device runs on real time, the room perhaps not: it is measured now
-                r = replace(r, ts=self.clock if self.sim and self.clock is not None else time.time())
-                self.clock = r.ts
-            else:
-                self.clock = r.ts if not self.sim or self.clock is None else max(self.clock, r.ts)
-                self.sim = True
+                if not self.newest:
+                    self.clock = time.time()
+                r = replace(r, ts=self.clock)
+            elif own_ts > shared:  # beside a report from a minute ahead, the others at its station would look silent
+                r = replace(r, ts=shared)
             accepted += 1
             self._reading(r, b, own_ts, wall)
         self.changed = self.changed or accepted > 0
         return accepted
+
+    def _tell_time(self, reports: list[Report]) -> None:
+        """The newest swap battery tells the time, but never more than a minute ahead of the second newest.
+
+        So one wrong clock moves nothing. After a gap in the feed all of them jump together, and that is the time.
+        """
+        told: dict[str, float] = {}
+        for r in reports:
+            if r.source == "sim":
+                told[r.battery] = max(r.ts, told.get(r.battery, r.ts))
+        if not told:
+            return
+        known = len(self.newest)
+        self.newest = dict(nlargest(2, (self.newest | told).items(), key=itemgetter(1)))
+        first, *second = self.newest.values()
+        if second:
+            first = min(first, second[0] + AHEAD_S)
+        elif known and first - self.clock > JUMP_S and self.odd < JUMPS:
+            self.odd += 1
+            return
+        self.odd = 0
+        # The time before the first two batteries was that of a laptop or of one battery: it does not count.
+        self.clock = max(self.clock, first) if known == len(self.newest) else first
 
     def _reading(self, r: Report, b: Battery | None, own_ts: float, wall: float) -> None:
         reading = read(r, r.ts, self.rate)
@@ -263,7 +296,7 @@ class Engine:
         else:
             old, before, was_hot = b.report.station, b.reading.status, (b.report.temp_c or 0) >= HOT_C
             if before is reading.status is Status.CHARGING and r.source == "sim" and r.soc <= 0.8:
-                self.drivers.learn_speed((r.soc - b.report.soc) / (r.ts - b.report.ts) * 3600)
+                self.drivers.learn_speed((r.soc - b.report.soc) / (own_ts - b.own_ts) * 3600)
             b.report, b.reading, b.own_ts, b.wall = r, reading, own_ts, wall
         site = self.sites[r.station] if r.station is not None else None
         if old != r.station:
@@ -309,7 +342,7 @@ class Engine:
         """The full rate is not in the asset register: take the middle of what batteries below 0.8 have shown."""
         shown = [a for a in amps if a > 1.0]
         if len(shown) >= IN_A_ROW:
-            self.rate = statistics.median(shown)
+            self.rate = max(RATE_MIN_A, statistics.median(shown))
 
     # The loop --------------------------------------------------------------------------------------------------
 
@@ -428,6 +461,7 @@ class Engine:
     ) -> None:
         if case.state == "watching" and (stopped or idle):
             self._reopen(case)
+            case.lapses += 1
             self._trace(case, "reopened", "reopened")
         darkness = (site.dark, *(s.dark for s in self._near(site)))
         if case.darkness and darkness != case.darkness and any((*darkness[1:], *case.darkness[1:])):
@@ -560,14 +594,15 @@ class Engine:
             for part in case.cause.split("+"):
                 self.mix[part.partition(":")[0]] += 1
         for step, value in case.answers:
-            if step.action == "LOOK_BREAKER" and step.args[0] in case.reset:
+            if step.action == "LOOK_BREAKER" and Step("RESET", step.args) in case.history.steps:
                 name = "MAIN_TRIP" if step.args[0] == "main" else f"ROW_TRIP:{step.args[0]}"
                 self._judge(site, (value == "yes") == (name in case.cause.split("+")))
         case.answers.clear()
-        if case.technician and case.technician["state"] == "sent":
+        if case.technician and case.technician["state"] == "sent" and case.lapses < LAPSES:
             self._cancel(case)
         case.belief = transition(case.belief, Step("CLOSE"))
-        self._trace(case, "closed", "proven")
+        rest = {p.basis for p in case.proof} or {self.batteries[b].reading.basis for b in case.fresh}
+        self._trace(case, "closed", "proven_mains" if "mains" in rest else "proven")
 
     def _close(self, site: Site, case: Case) -> None:
         """The only way into `closed`: 48 hours of watching without a fault."""
@@ -581,8 +616,10 @@ class Engine:
         for known in (case.stopped, case.out, case.fresh, case.told, case.lines, case.asked):
             known.clear()
         # A breaker is reset once per case, however often the case opens again. Everything else may be asked again.
-        case.history = History(steps=[s for s in case.history.steps if s.action == "RESET"])
-        case.fault, case.idle, case.smell_clear, case.technician = False, 0, False, None
+        comes = case.history.dispatched  # he was not called off, so he still comes
+        case.history = History(steps=[s for s in case.history.steps if s.action == "RESET"], dispatched=comes)
+        case.fault, case.idle, case.smell_clear = False, 0, False
+        case.technician = case.technician if comes else None
         case.compared, case.decision, case.wake = None, "", True
 
     # One step --------------------------------------------------------------------------------------------------
@@ -640,7 +677,8 @@ class Engine:
             return  # neither a failed step nor a wrong word: this battery cannot show where it stands
         came = self._came(site, case, out)
         if came:
-            self._trace(case, "measured", "moved", step=str(step), batteries=_short(came))
+            key = "moved_mains" if self._by_mains(came) else "moved"
+            self._trace(case, "measured", key, step=str(step), batteries=_short(came))
         else:
             case.history.failed.append(step)
             self._trace(case, "measured", "no_change", step=str(step))
@@ -654,8 +692,8 @@ class Engine:
             case.step, case.wake = None, True
             self._trace(case, "refused", "withdrawn", steps=f"{out.step} ({why})")
         elif self.clock - out.quiet >= ASK_S + out.slow:
-            if out.again:
-                self._human(case, "no_reaction")
+            if out.again or out.step.action == "RESET":  # who hears it twice lifts the lever twice
+                self._human(case, "no_reaction" if out.again else "no_reaction_reset")
             else:
                 out.again = True
                 self._ask_again(case, out)
@@ -663,6 +701,12 @@ class Engine:
 
     def _decide(self, site: Site, case: Case, best: Line, darkness: tuple) -> None:
         case.wake, case.think_at, case.thought = False, self.clock + AGAIN_S, darkness
+        look = Step("DISPATCH", (part_for(case.belief),))
+        if case.lapses >= LAPSES and not case.history.dispatched and not refusal(
+                look, self.catalogue, self._facts(site, case)):
+            self._trace(case, "decided", "lapses", n=case.lapses)
+            case.asked["DISPATCH"] += 1
+            self._dispatch(case, look)
         for _ in range(6):  # a comparison and a dispatch may come before the next question
             choice = self._choose(site, case, self._in_service(site, best))
             step = choice.step
@@ -709,7 +753,8 @@ class Engine:
         refused: dict[Step, str] = {}
         facts = self._facts(site, case)
         for _ in range(4):
-            history = replace(case.history, refused=[*case.history.refused, *refused])
+            stays = [Step("CANCEL_DISPATCH")] if case.lapses >= LAPSES else []
+            history = replace(case.history, refused=[*case.history.refused, *refused, *stays])
             choice = choose(case.belief, now, history, self.catalogue)
             why = refusal(choice.step, self.catalogue, facts)
             if why is None:
@@ -728,6 +773,8 @@ class Engine:
             raise ValueError(f"{step} is not a step for the partner")
         waits = "current" if self.catalogue[step.action]["evidence"] == "current" else "word"
         case.asked[str(step)] += 1
+        if step.action == "RESET":  # it counts from here on: he may lift the lever and never say so
+            case.reset.add(step.args[0])
         charging = frozenset(b for b in site.batteries if self.batteries[b].good)
         case.step = Open("", step, self.clock, waits, self.clock, before=charging)
         self._ask_again(case, case.step)
@@ -771,6 +818,10 @@ class Engine:
             self._trace(case, "measured", "no_change", step="DISPATCH")
         return True
 
+    def _by_mains(self, batteries: Iterable[str]) -> bool:
+        """A real device among them shows that mains is there. That is power, but nobody measured a current."""
+        return any(self.batteries[b].reading.basis == "mains" for b in batteries)
+
     def _judge(self, site: Site, right: bool) -> None:
         """A measurement showed whether the partner was right."""
         site.reliability = learn_partner(site.reliability, right)
@@ -784,7 +835,8 @@ class Engine:
         if placed and all(r.ts >= case.fixed_at + 60 for r in placed):
             right = all(r.status is Status.CHARGING for r in placed)
             self._judge(site, right)
-            self._trace(case, "measured", "word_right" if right else "word_wrong")
+            agrees = "word_right_mains" if self._by_mains(r.battery for r in placed) else "word_right"
+            self._trace(case, "measured", agrees if right else "word_wrong")
             case.fixed_at = None
 
     # What people say and press ---------------------------------------------------------------------------------
@@ -843,7 +895,9 @@ class Engine:
                 self._heard(case, claim)
             if case and case.state != "watching":
                 return "danger" if case.state == "hazard" else "human"
-            return ("all_well" if fine else "no_current") if kind == "fixed" else "noted"
+            if kind != "fixed":
+                return "noted"
+            return "no_current" if not fine else "all_well_mains" if self._by_mains(site.batteries) else "all_well"
         live = out is not None and case.step is out and out.done is None
         if live:
             out.quiet = self.clock  # he reacts: the five minutes start again, but a step is repeated only once
@@ -890,7 +944,8 @@ class Engine:
         what = claim.kind if claim.kind != "answer" else about
         if claim.kind == "where":
             what = about or "shelf"
-        self._trace(case, "heard", "heard", replace(claim, value=about if claim.kind == "answer" else None), what=what)
+        claim = replace(claim, value=about if claim.kind == "answer" else None)
+        self._trace(case, "heard", "heard", claim, what=his_word(what))
 
     def _finish(self, case: Case) -> None:
         case.step, case.wake = None, True
@@ -904,8 +959,6 @@ class Engine:
         for b in self._touched(site, case, step):
             case.fresh.pop(b, None)
         case.belief = transition(case.belief, step)
-        if step.action == "RESET":
-            case.reset.add(step.args[0])
         if step.action == "SET_ASIDE":
             site.aside.add(step.args[0])
 
@@ -941,7 +994,7 @@ class Engine:
             case.step = None
         elif case.step:
             self._ask_again(case, case.step)
-        self._trace(case, "heard", "heard", no, what="no")
+        self._trace(case, "heard", "heard", no, what=his_word("no"))
         self.changed = True
         self.store.commit()
 
@@ -961,7 +1014,7 @@ class Engine:
         case = self.by_id.get(case_id)
         if case is None:
             raise Refused(404, "not_found")
-        if self.sites[case.station].case is not case:
+        if self.sites[case.station].case is not case or self.clock is None:  # before the first report there is no time
             raise Refused(409, "not_now")
         return self.sites[case.station], case
 
@@ -969,7 +1022,7 @@ class Engine:
         site, case = self._case(case_id)
         now = case.technician["state"] if case.technician else None
         may = ("sent",) if event == "arrived" else ("sent", "arrived")
-        if now not in may or case.state in ("hazard", "watching"):
+        if now not in may or case.state == "hazard":
             raise Refused(409, "not_now")
         case.technician["state"] = event
         case.step = None  # while he works, nobody else gets instructions
@@ -1022,7 +1075,14 @@ class Engine:
     # Records -----------------------------------------------------------------------------------------
 
     def _trace(self, case: Case, kind: str, key: str, claim: Claim | None = None, **values: Any) -> None:
-        self._row(case, kind, trace(key, **values), claim=claim)
+        text = trace(key, **values)
+        for row in reversed(case.trace if kind == "heard" else ()):
+            danger = row.get("claim", {}).get("kind") == "hazard"  # a "no" after it answers a question of its own
+            if row["kind"] != "heard" or danger or row["ts"] <= (self.clock or time.time()) - 60:
+                break
+            if row["text_en"] == text[0]:
+                return  # the same word again, and nothing happened in between
+        self._row(case, kind, text, claim=claim)
 
     def _row(
         self, case: Case, kind: str, text: tuple[str, str], options: tuple = (), claim: Claim | None = None

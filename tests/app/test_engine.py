@@ -96,7 +96,7 @@ def test_late_reports_are_dropped_and_counted():
 def test_one_report_from_the_future_is_dropped_but_a_new_time_is_believed_in_the_end():
     shop = Shop().run(4)
     assert shop.engine.take([Report("B-0001", "T1", shop.t + 7200, 0.4, 10.0)]) == 0
-    assert shop.engine.clock == shop.t
+    assert shop.engine.clock == shop.t + 60  # as far as one battery can move it
     shop.t += 7200
     shop.run(4)
     assert shop.engine.clock == shop.t
@@ -229,6 +229,8 @@ def test_done_cannot_and_fixed_are_taken_at_any_time_but_act_only_on_their_own_s
     shop.say(NO)
     now = shop.step
     shop.say(claim, step=first)  # his button is older than the step
+    assert shop.step is now and now.done is None
+    shop.engine.clock += 60  # within a minute the same word is written down once
     shop.say(claim, step=None)
     assert shop.step is now and now.done is None and now.step not in shop.case.history.refused
     said = [r["claim"]["kind"] for r in shop.case.trace if r["kind"] == "heard"]
@@ -551,6 +553,44 @@ def test_the_technician_is_cancelled_when_current_returns_first(monkeypatch):
     shop.dead.clear()
     shop.run(3)
     assert shop.case.state == "watching" and shop.case.technician["state"] == "cancelled"
+
+
+def flickers(times):
+    """The current comes back and goes again, so often that the case is proven and opens again."""
+    shop = repaired()
+    for _ in range(times):
+        shop.dead.add(("T1", 2))
+        shop.run(4)
+        assert shop.case.state != "watching"
+        shop.dead.clear()
+        shop.run(5)
+        assert shop.case.state == "watching"
+    return shop
+
+
+def test_a_repair_that_did_not_last_twice_brings_a_technician_who_is_not_called_off():
+    """Found by the evaluation: a fault that comes and goes was proven and opened again up to 57 times."""
+    assert not (flickers(1).case.technician or {}).get("state") == "sent"
+    shop = flickers(2)
+    case = shop.case
+    assert case.technician["state"] == "sent" and case.history.dispatched
+    assert any("did not last" in r["text_en"] for r in case.trace)
+    shop.dead.add(("T1", 2))
+    shop.run(4)
+    shop.dead.clear()
+    shop.run(5)
+    assert case.technician["state"] == "sent"  # the third time changes nothing: he is on his way
+    assert sum(r["text_en"].startswith("Technician sent") for r in case.trace) == 1
+
+
+def test_a_technician_can_say_that_he_is_done_while_the_case_is_only_watched():
+    shop = flickers(2)
+    shop.engine.technician(shop.case.id, "arrived")
+    shop.run(4)
+    shop.engine.technician(shop.case.id, "done")
+    assert shop.case.state == "verifying"  # his work must be measured like everybody's
+    shop.run(5)
+    assert shop.case.state == "watching" and shop.case.technician["state"] == "done"
 
 
 def test_the_technicians_word_does_not_close_it_either(monkeypatch):

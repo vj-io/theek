@@ -6,7 +6,7 @@ from typing import Any
 
 from theek.brain import top
 from theek.engine import ALARM_S, ASK_S, VISIT_MIN, Case, Engine, Open, Site
-from theek.texts import PART_HI, Refused, join, reply
+from theek.texts import PART_HI, Refused, cause_words, cure_words, join, reply
 from theek.words import phrase, say
 
 MEASURE_S = 90  # three reports
@@ -82,16 +82,19 @@ def technician(engine: Engine, case: Case) -> dict[str, Any] | None:
 
 
 def brief(case: Case) -> tuple[str, str]:
-    likely = case.trace[-1]["belief"][:2] if case.trace else []
-    causes = ", ".join(f"{b['cause']} {b['p']:.0%}" for b in likely)
-    failed = ", ".join(map(str, case.history.failed))
+    likely = [(*cause_words(b["cause"]), f"{b['p']:.0%}") for b in (case.trace[-1]["belief"][:2] if case.trace else [])]
+    failed = [cure_words(step) for step in case.history.failed[-5:]]
     down = case.belief.hit | case.out  # not every unproven socket is broken: some have only had no battery yet
     unproven = ", ".join(str(p.socket) for p in case.proof if not p.ok and p.socket in down)
     part = case.technician["part"]
     return (
-        f"Likely: {causes}. Tried without current: {failed or 'nothing'}. No current yet at socket: {unproven or '-'}. "
+        f"Likely: {'; '.join(f'{en} ({p})' for en, _, p in likely) or '-'}. "
+        f"Tried without current: {'; '.join(en for en, _ in failed) or 'nothing'}. "
+        f"No current yet at socket: {unproven or '-'}. "
         f"Bring: {part}.",
-        f"संभावित कारण: {causes}। आज़माया, करंट नहीं आया: {failed or 'कुछ नहीं'}। इन सॉकेट में करंट नहीं: {unproven or '-'}। "
+        f"संभावित कारण: {'; '.join(f'{hi} ({p})' for _, hi, p in likely) or '-'}। "
+        f"आज़माया, करंट नहीं आया: {'; '.join(hi for _, hi in failed) or 'कुछ नहीं'}। "
+        f"इन सॉकेट में करंट नहीं: {unproven or '-'}। "
         f"साथ लाएँ: {PART_HI.get(part, part)}।",
     )
 

@@ -16,7 +16,7 @@ import pytest
 from feeder import T0, Shop
 from server import Table, running, states, until
 
-from theek import cli, views
+from theek import api, cli, views
 from theek import rooms as rooms_module
 from theek.cli import start_world, stop
 from theek.drivers import Driver
@@ -69,17 +69,18 @@ def test_ten_rooms_an_hour_and_fifty_in_all(monkeypatch):
 def test_a_room_with_a_viewer_stays_and_reports_alone_do_not_keep_it(monkeypatch):
     rooms = Rooms(Store(":memory:"))
     seen, forgotten = rooms.create("table", 1), rooms.create("table", 1)
-    seen.streams = 1
     token = rooms.token(forgotten.code, "ingest")
     now = time.time()
     monkeypatch.setattr(rooms_module.time, "time", lambda: now + 7100)
     rooms.check(token, ("ingest",))
+    seen.used = now + 7100  # as the live stream of a person does it
     monkeypatch.setattr(rooms_module.time, "time", lambda: now + 7300)
     rooms.sweep(now + 7300)
     assert list(rooms.rooms) == [seen.code]
 
 
-def test_errors_have_the_shape_of_the_contract(service):
+def test_errors_have_the_shape_of_the_contract(service, monkeypatch):
+    monkeypatch.setattr(api, "_recogniser", lambda: None)  # as on a computer without the extra `voice`
     http, _ = service
     table = Table(*service)
     for answer, status in [
@@ -343,9 +344,12 @@ def test_one_command_starts_both_and_a_stop_leaves_nothing_behind(tmp_path, sign
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
+        with socket.socket() as other:
+            other.bind(("127.0.0.1", 0))
+            world = other.getsockname()[1]
     (tmp_path / "static").mkdir()  # as if the pages were built
     run = "import conftest, pathlib, theek.cli; theek.cli.HERE = pathlib.Path(); theek.cli.main()"
-    main = subprocess.Popen([sys.executable, "-c", run, "--no-open", "--port", str(port)], cwd=tmp_path,
+    main = subprocess.Popen([sys.executable, "-c", run, "--no-open", "--port", str(port), "--world-port", str(world)], cwd=tmp_path,
                             env={**os.environ, "PYTHONPATH": str(Path(__file__).parent)})
     try:
         def health():
@@ -355,10 +359,10 @@ def test_one_command_starts_both_and_a_stop_leaves_nothing_behind(tmp_path, sign
                 return None
 
         until(health, 30)
-        assert health() == {"ok": True, "world": "http://localhost:8020"}
+        assert health() == {"ok": True, "world": f"http://localhost:{world}"}
         until(lambda: (tmp_path / "pid").exists() and (tmp_path / "pid").read_text())
         pid, argument = (tmp_path / "pid").read_text().split(" ", 1)
-        assert argument == "['--port', '8020']"
+        assert argument == f"['--port', '{world}']"
         os.kill(int(pid), 0)  # it is there
         main.send_signal(sign)
         main.wait(15)

@@ -148,7 +148,7 @@ def test_danger_stops_everything():
 def test_nothing_is_touched_near_a_hot_battery():
     assert touches(choose(*one_down(temp=30), CATALOGUE))
     c = choose(*one_down(temp=60), CATALOGUE)
-    assert {x.action for x in touches(c)} <= {"RESET"}  # the catalogue does not forbid the breaker
+    assert not touches(c)
 
 
 def test_nothing_is_repaired_while_the_area_is_dark():

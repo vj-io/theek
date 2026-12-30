@@ -24,7 +24,7 @@ from theek.brain.belief import (
     top,
     transition,
 )
-from theek.brain.choice import choose, fixed
+from theek.brain.choice import choose, fixed, part_for
 from theek.brain.readings import Place, line, proof, proven, read
 
 __all__ = [
@@ -41,6 +41,7 @@ __all__ = [
     "learn",
     "learn_partner",
     "line",
+    "part_for",
     "proof",
     "proven",
     "read",
