@@ -299,6 +299,10 @@ export interface SideEffects {
     rows: { measure: string; unit: string; better: "low" | "high"; values: (number | null)[] }[];
   }[];
 }
+/** tools/evaluate_again.py: the product once more on the same cases, after a fix */
+export interface SecondRun {
+  tables: { mix: string; opened: number; rows: { measure: string; unit: string; published: number | null; after_fix: number | null }[] }[];
+}
 export interface LoadTest {
   batteries: number;
   reports_per_s: number;
@@ -314,6 +318,7 @@ export interface WordsTest {
 export type Results = {
   "comparison.json"?: Comparison & { sample?: boolean };
   "side.json"?: SideEffects;
+  "product-after-fix.json"?: SecondRun;
   "load.json"?: LoadTest;
   "words-third-rules.json"?: WordsTest;
   "words-third-model.json"?: WordsTest;

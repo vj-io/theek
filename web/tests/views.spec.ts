@@ -31,7 +31,7 @@ const results = async (page: Page, json: object) => {
 };
 
 test("the results page says what was measured, and what is still missing", async ({ page, request }) => {
-  const { "comparison.json": _, "side.json": __, ...real } = await (await request.get("/api/results")).json();
+  const { "comparison.json": _, "side.json": __, "product-after-fix.json": ___, ...real } = await (await request.get("/api/results")).json();
   expect(Object.keys(real)).toContain("load.json");
   await results(page, real);
   await expect(page.locator("main h2")).toHaveText(["What we measured so far", "Load test", "Does it understand people?"]);
@@ -68,6 +68,15 @@ test("the comparison shows the third line and the cases closed too early, and th
   for (const m of old["comparison.json"].mixes) for (const p of m.points) for (const k of ["told", "diff_told", "says_told", "closed_dead"]) delete p[k];
   await results(page, old);
   await expect(page.locator("polyline")).toHaveCount(6); // Three panels with two lines, and no second chart
+});
+
+test("the second run of the product stands beside the first one", async ({ page }) => {
+  const table = (mix: string, published: number) => ({ mix, opened: 500, rows: [{ measure: "Right cause at the end", unit: "%", published: 70, after_fix: 71 }, { measure: "Unsafe steps sent, in all cases", unit: "", published, after_fix: 0 }] });
+  await results(page, { ...sample, "product-after-fix.json": { tables: [table("mixed", 3), table("power", 4)] } });
+  await expect(page.locator("main")).toContainText("In 1,000 simulated cases Theek sent 7 steps on an old answer");
+  await expect(page.locator("main")).toContainText("ran the same cases once more: 0.");
+  const again = page.getByRole("region", { name: "What this run found wrong in Theek" });
+  await expect(again.locator("tbody tr").nth(1).locator("td")).toHaveText(["3, then 0", "4, then 0"]);
 });
 
 test("the technician's page shows where the visit stands and only the buttons that apply", async ({ page, request }) => {

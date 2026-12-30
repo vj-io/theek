@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Comparison, Results, Share, SideEffects, WordsTest } from "./contract";
+import type { Comparison, Results, SecondRun, Share, SideEffects, WordsTest } from "./contract";
 import { PageTop } from "./Control";
 import { type T, useLang } from "./lang";
 import { product, type Refused } from "./live";
@@ -184,6 +184,39 @@ function Side({ data }: { data: SideEffects }) {
   );
 }
 
+function After({ data }: { data: SecondRun }) {
+  const { t } = useLang();
+  const cases = data.tables.reduce((n, x) => n + x.opened, 0).toLocaleString("en-IN");
+  const unsafe = (key: "published" | "after_fix") => data.tables.reduce((n, x) => n + (x.rows.find((r) => r.measure.startsWith("Unsafe"))?.[key] ?? 0), 0);
+  const title = t("What this run found wrong in Theek", "इस जाँच में Theek की कौन सी ग़लती मिली");
+  return (
+    <section>
+      <h2>{title}</h2>
+      <p className="note">
+        {t(
+          `In ${cases} simulated cases Theek sent ${unsafe("published")} steps on an old answer: the partner had said that nothing smokes, then a technician came, and nobody asked again. We repaired that and ran the same cases once more: ${unsafe("after_fix")}. The tables above keep the first run.`,
+          `${cases} नकली केसों में Theek ने ${unsafe("published")} कदम पुराने जवाब पर भेजे: पार्टनर ने कहा था कि धुआँ नहीं है, फिर तकनीशियन आया, और दोबारा किसी ने नहीं पूछा। हमने यह ठीक किया और वही केस फिर चलाए: ${unsafe("after_fix")}। ऊपर की तालिकाओं में पहली जाँच है।`,
+        )}
+      </p>
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+      <div className="wide-table" tabIndex={0} role="region" aria-label={title}>
+        <table>
+          <caption>{t("Theek alone, first run and after the repair", "सिर्फ़ Theek, पहली जाँच और सुधार के बाद")} <File name="product-after-fix.json" /></caption>
+          <thead><tr><th scope="col">{t("Measure", "माप")}</th>{data.tables.map((x) => <th key={x.mix} scope="col">{say(MIX, x.mix, t)}</th>)}</tr></thead>
+          <tbody>
+            {data.tables[0]?.rows.map((r, i) => (
+              <tr key={r.measure}>
+                <th scope="row">{r.measure}{r.unit && `, ${r.unit}`}</th>
+                {data.tables.map((x) => <td key={x.mix}>{t(`${x.rows[i]?.published ?? "–"}, then ${x.rows[i]?.after_fix ?? "–"}`, `${x.rows[i]?.published ?? "–"}, फिर ${x.rows[i]?.after_fix ?? "–"}`)}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 /** The rule in docs/EVALUATION.md decides the first paragraph, not we. */
 function verdict(r: Results, t: T) {
   const c = r["comparison.json"];
@@ -250,6 +283,7 @@ export function ResultsPage() {
         )}
         {r?.["comparison.json"] && <Main data={r["comparison.json"]} />}
         {r?.["side.json"] && <Side data={r["side.json"]} />}
+        {r?.["product-after-fix.json"] && <After data={r["product-after-fix.json"]} />}
         {load && (
           <section>
             <h2>{t("Load test", "कितना भार उठाता है")}</h2>
