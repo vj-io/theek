@@ -229,6 +229,8 @@ def test_done_cannot_and_fixed_are_taken_at_any_time_but_act_only_on_their_own_s
     shop.say(NO)
     now = shop.step
     shop.say(claim, step=first)  # his button is older than the step
+    assert shop.step is now and now.done is None
+    shop.engine.clock += 60  # within a minute the same word is written down once
     shop.say(claim, step=None)
     assert shop.step is now and now.done is None and now.step not in shop.case.history.refused
     said = [r["claim"]["kind"] for r in shop.case.trace if r["kind"] == "heard"]

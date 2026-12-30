@@ -1,6 +1,7 @@
 """What the independent review found, one part for each number of its list. Each test failed before its fix."""
 
 import asyncio
+import re
 import socket
 import sys
 import time
@@ -11,16 +12,18 @@ import httpx
 import pytest
 from feeder import Shop
 from server import Table, running
-from test_engine import NO, broken_socket, script
+from test_engine import DONE, FIXED, NO, broken_socket, script
 
 from theek import cli
 from theek.api import create_app as theek_app
+from theek.brain.belief import B
 from theek.drivers import Driver, minutes_to_full
 from theek.rooms import ROLES, Rooms
 from theek.store import Store
-from theek.texts import Refused
+from theek.texts import CURES, PART_HI, Refused, cause_words, reply, trace
 from theek.types import Claim, Report, Step
-from theek.views import view
+from theek.views import brief, view
+from theek.words import catalogue
 from world.server import create_app as world_app
 
 MAIN = Step("RESET", ("main",))
@@ -456,3 +459,105 @@ def test_21_with_lan_a_phone_can_open_both(start, monkeypatch, capsys):
         assert ask(world_app(), name).status_code == 200
     said = capsys.readouterr().out
     assert "Theek: http://192.168.1.7:1\n" in said and said.count("Warning") == 1
+
+
+# 8 Mains is not current -----------------------------------------------------------------------------------------------
+
+
+def closing_words(shop):
+    assert shop.case.state == "watching"
+    closed = next(r["text_en"] for r in shop.case.trace if r["kind"] == "closed")
+    assert shop.engine.claims("T1", [FIXED]).startswith("all_well")
+    return closed, reply(shop.engine.claims("T1", [FIXED]))
+
+
+def test_8_where_only_mains_was_seen_nobody_says_current():
+    shop = Shop()
+
+    def second(n, mains):
+        for _ in range(n):
+            shop.t += 1
+            shop.engine.take([Report("LAP-1", "T1", shop.t, soc=0.5, source="laptop", mains=mains)])
+            shop.engine.tick()
+
+    second(5, True)
+    second(5, False)
+    if shop.step.step.action == "SMELL_HEAT":
+        shop.say(NO)
+        second(1, False)
+    shop.say(DONE)
+    second(60, True)
+    closed, said = closing_words(shop)
+    assert closed.startswith("Power is measured") and said.en.startswith("Power is measured")
+    assert "करंट" not in said.hi and said.clips == ()  # no clip says it, so the page shows it
+    assert any(r["text_en"].startswith("Power is measured after") for r in shop.case.trace)
+
+
+def test_8_where_current_was_measured_it_says_so():
+    shop = Shop().run(4)
+    shop.dark = {"T1"}
+    shop.run(6)
+    shop.dark = set()
+    closed, said = closing_words(shop.run(8))
+    assert closed.startswith("Current is measured") and "current" in said.en and said.clips == ("case_closed",)
+
+
+# 15 The trace does not grow by repetition -----------------------------------------------------------------------------
+
+
+def test_15_the_same_word_is_written_once_a_minute_but_each_answer_and_each_danger_is_kept():
+    shop = Shop().run(4)
+    shop.engine.report("T1")
+    shop.say(Claim("hazard"), heard="smoke")
+    shop.say(NO)
+    shop.say(Claim("hazard"), heard="smoke")
+    shop.say(NO)
+    heard = [r["claim"]["kind"] for r in shop.case.trace if r["kind"] == "heard" and "claim" in r]
+    assert heard == ["hazard", "answer", "hazard", "answer"]  # two dangers, and what he tapped to each
+    n = len(shop.case.trace)
+    for _ in range(50):
+        shop.say(FIXED, step=None)
+        shop.say(Claim("cannot"), step=None)
+        shop.engine.report("T1")
+    assert len(shop.case.trace) == n + 3
+    shop.t += 90
+    shop.say(FIXED, step=None)
+    assert len(shop.case.trace) == n + 3  # station time has not moved: only reports move it
+    shop.engine.clock += 61
+    shop.say(FIXED, step=None)
+    assert len(shop.case.trace) == n + 4
+
+
+# 22 The brief of the technician, 23 one battery -----------------------------------------------------------------------
+
+
+def test_22_the_brief_has_no_codes_and_its_hindi_no_english_word():
+    shop = broken_socket()
+    case = shop.case
+    case.trace[-1]["belief"] = [
+        {"cause": "CHARGER_DEAD:2+BATTERY_LOCKED:B-0705", "p": 0.61}, {"cause": "ROW_TRIP:1", "p": 0.2}]
+    case.history.failed = [
+        Step("REPLUG", ("9",)), Step("REPLUG", ("2",)), Step("POWER_CYCLE", ("2",)), Step("COOL", ("2",)),
+        Step("MOVE", ("B-0705", "2")), Step("RESET", ("main",))]
+    case.technician = {"state": "sent", "part": "charger", "sent": shop.engine.clock}
+    en, hi = brief(case)
+    assert "charger dead, socket 2 + battery locked, battery 0705 (61%); row breaker down, row 1 (20%)" in en
+    assert "चार्जर खराब है, सॉकेट 2 + बैटरी लॉक है, बैटरी 0705 (61%)" in hi
+    assert "battery 0705 moved to socket 2; breaker lifted, main switch" in en and "socket 9" not in en
+    assert "बैटरी 0705 सॉकेट 2 में लगाई; ब्रेकर उठाया, मेन स्विच" in hi and "साथ लाएँ: चार्जर" in hi
+    assert not re.search("[A-Za-z]", hi) and not re.search("[A-Z]{2}|_|:[0-9]", en)
+
+
+def test_22_every_cause_step_and_part_has_words_in_both_languages():
+    for kind in B["name"]:
+        assert not re.search("[A-Za-z]", cause_words(f"{kind}:2")[1])
+    proving = {a for a, s in catalogue().items() if s["who"] == "partner" and s["evidence"] == "current"} - {"SET_ASIDE"}
+    assert set(CURES) == proving  # a battery set aside is never counted as a try that failed
+    assert set(B["part"].values()) <= set(PART_HI)
+
+
+def test_23_one_battery_is_not_batteries():
+    assert trace("opened_stopped", n=1, batteries="02") == (
+        "One battery stopped charging: 02.", "एक बैटरी में करंट रुक गया: 02।")
+    assert trace("opened_stopped", n=2, batteries="02, 03")[0] == "2 batteries stopped charging: 02, 03."
+    assert trace("opened_idle", n=1)[0].startswith("One socket has stayed")

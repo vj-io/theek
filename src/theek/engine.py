@@ -11,7 +11,7 @@ import re
 import statistics
 import time
 from collections import Counter, deque
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import asdict, dataclass, field, replace
 from heapq import nlargest
 from operator import itemgetter
@@ -601,7 +601,8 @@ class Engine:
         if case.technician and case.technician["state"] == "sent" and case.lapses < LAPSES:
             self._cancel(case)
         case.belief = transition(case.belief, Step("CLOSE"))
-        self._trace(case, "closed", "proven")
+        rest = {p.basis for p in case.proof} or {self.batteries[b].reading.basis for b in case.fresh}
+        self._trace(case, "closed", "proven_mains" if "mains" in rest else "proven")
 
     def _close(self, site: Site, case: Case) -> None:
         """The only way into `closed`: 48 hours of watching without a fault."""
@@ -676,7 +677,8 @@ class Engine:
             return  # neither a failed step nor a wrong word: this battery cannot show where it stands
         came = self._came(site, case, out)
         if came:
-            self._trace(case, "measured", "moved", step=str(step), batteries=_short(came))
+            key = "moved_mains" if self._by_mains(came) else "moved"
+            self._trace(case, "measured", key, step=str(step), batteries=_short(came))
         else:
             case.history.failed.append(step)
             self._trace(case, "measured", "no_change", step=str(step))
@@ -816,6 +818,10 @@ class Engine:
             self._trace(case, "measured", "no_change", step="DISPATCH")
         return True
 
+    def _by_mains(self, batteries: Iterable[str]) -> bool:
+        """A real device among them shows that mains is there. That is power, but nobody measured a current."""
+        return any(self.batteries[b].reading.basis == "mains" for b in batteries)
+
     def _judge(self, site: Site, right: bool) -> None:
         """A measurement showed whether the partner was right."""
         site.reliability = learn_partner(site.reliability, right)
@@ -829,7 +835,8 @@ class Engine:
         if placed and all(r.ts >= case.fixed_at + 60 for r in placed):
             right = all(r.status is Status.CHARGING for r in placed)
             self._judge(site, right)
-            self._trace(case, "measured", "word_right" if right else "word_wrong")
+            agrees = "word_right_mains" if self._by_mains(r.battery for r in placed) else "word_right"
+            self._trace(case, "measured", agrees if right else "word_wrong")
             case.fixed_at = None
 
     # What people say and press ---------------------------------------------------------------------------------
@@ -888,7 +895,9 @@ class Engine:
                 self._heard(case, claim)
             if case and case.state != "watching":
                 return "danger" if case.state == "hazard" else "human"
-            return ("all_well" if fine else "no_current") if kind == "fixed" else "noted"
+            if kind != "fixed":
+                return "noted"
+            return "no_current" if not fine else "all_well_mains" if self._by_mains(site.batteries) else "all_well"
         live = out is not None and case.step is out and out.done is None
         if live:
             out.quiet = self.clock  # he reacts: the five minutes start again, but a step is repeated only once
@@ -1066,7 +1075,14 @@ class Engine:
     # Records -----------------------------------------------------------------------------------------
 
     def _trace(self, case: Case, kind: str, key: str, claim: Claim | None = None, **values: Any) -> None:
-        self._row(case, kind, trace(key, **values), claim=claim)
+        text = trace(key, **values)
+        for row in reversed(case.trace if kind == "heard" else ()):
+            danger = row.get("claim", {}).get("kind") == "hazard"  # a "no" after it answers a question of its own
+            if row["kind"] != "heard" or danger or row["ts"] <= (self.clock or time.time()) - 60:
+                break
+            if row["text_en"] == text[0]:
+                return  # the same word again, and nothing happened in between
+        self._row(case, kind, text, claim=claim)
 
     def _row(
         self, case: Case, kind: str, text: tuple[str, str], options: tuple = (), claim: Claim | None = None
