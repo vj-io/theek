@@ -1,0 +1,349 @@
+.stage h1 {
+  font-size: 18px;
+  font-weight: 500;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.controls .rocker {
+  min-height: 40px;
+  padding: 4px 12px;
+}
+.speed {
+  display: flex;
+  gap: 4px;
+}
+.time {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.wrong {
+  display: grid;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.wrong input {
+  width: 92px;
+  accent-color: var(--ink);
+}
+.guide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  padding: 8px 20px;
+  color: var(--face);
+  background: var(--ink);
+}
+.guide :focus-visible {
+  outline-color: var(--face);
+}
+.guide p {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.guide .rocker {
+  min-height: 40px;
+  padding: 4px 14px;
+  color: var(--ink);
+  background: var(--face);
+  box-shadow: 0 2px 0 var(--edge);
+}
+.guide .rocker:last-child {
+  margin-left: auto;
+}
+.tables {
+  display: grid;
+  grid-template-columns: minmax(0, 600fr) minmax(0, 290fr) minmax(0, 350fr);
+  gap: 20px;
+  align-items: start;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 10px 20px 16px;
+}
+select {
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0 6px;
+  font: inherit;
+  color: inherit;
+  background: var(--face);
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+}
+.middle {
+  display: flex;
+  flex-direction: column;
+}
+.claim-room {
+  height: 92px;
+}
+.middle .claim {
+  width: max-content;
+  margin-left: auto;
+  animation: arrive 0.22s ease-out;
+}
+@keyframes arrive {
+  from {
+    translate: 90px 0;
+  }
+}
+.scope {
+  margin-top: 10px;
+}
+.scope strong {
+  display: block;
+  font-size: 22px;
+  line-height: 1.35;
+}
+.told {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.told li {
+  display: grid;
+  grid-template-columns: 34px max-content 1fr;
+  gap: 8px;
+  align-items: center;
+  line-height: 1.6;
+}
+.told svg {
+  width: 34px;
+}
+.phone-box .phone {
+  min-height: 588px;
+  border: 6px solid var(--ink);
+  border-radius: 3px;
+}
+/* Room for the closing words, so the page below does not jump when the needle swings. */
+@media (min-height: 860px) {
+  .phone-box .phone {
+    min-height: 656px;
+  }
+}
+.phone-box .phone.danger {
+  padding: 8px 14px;
+  border: 14px solid var(--danger);
+}
+.phone-box .skull {
+  width: 92px;
+  margin-top: 10px;
+}
+.own-phone {
+  margin-top: 8px;
+}
+summary {
+  cursor: pointer;
+}
+.qr {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding-top: 8px;
+}
+.qr svg {
+  width: 190px;
+}
+.drawer {
+  inset: 60px 20px auto auto;
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 80px);
+  padding: 16px 20px 20px;
+  overflow: auto;
+  color: var(--ink);
+  background: var(--face);
+  border: 3px solid var(--ink);
+  border-radius: 3px;
+}
+.drawer h2 {
+  font-size: 18px;
+}
+.drawer h2 + div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 2px 12px;
+  margin-bottom: 14px;
+}
+.drawer label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 32px;
+}
+.drawer input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ink);
+}
+.drawer-do {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1.5px solid var(--ink);
+}
+.drawer-do .rocker {
+  margin-left: auto;
+}
+
+.knows {
+  padding: 14px 20px 48px;
+  background: var(--face);
+  border-top: 1.5px solid var(--ink);
+}
+.knows-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+.knows-grid {
+  display: grid;
+  grid-template-columns: 340fr 520fr 340fr;
+  gap: 32px;
+}
+.causes li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 12px;
+  padding: 3px 0;
+  line-height: 1.5;
+}
+.causes i {
+  grid-column: 1 / -1;
+  height: 7px;
+  background: var(--ink);
+}
+.causes .unknown i {
+  background: repeating-linear-gradient(115deg, var(--ink) 0 1.5px, transparent 1.5px 5px);
+  border: 1px solid var(--ink);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+caption {
+  padding-bottom: 4px;
+  font-weight: 700;
+  text-align: left;
+}
+th {
+  font-weight: inherit;
+  text-align: left;
+}
+td,
+th {
+  padding: 3px 10px 3px 0;
+  vertical-align: top;
+}
+.options {
+  margin-top: 18px;
+}
+.options td {
+  text-align: right;
+  white-space: nowrap;
+}
+.options .chosen {
+  font-weight: 700;
+}
+.trace li {
+  display: grid;
+  grid-template-columns: 50px 88px 1fr;
+  gap: 0 10px;
+  padding: 4px 0;
+  line-height: 1.5;
+}
+.trace time {
+  color: var(--ink-2);
+}
+.trace b {
+  font-weight: 600;
+}
+.trace details {
+  grid-column: 3;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.trace .heard span {
+  justify-self: start;
+  padding: 0 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+}
+.trace .measured span,
+.trace .measured b {
+  font-weight: 700;
+}
+.trace .closed span {
+  justify-self: start;
+  padding: 0 10px;
+  font-weight: 700;
+  color: var(--face);
+  background: var(--flow);
+  border-radius: 3px;
+}
+.pips i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -1px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+}
+.pips .on {
+  background: var(--flow);
+}
+.pips {
+  white-space: nowrap;
+}
+.technician-line {
+  margin: 16px 0 12px;
+}
+
+@media (max-width: 1120px) {
+  .tables {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+  }
+  .shop-box {
+    grid-column: 1 / -1;
+  }
+  .middle {
+    max-width: 420px;
+  }
+  .knows-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .tables,
+  .knows-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tables,
+  .knows,
+  .top,
+  .guide {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .phone-box {
+    grid-row: 2;
+  }
+  .trace li {
+    grid-template-columns: 50px 1fr;
+  }
+  .trace span,
+  .trace details {
+    grid-column: 1 / -1;
+  }
+}

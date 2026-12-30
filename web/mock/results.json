@@ -1,0 +1,541 @@
+{
+ "comparison.json": {
+  "sample": true,
+  "cases": 2000,
+  "mixes": [
+   {
+    "mix": "mixed",
+    "points": [
+     {
+      "error": 0,
+      "word": {
+       "share": 0.84,
+       "lo": 0.82,
+       "hi": 0.86
+      },
+      "current": {
+       "share": 0.84,
+       "lo": 0.82,
+       "hi": 0.86
+      },
+      "diff": {
+       "share": 0.0,
+       "lo": -0.025,
+       "hi": 0.025
+      }
+     },
+     {
+      "error": 0.1,
+      "word": {
+       "share": 0.74,
+       "lo": 0.72,
+       "hi": 0.76
+      },
+      "current": {
+       "share": 0.83,
+       "lo": 0.81,
+       "hi": 0.85
+      },
+      "diff": {
+       "share": 0.09,
+       "lo": 0.065,
+       "hi": 0.115
+      }
+     },
+     {
+      "error": 0.2,
+      "word": {
+       "share": 0.63,
+       "lo": 0.61,
+       "hi": 0.65
+      },
+      "current": {
+       "share": 0.81,
+       "lo": 0.79,
+       "hi": 0.83
+      },
+      "diff": {
+       "share": 0.18,
+       "lo": 0.155,
+       "hi": 0.205
+      }
+     },
+     {
+      "error": 0.3,
+      "word": {
+       "share": 0.54,
+       "lo": 0.52,
+       "hi": 0.56
+      },
+      "current": {
+       "share": 0.8,
+       "lo": 0.78,
+       "hi": 0.82
+      },
+      "diff": {
+       "share": 0.26,
+       "lo": 0.235,
+       "hi": 0.285
+      }
+     }
+    ]
+   },
+   {
+    "mix": "power",
+    "points": [
+     {
+      "error": 0,
+      "word": {
+       "share": 0.89,
+       "lo": 0.87,
+       "hi": 0.91
+      },
+      "current": {
+       "share": 0.89,
+       "lo": 0.87,
+       "hi": 0.91
+      },
+      "diff": {
+       "share": 0.0,
+       "lo": -0.025,
+       "hi": 0.025
+      }
+     },
+     {
+      "error": 0.1,
+      "word": {
+       "share": 0.82,
+       "lo": 0.8,
+       "hi": 0.84
+      },
+      "current": {
+       "share": 0.88,
+       "lo": 0.86,
+       "hi": 0.9
+      },
+      "diff": {
+       "share": 0.06,
+       "lo": 0.035,
+       "hi": 0.085
+      }
+     },
+     {
+      "error": 0.2,
+      "word": {
+       "share": 0.73,
+       "lo": 0.71,
+       "hi": 0.75
+      },
+      "current": {
+       "share": 0.87,
+       "lo": 0.85,
+       "hi": 0.89
+      },
+      "diff": {
+       "share": 0.14,
+       "lo": 0.115,
+       "hi": 0.165
+      }
+     },
+     {
+      "error": 0.3,
+      "word": {
+       "share": 0.65,
+       "lo": 0.63,
+       "hi": 0.67
+      },
+      "current": {
+       "share": 0.86,
+       "lo": 0.84,
+       "hi": 0.88
+      },
+      "diff": {
+       "share": 0.21,
+       "lo": 0.185,
+       "hi": 0.235
+      }
+     }
+    ]
+   },
+   {
+    "mix": "hardware",
+    "points": [
+     {
+      "error": 0,
+      "word": {
+       "share": 0.78,
+       "lo": 0.76,
+       "hi": 0.8
+      },
+      "current": {
+       "share": 0.77,
+       "lo": 0.75,
+       "hi": 0.79
+      },
+      "diff": {
+       "share": -0.01,
+       "lo": -0.035,
+       "hi": 0.015
+      }
+     },
+     {
+      "error": 0.1,
+      "word": {
+       "share": 0.7,
+       "lo": 0.68,
+       "hi": 0.72
+      },
+      "current": {
+       "share": 0.755,
+       "lo": 0.735,
+       "hi": 0.775
+      },
+      "diff": {
+       "share": 0.055,
+       "lo": 0.03,
+       "hi": 0.08
+      }
+     },
+     {
+      "error": 0.2,
+      "word": {
+       "share": 0.61,
+       "lo": 0.59,
+       "hi": 0.63
+      },
+      "current": {
+       "share": 0.75,
+       "lo": 0.73,
+       "hi": 0.77
+      },
+      "diff": {
+       "share": 0.14,
+       "lo": 0.115,
+       "hi": 0.165
+      }
+     },
+     {
+      "error": 0.3,
+      "word": {
+       "share": 0.52,
+       "lo": 0.5,
+       "hi": 0.54
+      },
+      "current": {
+       "share": 0.74,
+       "lo": 0.72,
+       "hi": 0.76
+      },
+      "diff": {
+       "share": 0.22,
+       "lo": 0.195,
+       "hi": 0.245
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "side.json": {
+  "tables": [
+   {
+    "mix": "mixed",
+    "error": 0.1,
+    "arms": [
+     "word",
+     "current",
+     "product",
+     "checklist",
+     "technician"
+    ],
+    "rows": [
+     {
+      "measure": "Minutes to the right cause",
+      "unit": "",
+      "better": "low",
+      "values": [
+       14,
+       17,
+       12,
+       9,
+       96
+      ]
+     },
+     {
+      "measure": "Closed while a socket was dead",
+      "unit": "%",
+      "better": "low",
+      "values": [
+       9.1,
+       0,
+       0,
+       14.2,
+       0
+      ]
+     },
+     {
+      "measure": "Technician visits",
+      "unit": "per 100 cases",
+      "better": "low",
+      "values": [
+       38,
+       35,
+       33,
+       31,
+       100
+      ]
+     },
+     {
+      "measure": "Socket-minutes lost",
+      "unit": "per case",
+      "better": "low",
+      "values": [
+       212,
+       190,
+       150,
+       168,
+       410
+      ]
+     },
+     {
+      "measure": "Unsafe steps sent",
+      "unit": "",
+      "better": "low",
+      "values": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "measure": "Unknown faults named with false confidence",
+      "unit": "%",
+      "better": "low",
+      "values": [
+       22,
+       11,
+       8,
+       null,
+       null
+      ]
+     }
+    ]
+   },
+   {
+    "mix": "power",
+    "error": 0.1,
+    "arms": [
+     "word",
+     "current",
+     "product",
+     "checklist",
+     "technician"
+    ],
+    "rows": [
+     {
+      "measure": "Minutes to the right cause",
+      "unit": "",
+      "better": "low",
+      "values": [
+       14,
+       17,
+       12,
+       9,
+       96
+      ]
+     },
+     {
+      "measure": "Closed while a socket was dead",
+      "unit": "%",
+      "better": "low",
+      "values": [
+       9.1,
+       0,
+       0,
+       14.2,
+       0
+      ]
+     },
+     {
+      "measure": "Technician visits",
+      "unit": "per 100 cases",
+      "better": "low",
+      "values": [
+       38,
+       35,
+       33,
+       31,
+       100
+      ]
+     },
+     {
+      "measure": "Socket-minutes lost",
+      "unit": "per case",
+      "better": "low",
+      "values": [
+       212,
+       190,
+       120,
+       168,
+       410
+      ]
+     },
+     {
+      "measure": "Unsafe steps sent",
+      "unit": "",
+      "better": "low",
+      "values": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "measure": "Unknown faults named with false confidence",
+      "unit": "%",
+      "better": "low",
+      "values": [
+       22,
+       11,
+       8,
+       null,
+       null
+      ]
+     }
+    ]
+   },
+   {
+    "mix": "hardware",
+    "error": 0.1,
+    "arms": [
+     "word",
+     "current",
+     "product",
+     "checklist",
+     "technician"
+    ],
+    "rows": [
+     {
+      "measure": "Minutes to the right cause",
+      "unit": "",
+      "better": "low",
+      "values": [
+       14,
+       17,
+       12,
+       9,
+       96
+      ]
+     },
+     {
+      "measure": "Closed while a socket was dead",
+      "unit": "%",
+      "better": "low",
+      "values": [
+       9.1,
+       0,
+       0,
+       14.2,
+       0
+      ]
+     },
+     {
+      "measure": "Technician visits",
+      "unit": "per 100 cases",
+      "better": "low",
+      "values": [
+       38,
+       35,
+       33,
+       31,
+       100
+      ]
+     },
+     {
+      "measure": "Socket-minutes lost",
+      "unit": "per case",
+      "better": "low",
+      "values": [
+       212,
+       190,
+       180,
+       168,
+       410
+      ]
+     },
+     {
+      "measure": "Unsafe steps sent",
+      "unit": "",
+      "better": "low",
+      "values": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "measure": "Unknown faults named with false confidence",
+      "unit": "%",
+      "better": "low",
+      "values": [
+       22,
+       11,
+       8,
+       null,
+       null
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "load.json": {
+  "batteries": 300000,
+  "reports_per_s": 5000,
+  "seconds_to_case": 0.9,
+  "machine": "sample machine"
+ },
+ "words.json": {
+  "missed_danger": 0,
+  "forms": [
+   {
+    "form": "Hindi, Devanagari",
+    "right": 36,
+    "unknown": 4,
+    "wrong": 1
+   },
+   {
+    "form": "Hindi, Latin letters",
+    "right": 37,
+    "unknown": 3,
+    "wrong": 1
+   },
+   {
+    "form": "English",
+    "right": 38,
+    "unknown": 2,
+    "wrong": 1
+   },
+   {
+    "form": "Mixed",
+    "right": 39,
+    "unknown": 1,
+    "wrong": 1
+   }
+  ],
+  "voice": [
+   {
+    "form": "Hindi, Devanagari",
+    "right": 31,
+    "unknown": 8,
+    "wrong": 2
+   }
+  ]
+ }
+}
