@@ -297,10 +297,10 @@ def test_two_people_answer_at_once(service):
 def test_the_world_is_started_with_our_address_and_stopped(tmp_path, stubborn):
     note = tmp_path / "note"
     code = f"import os, signal, time, pathlib; {'signal.signal(signal.SIGTERM, signal.SIG_IGN);' if stubborn else ''}" \
-           f"pathlib.Path({str(note)!r}).write_text(os.environ['THEEK_INGEST_URL']); time.sleep(60)"
+           f"pathlib.Path({str(note)!r}).write_text(os.environ['THEEK_INGEST_URL'] + ' ' + os.environ['THEEK_ORIGIN']); time.sleep(60)"
     child = start_world(4321, [sys.executable, "-c", code])
     until(lambda: note.exists() and note.read_text())
-    assert note.read_text() == "http://127.0.0.1:4321/ingest"
+    assert note.read_text() == "http://127.0.0.1:4321/ingest http://localhost:4321,http://127.0.0.1:4321"
     assert child.poll() is None
     stop(child)
     assert child.poll() is not None

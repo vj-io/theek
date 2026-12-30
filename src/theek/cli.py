@@ -20,7 +20,9 @@ WORLD_PORT = 8020
 
 def start_world(port: int, command: list[str] | None = None) -> subprocess.Popen[bytes]:
     command = command or [sys.executable, "-m", "world", "--port", str(WORLD_PORT)]
-    return subprocess.Popen(command, env={**os.environ, "THEEK_INGEST_URL": f"http://127.0.0.1:{port}/ingest"})  # noqa: S603
+    ours = {"THEEK_INGEST_URL": f"http://127.0.0.1:{port}/ingest",
+            "THEEK_ORIGIN": f"http://localhost:{port},http://127.0.0.1:{port}"}  # the pages that may call it
+    return subprocess.Popen(command, env={**os.environ, **ours})  # noqa: S603
 
 
 def stop(child: subprocess.Popen[bytes]) -> None:
