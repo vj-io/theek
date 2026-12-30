@@ -229,7 +229,8 @@
 .tape {
   position: absolute;
   left: 0;
-  top: calc(var(--u) * 40);
+  z-index: 2;
+  top: calc(var(--u) * 101);
   width: calc(var(--u) * 128);
   font-size: calc(var(--u) * 14);
   font-weight: 700;

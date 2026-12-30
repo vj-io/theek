@@ -139,7 +139,8 @@ export function MapPage() {
                   <g key={x.id} transform={`translate(${p.x(x.lon) - 24} ${p.y(x.lat) - 20})`} className="driver" onClick={() => !placing && pick(x.id)}>
                     <rect x="-3" y="-3" width="56" height="42" rx="3" fill={x === d ? "var(--face)" : "transparent"} stroke={x === d ? "var(--ink)" : "none"} strokeWidth="2" />
                     <g transform="scale(.82)"><Rickshaw /></g>
-                    <text x="25" y="-8" textAnchor="middle" fontSize="15" fontWeight="600">{x.id}</text>
+                    {/* One name only: many drivers stand at the same gate. The list has them all. */}
+                    {x === d ? <text x="25" y="-8" textAnchor="middle" fontSize="15" fontWeight="600">{x.id}</text> : <title>{x.id}</title>}
                   </g>
                 ))}
                 {/* The names last, so that nobody drives over them. They go above a station when somebody is below it. */}
