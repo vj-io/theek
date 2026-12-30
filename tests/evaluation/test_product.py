@@ -4,6 +4,7 @@ import logging
 import pickle
 
 import pytest
+from evaluation import arms
 from evaluation.arms import Loud, product
 from evaluation.shop import ID, TECHNICIAN, Healthy, Shop, right, until_open
 
@@ -57,11 +58,15 @@ def test_the_engine_hears_of_the_technician_and_goes_on(healthy):
 @pytest.mark.parametrize("calls", [1, 2])
 def test_nobody_comes_to_a_case_that_the_engine_has_closed(healthy, monkeypatch, calls):
     """The fault goes away by itself when he was called, or called again after a visit in vain."""
+    made, start = [], arms.start_engine
+    monkeypatch.setattr(arms, "start_engine", lambda stations: made.append(start(stations)) or made[0])
 
     def call(shop, real=Shop.call):
         real(shop)
         if shop.sent == calls:
             shop.world.repair(ID)
+        if shop.sent == 2:  # the engine may also keep him as still needed, and does not call him off when it closes
+            made[0].sites[ID].case.technician["state"] = "arrived"
 
     monkeypatch.setattr(Shop, "call", call)
     monkeypatch.setitem(TECHNICIAN, "base", (60, 1.0, 1.0))  # he never repairs anything
