@@ -1,16 +1,21 @@
-"""A healthy station must not open a case. The full measurement: uv run python tests/world/test_healthy.py"""
+"""A healthy station must not open a case. The full measurement:
+
+uv run python tests/world/test_healthy.py        50 stations of 12 sockets, 3 days
+uv run python tests/world/test_healthy.py 5 8    the same with 40 sockets in 5 rows
+"""
 
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
 from meter import meters, watch
+
 from world import World, city
 
 DAY = 86400
 
 
-def healthy(seed: int, stations: int, days: float) -> dict:
-    world = World(city(stations), seed)
+def healthy(seed: int, stations: int, days: float, rows: int = 3, per_row: int = 4) -> dict:
+    world = World(city(stations, rows, per_row), seed)
     eyes = meters(world)
     opened = watch(world, eyes, days * DAY)
     return {
@@ -32,10 +37,14 @@ def test_healthy_stations_open_no_case_for_a_day():
 
 
 if __name__ == "__main__":
-    days = float(sys.argv[1]) if len(sys.argv) > 1 else 3
+    rows, per_row = (int(x) for x in sys.argv[1:3]) if len(sys.argv) > 2 else (3, 4)
+    days = 3
     with ProcessPoolExecutor() as pool:
-        runs = list(pool.map(healthy, range(100_001, 100_011), [5] * 10, [days] * 10))
+        runs = list(pool.map(healthy, range(100_001, 100_011), [5] * 10, [days] * 10, [rows] * 10, [per_row] * 10))
     longest = sorted(x for run in runs for x in run["longest"])
-    print(f"50 stations, {days:g} days: {sum(r['cases'] for r in runs)} cases opened", [r["examples"] for r in runs if r["cases"]])
+    print(
+        f"50 stations, {rows * per_row} sockets each, {days} days: {sum(r['cases'] for r in runs)} cases opened",
+        [r["examples"] for r in runs if r["cases"]],
+    )
     print(f"longest shortfall per station: median {longest[25]} s, worst {longest[-1]} s")
     print("visits:", {k: round(sum(r[k] for r in runs)) for k in ("arrived_ok", "wasted", "stranded")})

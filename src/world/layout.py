@@ -8,9 +8,11 @@ NAMES = (
 )  # fmt: skip
 
 
-def city(stations: int = 12) -> dict:
-    """The first `stations` shops of the city, three to a feeder. city(3) is one shop with its two feeder siblings."""
+def city(stations: int = 12, rows: int = 3, per_row: int = 4) -> dict:
+    """The first `stations` shops of the city, three to a feeder. city(3) is one shop with its two feeder siblings,
+    city(3, 5, 8) the same with 40 sockets each."""
     rng = random.Random("city")
+    rack = [list(range(r * per_row + 1, (r + 1) * per_row + 1)) for r in range(rows)]
     shops = []
     for i in range(stations):
         feeder, place = divmod(i, 3)
@@ -21,8 +23,8 @@ def city(stations: int = 12) -> dict:
                 "name": NAMES[i % len(NAMES)],
                 "lat": round(28.43 + 0.027 * place + rng.uniform(-0.004, 0.004), 5),
                 "lon": round(76.99 + 0.031 * feeder + rng.uniform(-0.004, 0.004), 5),
-                "sockets": 12,
-                "rows": [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]],
+                "sockets": rows * per_row,
+                "rows": rack,
                 "feeder": f"F{feeder + 1}",
             }
         )

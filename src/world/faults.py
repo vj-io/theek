@@ -62,7 +62,7 @@ def hide(world: World, st: Station, fault: str) -> set[str]:
         world.hidden += 1
         rng = random.Random(f"{world.seed}/fault/{world.hidden}/{id}")
         place = _given_place(st, id, given) if given else _pick_place(st, id, before, rng)
-        code = f"{id}:{_code(place)}" if place is not None and id != "SILENT" else id
+        code = f"{id}:{_code(id, place)}" if place is not None and id != "SILENT" else id
         if code in present(world, st):
             raise Refusal("already_hidden", f"{code} is already there.", "यह खराबी पहले से है।")
         HIDE[id](world, st, place, rng, before)
@@ -77,7 +77,9 @@ def _flow_all(world: World) -> None:
         world._flow(st, 0.0)
 
 
-def _code(place) -> str:
+def _code(id: str, place) -> str:
+    if id == "SEALED_PHASE":
+        return str(place.phase)
     return str(place.n if hasattr(place, "n") else place.id)
 
 
@@ -217,7 +219,7 @@ def _meter(world, st, place, rng, before):
 
 
 def _phase(world, st, row, rng, before):
-    st.feeder.phase = row.n
+    st.feeder.phase = row.phase
     st.feeder.phase_until = world.now + 60 * rng.uniform(40, 180)
 
 
@@ -256,7 +258,7 @@ def present(world: World, st: Station) -> set[str]:
         names.add("GRID_CUT")
     if feeder.low_until > now and feeder.sag * st.far > 30:  # under 200 V chargers give less
         names.add("LOW_VOLTAGE")
-    if feeder.phase_until > now and feeder.phase <= len(st.rows):
+    if feeder.phase_until > now and feeder.phase in {row.phase for row in st.rows}:
         names.add(f"SEALED_PHASE:{feeder.phase}")
     if not st.main.up or st.main.trip_on_return or st.main.trip_at is not None:
         names.add("MAIN_TRIP")

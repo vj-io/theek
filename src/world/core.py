@@ -96,10 +96,11 @@ class Breaker:
 
 
 class Row:
-    __slots__ = ("breaker", "cut", "n", "short", "sockets")
+    __slots__ = ("breaker", "cut", "n", "phase", "short", "sockets")
 
     def __init__(self, n: int):
         self.n = n  # 1, 2, 3 as in the register
+        self.phase = (n - 1) % 3 + 1  # rows are spread over the three phases of the feeder; the room is on phase 1
         self.breaker = Breaker()
         self.cut = False  # the wire behind the breaker
         self.short: Socket | None = None  # a charger that trips the breaker whenever it gets power
@@ -112,7 +113,7 @@ class Feeder:
     def __init__(self) -> None:
         self.cut_until = self.low_until = self.phase_until = 0.0
         self.sag = self.sag_now = 0.0  # volts missing at a shop with far = 1
-        self.phase = 0  # row that hangs on the missing phase
+        self.phase = 0  # the missing one of three
         self.rng = random.Random(0)
 
 
@@ -201,7 +202,7 @@ class World:
             st = self.stations[shop["id"]] = Station(shop, feeder, seed, x, y)
             size = len(st.sockets)
             busy = rng.sample(sorted(st.sockets), round(size * rng.uniform(0.5, 0.9)))
-            for i in range(round(size * rng.uniform(20, 24) / 12)):
+            for i in range(round(size * rng.uniform(1.8, 2.0))):
                 b = battery(_charged_for(rng.random()) if i < len(busy) else FULL)
                 b.station = st
                 st.batteries[b.id] = b
@@ -260,7 +261,7 @@ class World:
         st.lights = st.inverter or (st.powered and phase != 1)
         for row in st.rows:
             breaker = row.breaker
-            fed = st.powered and phase != row.n
+            fed = st.powered and phase != row.phase
             if fed and breaker.trip_at is not None and breaker.trip_at <= now:
                 breaker.up, breaker.trip_at = False, None
             elif fed and breaker.up and row.short and row.short.on and breaker.trip_at is None:
@@ -478,12 +479,13 @@ class World:
         for d in self.drivers_:
             if d.heading:
                 km = math.hypot(d.heading.x - d.x, d.heading.y - d.y)
+                lat, lon = self.lat_lon(d.x, d.y)
                 rows.append(
                     {
                         "driver": d.id,
                         "ts": self.now,
-                        "lat": round(self.origin[0] + d.y / self._km[0], 5),
-                        "lon": round(self.origin[1] + d.x / self._km[1], 5),
+                        "lat": round(lat, 5),
+                        "lon": round(lon, 5),
                         "heading": d.heading.id,
                         "range_km": round(d.range_km, 1),
                         "eta_min": round(km / HURRY * 60, 1),
@@ -491,6 +493,9 @@ class World:
                     }
                 )
         return rows
+
+    def lat_lon(self, x: float, y: float) -> tuple[float, float]:
+        return self.origin[0] + y / self._km[0], self.origin[1] + x / self._km[1]
 
     # --- people -----------------------------------------------------------------------------------------------------
 
