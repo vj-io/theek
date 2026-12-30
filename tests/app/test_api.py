@@ -16,7 +16,7 @@ from feeder import T0, Shop
 from server import Table, running, states, until
 
 from theek import rooms as rooms_module
-from theek import views
+from theek import cli, views
 from theek.cli import start_world, stop
 from theek.drivers import Driver
 from theek.rooms import ALPHABET, ROLES, Rooms
@@ -306,6 +306,16 @@ def test_the_world_is_started_with_our_address_and_stopped(tmp_path, stubborn):
     assert child.poll() is not None
 
 
+def test_without_built_pages_the_start_command_says_what_to_run(tmp_path, monkeypatch):
+    started = []
+    monkeypatch.setattr(cli, "HERE", tmp_path)
+    monkeypatch.setattr(cli, "start_world", started.append)
+    monkeypatch.setattr(sys, "argv", ["theek", "--no-open"])
+    with pytest.raises(SystemExit, match="cd web && npm ci && npm run build"):
+        cli.main()
+    assert not started
+
+
 def test_every_text_exists_in_both_languages():
     said = [reply(key, station="Neem") for key in (*REPLIES, *OWN, "danger", "checking", "human")]
     pairs = [*ERRORS.values(), *TRACE.values(), *((s.en, s.hi) for s in said)]
@@ -331,7 +341,8 @@ def test_one_command_starts_both_and_a_stop_leaves_nothing_behind(tmp_path, sign
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    run = "import conftest, theek.cli; theek.cli.main()"
+    (tmp_path / "static").mkdir()  # as if the pages were built
+    run = "import conftest, pathlib, theek.cli; theek.cli.HERE = pathlib.Path(); theek.cli.main()"
     main = subprocess.Popen([sys.executable, "-c", run, "--no-open", "--port", str(port)], cwd=tmp_path,
                             env={**os.environ, "PYTHONPATH": str(Path(__file__).parent)})
     try:

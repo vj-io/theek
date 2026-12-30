@@ -13,7 +13,7 @@ import webbrowser
 
 import uvicorn
 
-from theek.api import create_app
+from theek.api import HERE, create_app
 
 WORLD_PORT = 8020
 
@@ -38,6 +38,8 @@ def main() -> None:
     p.add_argument("--no-open", action="store_true", help="do not open the browser")
     p.add_argument("--no-world", action="store_true", help="do not start the simulated world")
     a = p.parse_args()
+    if not (HERE / "static").is_dir():
+        sys.exit("The web pages are not built yet. Run this first: cd web && npm ci && npm run build")
     address = f"http://localhost:{a.port}"
     app = create_app(world=None if a.no_world else f"http://localhost:{WORLD_PORT}")
     # uvicorn passes SIGTERM on when it has stopped. By default that ends us before `finally`, and the world stays.

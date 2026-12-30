@@ -7,7 +7,7 @@ from typing import Any
 
 from theek.types import Station, Step
 
-HOT_C = 60.0  # an assumption: above this a hand should not be near a lithium pack
+HOT_C = 55.0  # an assumption: from here on no hand near a lithium pack. The same as hot_c in brain/beliefs.yaml
 
 
 @dataclass

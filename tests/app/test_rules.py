@@ -9,10 +9,11 @@ from pathlib import Path
 
 import load
 import pytest
+import yaml
 from feeder import Shop
 from server import Table, running, until
 
-from theek.permit import CONDITIONS, Facts, refusal
+from theek.permit import CONDITIONS, HOT_C, Facts, refusal
 from theek.rooms import ROLES
 from theek.store import Store
 from theek.texts import Refused
@@ -254,8 +255,11 @@ def test_3_a_hot_battery_stops_everything_and_so_does_the_next_one():
 
 
 def test_3_a_hot_battery_opens_a_case_of_its_own():
+    assert HOT_C == yaml.safe_load((ROOT / "src/theek/brain/beliefs.yaml").read_text("utf-8"))["hot_c"]
     shop = Shop().run(4)
-    shop.extra["B-0003"] = {"temp_c": 71.0}
+    shop.extra["B-0003"] = {"temp_c": 54.9}
+    assert shop.run(3).case is None
+    shop.extra["B-0003"] = {"temp_c": 55.0}
     shop.run(1)
     assert shop.case.state == "hazard" and shop.case.opened_by == "batteries"
 
