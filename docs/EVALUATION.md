@@ -3,7 +3,7 @@
 Everything here is simulated. The world, its fault mix and its partner are invented. The numbers say how the method behaves, not how Battery Smart's stations behave.
 
 ## Who wrote what
-The world (faults, how they respond, sealed faults) and the diagnosis (beliefs) were written by different authors; the author of the beliefs did not see the world's specification, tables or sealed list. The lead saw both and did not edit the beliefs. After the first complete run neither may change; if a bug forces a change, both results are shown.
+The world (faults, how they respond, sealed faults) and the diagnosis (beliefs) were written by different authors; the author of the beliefs did not see the world's specification, tables or sealed list. The lead saw both and did not edit the beliefs. The lead sent the author of the beliefs three messages after the world was finished or while it was written: stations can be larger than 12 sockets; the new wording of shortfall; and that a case can reopen after its proof, so a cure that did not last speaks against the simple cause. The third one touches a sealed fault without naming it, so results on sealed faults are also shown one by one. After the first complete run neither may change; if a bug forces a change, both results are shown.
 
 ## Cases
 2,000 cases for each of three mixes (`mixed`, `power`, `hardware`), seeds 1 to 2,000, one station with its two feeder siblings. Seeds 100,001 and above are for development only. The station runs healthy for an hour first. A case ends when a person takes it over, after eight hours of station time, or two hours after the closing rule was met, if it was not reopened. A case that reopens within these two hours is the same case, in every arm. The truth is what was hidden at the start.
