@@ -16,6 +16,7 @@ class Refused(Exception):
 
 ERRORS = {
     "bad_request": ("This request is not complete or not valid.", "यह अनुरोध पूरा या सही नहीं है।"),
+    "bad_host": ("This server does not answer under this name.", "यह सर्वर इस नाम से जवाब नहीं देता।"),
     "bad_token": ("This link is not valid any more.", "यह लिंक अब मान्य नहीं है।"),
     "not_yours": ("This link does not open this page.", "इस लिंक से यह पेज नहीं खुलता।"),
     "no_room": ("This room does not exist any more.", "यह कमरा अब नहीं है।"),

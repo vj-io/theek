@@ -5,6 +5,8 @@ import gc
 import io
 import json
 import logging
+import os
+import re
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
@@ -67,10 +69,14 @@ class ControlIn(BaseModel):
 
 
 class Guard:
-    """Body limit and security headers, for every answer including errors and static files."""
+    """Known host names, body limit and security headers, for every answer including errors and static files.
+
+    A page elsewhere could give its own name the address of this computer and then read our answers as its own.
+    """
 
     def __init__(self, app: Any, headers: list[tuple[bytes, bytes]]):
         self.app, self.headers = app, headers
+        self.hosts = {"localhost", "127.0.0.1", "[::1]", *os.environ.get("THEEK_HOST", "").lower().split(",")} - {""}
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         if scope["type"] != "http":
@@ -91,7 +97,9 @@ class Guard:
                 message["headers"] = [*message["headers"], *self.headers]
             await send(message)
 
-        await self.app(scope, limited, guarded)
+        host = dict(scope["headers"]).get(b"host", b"").decode("latin-1").lower()
+        known = re.sub(r":\d+$", "", host) in self.hosts
+        await (self.app if known else error(400, "bad_host"))(scope, limited, guarded)
 
 
 def _security(also: str | None) -> list[tuple[bytes, bytes]]:

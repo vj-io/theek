@@ -1,13 +1,21 @@
 """What the independent review found, one part for each number of its list. Each test failed before its fix."""
 
+import asyncio
 from dataclasses import replace
 from functools import partial
 
+import httpx
 import pytest
 from feeder import Shop
 from test_engine import NO, broken_socket, script
 
+from theek.api import create_app as theek_app
+from theek.drivers import Driver, minutes_to_full
+from theek.rooms import ROLES
+from theek.texts import Refused
 from theek.types import Claim, Report, Step
+from theek.views import view
+from world.server import create_app as world_app
 
 MAIN = Step("RESET", ("main",))
 
@@ -259,3 +267,75 @@ def test_14_a_room_where_all_draw_little_does_not_take_that_for_the_full_rate():
     other = Shop()
     other.extra = {b: {"current_a": 8.0} for b in other.place.values()}
     assert other.run(1).engine.rate == 8.0  # but a slower charger is learned
+
+
+# 9 Before the first report --------------------------------------------------------------------------------------------
+
+
+def test_9_before_the_first_report_control_and_technician_must_wait_and_nothing_breaks_later():
+    shop = Shop()
+    shop.engine.report("T1")
+    case = shop.case
+    with pytest.raises(Refused) as e:
+        shop.engine.control(case.id, "retire_socket", 2)
+    assert e.value.status == 409
+    case.technician = {"state": "sent", "part": "plug", "sent": 0}  # as if somebody had been sent
+    for event in ("arrived", "done"):
+        with pytest.raises(Refused, match="not_now"):
+            shop.engine.technician(case.id, event)
+    case.technician = None
+    shop.run(4)
+    assert {view(shop.engine, "X", 1, role, None)["v"] for role in ROLES if role != "driver"} == {shop.engine.v}
+
+
+# 10 A nearly full laptop ----------------------------------------------------------------------------------------------
+
+
+def test_10_a_nearly_full_laptop_is_no_stock_and_does_not_stop_the_drivers():
+    shop = Shop().run(1)
+    laptop = Report("LAP-3", "T1", 5.0, 0.98, 0.4, 12.0, None, "laptop", True)
+    assert shop.engine.take([laptop]) == 1
+    drivers = shop.engine.drivers
+    drivers.take([Driver("d", shop.t, 28.65, 77.2, "T1", 30.0, 60.0, 1)], 10)
+    shop.engine.tick()
+    assert drivers.known["d"].decision is not None
+    assert len(drivers._stock(shop.site, shop.engine.now)) == 4  # the four batteries, not the laptop
+    assert minutes_to_full(1.0, 0.35) == pytest.approx(0)
+
+
+# 12 Only under known names, 13 only with a length ---------------------------------------------------------------------
+
+
+def ask(app, host, method="GET", path="/health", **kw):
+    async def call():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost") as http:
+            return await http.request(method, path, headers={"host": host} | kw.pop("headers", {}), **kw)
+
+    return asyncio.run(call())
+
+
+@pytest.mark.parametrize(("make", "path"), [(partial(theek_app, db=":memory:"), "/api/health"), (world_app, "/health")])
+def test_12_both_servers_answer_only_under_known_names(monkeypatch, make, path):
+    monkeypatch.setenv("THEEK_HOST", "Theek.example")
+    monkeypatch.setenv("THEEK_INGEST_URL", "")
+    app = make()
+    for host in ("localhost", "localhost:8000", "127.0.0.1:8020", "[::1]:8000", "[::1]", "theek.example", "THEEK.example:443"):
+        assert ask(app, host, path=path).status_code == 200, host
+    for host in ("evil.example", "evil.example:8000", "localhost.evil.example", "", "::1", "127.0.0.1.evil.example:80"):
+        answer = ask(app, host, path=path)
+        assert (answer.status_code, answer.json()["error"]["code"]) == (400, "bad_host"), host
+    monkeypatch.delenv("THEEK_HOST")
+    assert ask(make(), "theek.example", path=path).status_code == 400 and ask(make(), "", path=path).status_code == 400
+
+
+def test_13_the_world_takes_no_post_without_a_length(monkeypatch):
+    monkeypatch.setenv("THEEK_INGEST_URL", "")
+
+    async def parts():
+        yield b" " * 300_000
+
+    answer = ask(world_app(), "localhost", "POST", "/rooms", content=parts())
+    assert (answer.status_code, answer.json()["error"]["code"]) == (411, "no_length")
+    both = {"content-length": "2", "transfer-encoding": "chunked"}
+    assert ask(world_app(), "localhost", "POST", "/rooms", content=b"{}", headers=both).status_code == 411
+    assert ask(world_app(), "localhost", "POST", "/rooms/ABCDEF/clock").status_code == 400  # empty, with a length of 0

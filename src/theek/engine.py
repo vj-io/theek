@@ -991,7 +991,7 @@ class Engine:
         case = self.by_id.get(case_id)
         if case is None:
             raise Refused(404, "not_found")
-        if self.sites[case.station].case is not case:
+        if self.sites[case.station].case is not case or self.clock is None:  # before the first report there is no time
             raise Refused(409, "not_now")
         return self.sites[case.station], case
 

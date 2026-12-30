@@ -16,7 +16,7 @@ import pytest
 from feeder import T0, Shop
 from server import Table, running, states, until
 
-from theek import cli, views
+from theek import api, cli, views
 from theek import rooms as rooms_module
 from theek.cli import start_world, stop
 from theek.drivers import Driver
@@ -79,7 +79,8 @@ def test_a_room_with_a_viewer_stays_and_reports_alone_do_not_keep_it(monkeypatch
     assert list(rooms.rooms) == [seen.code]
 
 
-def test_errors_have_the_shape_of_the_contract(service):
+def test_errors_have_the_shape_of_the_contract(service, monkeypatch):
+    monkeypatch.setattr(api, "_recogniser", lambda: None)  # as on a computer without the extra `voice`
     http, _ = service
     table = Table(*service)
     for answer, status in [
