@@ -172,7 +172,8 @@ class Driver:
 
 
 class World:
-    def __init__(self, layout: dict, seed: int, start: float = START):
+    def __init__(self, layout: dict, seed: int, start: float = START, full: bool = False):
+        """full: every socket of the first shop holds a battery that wants charge. For the stage, never for a run."""
         self.seed, self.clock, self.now = seed, start, start
         rng = random.Random(f"{seed}/start")
         self.radio = random.Random(f"{seed}/radio")
@@ -209,6 +210,12 @@ class World:
                 st.batteries[b.id] = b
                 if i < len(busy):
                     st.put_in(st.sockets[busy[i]], b, start)
+            if full and shop is shops[0]:  # no random draw here: everything else stays as it is without the flag
+                spare = [b for b in st.batteries.values() if b.socket is None]
+                for socket in st.sockets.values():
+                    if socket.battery is None:
+                        st.put_in(socket, spare.pop(), start)
+                    socket.battery.soc = min(socket.battery.soc, 0.6 - 0.03 * (socket.n % 10))
             for _ in range(round(size * 0.77)):
                 carried = [battery(0.0) for _ in range(rng.choice((1, 2)))]
                 turn_at = rng.uniform(8, 12)

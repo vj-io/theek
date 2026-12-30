@@ -79,6 +79,7 @@ class NewRoom(Strict):
     ingest_token: str = Field(pattern=r"^[A-Za-z0-9._~+/=-]{1,2000}$")
     seed: int = 1
     speed: float = Field(1, ge=1, le=60)
+    full: bool = False  # every socket of the first shop holds a battery that wants charge
     layout: Layout
 
 
@@ -125,7 +126,7 @@ class Tell(Strict):
 class Room:
     def __init__(self, body: NewRoom):
         self.code, self.token, self.speed = body.code, body.ingest_token, body.speed
-        self.world = World(body.layout.model_dump(), body.seed, start=time.time())
+        self.world = World(body.layout.model_dump(), body.seed, start=time.time(), full=body.full)
         self.paused = False
         self.viewers = 0
         self.last_viewer = self.last_beat = time.monotonic()

@@ -17,7 +17,7 @@ A room is one demo or one city: its own stations, clock, cases and links. Code: 
 
 `POST /api/rooms {kind: "city"|"table", speed: 1..60}` returns
 `{code, kind, speed, expires, tokens: {control, partner, driver, technician, dock, ingest}, layout}`.
-Tokens are signed, carry room, role and expiry (24 hours), and travel in the `Authorization: Bearer` header; a page link carries its token after `#`. The browser then calls the world: `POST {WORLD}/rooms {code, ingest_token, seed, speed, layout}`. The world posts only to the address in its own setting `THEEK_INGEST_URL`.
+Tokens are signed, carry room, role and expiry (24 hours), and travel in the `Authorization: Bearer` header; a page link carries its token after `#`. The browser then calls the world: `POST {WORLD}/rooms {code, ingest_token, seed, speed, layout, full}` (`full`, off if missing: every socket of the first shop starts with a battery that wants charge; only the stage uses it, never a measurement). The world posts only to the address in its own setting `THEEK_INGEST_URL`.
 
 **Layout** (what a company's asset register would know, no truth in it):
 `{stations: [{id, name, lat, lon, sockets: 12, rows: [[1,2,3,4],[5,6,7,8],[9,10,11,12]], feeder: "F2"}]}`. A `table` room has one station with four sockets, one row, no feeder.

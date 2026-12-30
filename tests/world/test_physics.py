@@ -336,3 +336,16 @@ def test_a_closed_socket_stays_empty_until_it_is_repaired():
     w.repair("S01", 4)
     w.step(3600)
     assert w.station("S01").sockets[4].battery
+
+
+def test_the_stage_can_start_with_a_battery_that_wants_charge_in_every_socket():
+    plain, full = World(city(3), 100_001), World(city(3), 100_001, full=True)
+    sockets = full.stations["S01"].sockets.values()
+    assert any(s.battery is None for s in plain.stations["S01"].sockets.values())
+    assert all(s.battery and s.battery.soc <= 0.6 for s in sockets)
+    for name in ("S02", "S03"):  # nobody else notices, and the same faults and drivers follow
+        now = [(s.battery and (s.battery.id, s.battery.soc)) for s in full.stations[name].sockets.values()]
+        assert now == [(s.battery and (s.battery.id, s.battery.soc)) for s in plain.stations[name].sockets.values()]
+    full.step(120)
+    amps = {r.battery: r.current_a or 0 for r in full.reports() if r.station == "S01"}
+    assert all(amps[s.battery.id] > 1 for s in sockets if s.battery)
