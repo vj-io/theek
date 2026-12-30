@@ -173,6 +173,7 @@ test("one repair with the keyboard alone", async ({ page, request }) => {
     }
     throw new Error(`Tab never reached ${name}`);
   };
+  await room.reported();
   await press(`Plug ${room.n}: in`); // Out it comes
   await expect(page.locator(".phone .say")).toContainText("उसका नंबर दबाइए");
   await press(new RegExp(`^${room.n}$`));

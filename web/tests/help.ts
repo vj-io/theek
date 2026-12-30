@@ -63,6 +63,7 @@ export async function makeRoom(request: APIRequestContext, kind: Room["kind"] = 
     clock: (to: object) => post(`/rooms/${code}/clock`, to),
     look,
     live,
+    reported,
     tap,
     danger: () => request.post(`/api/rooms/${code}/partner/${id}/danger`, { data: {}, headers: { authorization: `Bearer ${tokens.partner}` } }),
     busy: busy.map((s) => ({ n: s.socket, battery: s.battery!.slice(-2) })),
