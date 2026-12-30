@@ -229,3 +229,12 @@ def test_places(text, socket):
 def test_a_battery_said_whole_or_digit_by_digit(text):
     claim = understand(text + " socket 2", "hi", "WHERE:B-0147")[0]
     assert (claim.socket, claim.battery) == (2, "47")
+
+
+@pytest.mark.parametrize("text", ["no burning smell", "jalne ki badbu nahi hai"])
+def test_a_burning_smell_is_one_thing_to_deny(text):
+    assert kinds(text, "SMELL_HEAT") == [("answer", "no")]
+
+
+def test_working_fine_answers_the_question_that_was_asked():
+    assert kinds("yes room lights are working fine", "LOOK_LIGHTS") == [("answer", "yes")]
