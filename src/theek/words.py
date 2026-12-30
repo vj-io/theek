@@ -196,6 +196,78 @@ DANGER = _words("|".join((
     r"ja+l (?:gay|gai|gya|gyi|rah|rhi|rha)\S*",
     r"jhulas\S*", r"बर्न\S*", r"burn\S*", r"scorch\S*", r"charr?ed", r"blister\S*", r"काल[ाीे] (?:पड़|हो|हु)\S*",
     r"kaa?l[aie] (?:pad|ho|hu)\S*",
+    # What a person notices, beyond the words above. Latin spellings drop vowels ("fhul", "jhtka", "grm").
+    # changed shape: a swelling cell
+    r"(?:ph|fh)(?:oo|uu|u)l\S*", r"fhoo?l\S*", r"उभ(?:र|ार)\S*", r"ubh(?:a|aa)?r\S*", r"तुंब\S*", r"तूंब\S*",
+    r"tumb[ae]\S*",
+    r"(?:पेट|pet) (?:\S+ )?(?:निकल|फूल|nikal|phool)\S*", r"(?:मोटा|मोटी|गोल|टेढ़ा|टेढ़ी) (?:\S+ )?(?:हो|हु)\S*",
+    r"(?:mota|moti|gol|tedh?[aie]) (?:\S+ )?(?:ho|hu)\S*", r"पिचक\S*", r"pichak\S*",
+    r"(?:shape|शेप|आकार) (?:\S+ )?(?:बिगड़|खराब|बदल|bigad|kharab|badal|chang)\S*", r"(?:out of|changed|losing) shape",
+    r"(?:पहले जैसा|pehle jaisa) (?:\S+ )?(?:नहीं|nahi|nhi)", r"not (?:flat|straight)", r"warp\S*", r"bent", r"split\S*",
+    r"like a (?:balloon|ball|drum|pot)", r"(?:ढक्कन|dhakkan) (?:उठ|खुल|uth|khul)\S*", r"बाहर (?:को )?निकल आ\S*",
+    r"bahar (?:ko )?nikal aa?y\S*", r"दरार\S*", r"daraa?r\S*",
+    # changed colour
+    r"(?:काला|काली|kaala|kala) (?:काला|काली|kaala|kala|निशान|धब्ब\S*|nishaan?|dhabb?a)",
+    r"(?:भूरा|भूरी|पीला) (?:पड़|हो)\S*",
+    r"(?:bhoora|bhura|peela|pila) (?:pad|ho)\S*", r"brown\S*", r"blacken\S*", r"turn(?:ed|ing) (?:black|brown|yellow)",
+    r"(?:black|brown|burn) (?:mark|spot|patch)\S*", r"discolou?r\S*", r"(?:रंग|rang) (?:बदल|उड़|badal|ud)\S*",
+    r"colou?r (?:has )?chang\S*", r"कालिख", r"kalikh", r"soot",
+    # sound
+    r"चटक\S*", r"चट चट", r"chata?k", r"chat chat", r"तड़ ?तड़\S*", r"tad ?tad\S*", r"पटाख\S*", r"patakh\S*", r"फुस\S*",
+    r"(?:ph|f)us+", r"सीटी", r"seeti", r"s{3,}", r"hiss\S*", r"siz+l\S*", r"crackl\S*", r"buzz\S*", r"popp(?:ed|ing)",
+    r"pop (?:sound|noise)",
+    r"(?:ajeeb|अजीब|weird|strange|funny) (?:\S+ )?(?:आवाज\S*|awaa?z|aawaz|sound|noise|mehak|महक)",
+    r"(?:अंदर से|andar se|from inside) (?:\S+ ){0,3}(?:आवाज\S*|awaa?z|aawaz|sound|noise)",
+    r"(?:sound|noise) (?:\S+ ){0,2}(?:from inside|inside)",
+    # light where there should be none. A lamp that glows is an answer; something glowing inside is not.
+    r"(?:अंदर|andar|inside|behind|पीछे|peeche) (?:\S+ ){0,4}(?:चमक|लाल|नारंगी|orange|chamak|glow|red|la+l)\S*",
+    r"(?:orange|नारंगी) (?:\S+ ){0,3}(?:चमक|chamak|glow|light)\S*", r"(?:लाल लाल|la+l la+l)",
+    r"(?:something|कुछ|kuch) (?:\S+ ){0,3}(?:चमक|chamak|glow|flash)\S*", r"flash(?:es|ed|ing)?", r"अंगार\S*",
+    r"angaa?r\S*",
+    r"embers?",
+    # eyes, throat, breath
+    r"(?:आंख\S*|aa?nkh\S*|eyes?) (?:\S+ ){0,3}(?:जल|चुभ|पानी|jal|chubh|pa+ni|burn|sting|water|itch)\S*", r"मिर्च\S*",
+    r"mirch\S*", r"sting\S*", r"irritat\S*", r"खांस\S*", r"khaa?ns\S*", r"cough\S*",
+    r"(?:गला|गले|gala|gale) (?:\S+ )?(?:खराब|जल|खिच|बैठ|kharab|jal|khich|baith)\S*", r"throat",
+    r"(?:सांस|saa?ns) (?:\S+ )?(?:नहीं|लेने|फूल|रुक|nahi|nhi|lene|phool|ruk)\S*", r"breath\S*", r"chok(?:e|ed|ing)",
+    r"suffocat\S*", r"(?:दम|da?um|dam) (?:घुट|ghut)\S*", r"चक्कर\S*", r"chakkar aa\S*", r"(?:उल्टी|ulti) (?:आ|aa)\S*",
+    r"dizz\S*", r"nause\S*", r"(?:नाक|naak) (?:में|me|mein)",
+    # air
+    r"भाप\S*", r"bhaa?[fp]\S*", r"vapou?r\S*", r"haz[ey]", r"धुंध\S*", r"dhundhla\S*", r"mist", r"fog\S*",
+    # in the hand
+    r"jh?a?t+a?k(?:a|e|aa)\S*", r"झनझन\S*", r"झुनझुन\S*", r"सनसन\S*", r"jh[au]njh[au]n\S*", r"sansan\S*", r"tingl\S*",
+    r"numb", r"सुन्न", r"sunn", r"zapp?\S*", r"(?:बिजली|bijli) (?:लगी|मार\S*|maar\S*)",
+    r"(?:हाथ|haa?th) (?:\S+ )?(?:चिपक|chipak)\S*",
+    r"(?:हाथ|haa?th|hand) (?:नहीं|nahi|nhi) (?:लगा|रख|laga|rakh) (?:पा|pa)\S*",
+    r"(?:छुआ|chhua|chua) (?:नहीं|nahi) (?:जा|ja)\S*",
+    r"too \S+ to touch", r"grm\S*", r"आंच", r"aanch", r"भट्ट\S*", r"bhatt?i", r"oven", r"furnace", r"तंदूर", r"tandoor",
+    r"उबल\S*", r"ubal\S*", r"scald\S*", r"सिक रह\S*", r"sik (?:rah|rha)\S*", r"(?:सेक|सेंक) (?:लग|आ)\S*",
+    r"se[nk]+ (?:lag|aa)\S*",
+    r"cook(?:ed|ing)",
+    # melting, burning out
+    r"गल (?:गय|रह)\S*", r"gal (?:gay|gya|rah)\S*", r"चिपचिप\S*", r"chip ?chip\S*", r"sticky", r"gooey", r"नरम",
+    r"naram",
+    r"soft(?:ened|ening)?", r"सुलग\S*", r"sulag\S*", r"smou?lder\S*", r"धधक\S*", r"भभक\S*", r"bhabhak\S*", r"फुंक\S*",
+    r"phunk\S*", r"funk (?:gay|gya)\S*", r"राख", r"raakh", r"ash(?:es)?",
+    # water and other liquid, from anywhere
+    r"टपक\S*", r"tapa?k\S*", r"टप टप", r"tap tap", r"बूंद\S*", r"boond\S*", r"drip\S*", r"drops? (?:\S+ )?from",
+    r"damp",
+    r"moist\S*", r"soak\S*", r"puddle\S*", r"seep\S*", r"liquid", r"लिक्विड", r"सीलन", r"se+lan", r"नमी", r"nami",
+    r"रिसाव", r"बह रह\S*", r"beh rah\S*", r"(?:छत से|chh?at se|from the (?:ceiling|roof))",
+    r"(?:chai|chaay|चाय|juice|जूस|coffee|कॉफी|drink) (?:\S+ )?(?:गिर|gir|spill)\S*",
+    # bare or damaged wire
+    r"(?:तार|taa?r|wires?) (?:\S+ )?(?:कट\S*|खुल\S*|नंग\S*|छिल\S*|kat[ae]?|khul[ae]|nang[ae]|chhil\S*|cut|exposed|"
+    r"naked)",
+    r"(?:नंगा|नंगी|nang[ai]|bare|exposed) (?:तार|taa?r|wire)\S*",
+    # more of the same signs
+    r"(?:pet|पेट) (?:\S+ )?(?:bahar|बाहर)", r"भं?न+", r"bhann?",
+    r"(?:kuch|कुछ|something) (?:\S+ )?(?:chamk|चमक|flash)\S*",
+    r"(?:गले|gale|gala|गला) (?:\S+ )?(?:खराश|kharash)", r"(?:सिर|sar|sir) (?:घूम|भारी|दर्द|ghoom|bhaari|bhari|dard)\S*",
+    r"(?:छत|chh?at|ceiling|roof) (?:\S+ )?(?:चू|chu|chuu|leak)\S*",
+    r"(?:current|करंट) (?:\S+ )?(?:mehsoos|महसूस|through)",
+    r"(?:wire|taa?r|तार|cable) (?:\S+ ){0,2}(?:उतर|utar|kaat|काट|कुतर|kutar)\S*",
+    r"(?:gas|गैस) (?:\S+ )?(?:nikal|निकल|leak)\S*",
+    r"(?:white|safed|सफेद) (?:\S+ )?(?:gas|गैस|fumes?)",
     # said outright
     r"डेंजर", r"खतर\S*", r"khat(?:a)?r\S*", r"danger\S*", r"emergency", r"बचाओ", r"bachao",
 )))
@@ -205,21 +277,25 @@ _THING = _words(r"कुछ|प्लग|तार|बैटरी|सॉके�
 
 _NOT = r"(?:नहीं|नही|nahi|nahin|nahee|nai|nhi)"
 # Words that stand between a danger and its "nahi", and may follow it: "garam nahi lag rahi".
-_BETWEEN = r"(?:भी|तो|वगैरह|जैसा|वैसा|कुछ|kuch|bhi|to|vagera|vagairah|jaisa|waisa)"
-_TAIL = (r"(?:है|हे|हैं|हो|आ|रहा|रही|हुआ|हुई|लग|दिख|कुछ|जी|भाई|h|hai|he|hain|ho|aa|raha|rahi|rha|rhi|hua|hui|lag|dikh|"
+_BETWEEN = (r"(?:भी|तो|वगैरह|जैसा|वैसा|कुछ|कहीं|कोई|हुई|हुआ|लगी|निकला|वाली|वाला|बात|दिक्कत|"
+            r"problem|bhi|to|vagera|vagairah|jaisa|waisa|kuch|kahin|koi|hui|hua|lagi|nikla|wali|wala|baat|dikkat)")
+_TAIL = (r"(?:है|हे|हैं|हो|आ|रहा|रही|हुआ|हुई|लग|लगा|लगी|निकला|निकली|मिला|दिख|laga|lagi|nikla|nikli|mila|कुछ|जी|भाई|"
+         r"h|hai|he|hain|ho|aa|raha|rahi|rha|rhi|hua|hui|lag|dikh|"
          r"kuch|ji|sir|bhai|there|coming|anywhere|here|at all)")
 # "koi dhuan ya badbu nahi hai", and lists of them: "smell bhi nahi heat bhi nahi".
 _DENIED_HI = _words(
     rf"(?:कोई |koi )?§(?: (?:(?:या|और|ना|ya|aur|or|and|na|nor) )?(?:कोई |koi )?§)*(?: {_BETWEEN})*"
-    rf" (?:{_NOT}|not)(?: {_TAIL})*(?=$| (?:कोई |koi )?§| no | na | not )"
+    rf" (?:{_NOT}|not)(?: {_TAIL})*(?=$| (?:(?:या|और|aur|or|ya) )?(?:कोई |koi )?§| no | na | not )"
 )
 # The denial comes first: "no smoke no smell", "not hot and no water", "na dhuan na badbu".
-_NEGATOR = r"(?:no|not|nothing|without|nor|neither|नो|नाट)(?: (?:any|a|is|was|sign of|koi|कोई))?"
+_NEGATOR = (r"(?:no|not|nothing|without|nor|neither|नो|नाट|none of (?:them|these|it) (?:is|are))"
+            r"(?: (?:any|a|is|was|sign of|even|koi|कोई))?")
 _AND = rf"(?:(?:or|and|ya|aur|या|और) (?:{_NEGATOR} )?|{_NEGATOR} )"  # a list needs a joining word
 _DENIED_EN = _words(rf"{_NEGATOR} §(?: {_AND}§)*(?: (?:here|sir|at all|anywhere))*")
 
 # "na dhuan na badbu". Only as a pair: a single "na" is also the tag of "dekho na dhuan".
-_DENIED_NA = _words(r"(?:na|ना) (?:koi |कोई )?§(?: (?:(?:aur|ya|और|या) )?(?:na|ना) (?:koi |कोई )?§)+")
+_NA = r"(?:na|ना) (?:(?:koi|कोई|kuch|कुछ) )?§(?: (?:निकला|निकली|हुआ|लगा|आ रहा|nikla|hua|laga|aa raha))?"
+_DENIED_NA = _words(rf"{_NA}(?: (?:(?:aur|ya|और|या) )?{_NA})+")
 
 # "burning smell", "jalne ki badbu": one thing, so one denial covers it.
 _BURNT_SMELL = _words(
@@ -230,6 +306,7 @@ _BURNT_SMELL = _words(
 _HARMLESS = _words(
     r"(?:paani|pani|पानी) (?:pee|pi|peene|peeke|पी|पीने|पीकर)\S*(?: ke| के)?|water bottles?|"
     r"(?:paani|pani|पानी) (?:ki|की) (?:bottle|botal|बोतल)\S*|"
+    r"(?:paani|pani|पानी) (?:भी |bhi )?(?:नहीं |nahi |nhi )?(?:पिया|piya)|"
     r"(?:garam|गरम|गर्म) (?:chai|chaay|चाय|khana|खाना|samosa|समोसा)|"
     r"(?:chai|chaay|चाय) (?:\S+ )?(?:garam|गरम|गर्म)(?: (?:wali|वाली))?|smoking (?:\S+ )?(?:allowed|mana|मना)"
 )
@@ -238,6 +315,11 @@ _SPILL = _words(r"gir\S*|गिर\S*|spill\S*|fell|dropped")
 _WEATHER = _words(r"delhi|दिल्ली|mausam|मौसम|weather")
 _HEAT_TALK = _words(r"garmi|गरमी|गर्मी|heat")
 _EQUIPMENT = _words(r"charger|चार्जर|battery|batri|बैटरी|socket|सॉकेट|rack|रैक|plug|प्लग|wire|तार")
+
+
+_GEAR = _words(r"dabb[ae]|डिब्ब\S*|डब्ब\S*|charger|चार्जर|plug|प्लग|taa?r|तार|wire|rack|रैक|"
+               r"haa?th|हाथ|hands?|aa?nkh\S*|आंख\S*|chh?at|छत")
+_BUT = _words(r"par|पर|but|lekin|लेकिन|magar|मगर|pr")
 
 
 def _clauses(text: str) -> list[str]:
@@ -249,7 +331,7 @@ def _without_echoes(clause: str) -> str:
     """Hindi doubles a word with a v: "chingari vingari". The echo says nothing new."""
     out: list[str] = []
     for word in clause.split():
-        if not (out and word[0] in "vव" and word[1:] == out[-1][1:]):
+        if not (out and word[0] in "vwव" and len(word) >= max(2, len(out[-1]) - 1) and out[-1].endswith(word[1:])):
             out.append(word)
     return " ".join(out)
 
@@ -272,11 +354,12 @@ def _danger(clauses: list[str], step: str) -> tuple[bool, list[str]]:
         clause = re.sub(rf"(?<!\S)({_LAMP}(?: तो| भी| नहीं| to| bhi| nahi)?) (?:{_LIT.pattern})", r"\1 lit", clause)
         if step in ("LOOK_LAMP", "LOOK_LIGHTS") and not _THING.search(clause):
             clause = _LIT.sub("lit", clause)
-        marked = DANGER.sub("§", " ".join(_BURNT_SMELL.sub("", clause).split()))
+        looked = " ".join(_LOOKED.sub("", clause).split())  # "garam nahi hai haath rakh ke dekha"
+        marked = DANGER.sub("§", " ".join(_BURNT_SMELL.sub("", looked).split()))
         marked = _DENIED_HI.sub(left, _DENIED_EN.sub(left, _DENIED_NA.sub(left, marked)))
         if "§" in marked:
             return True, []
-        if marked := " ".join(marked.split()):
+        if marked := " ".join(marked.split()) or ("" if looked == clause else clause):
             rest.append(marked)
     return False, rest
 
@@ -286,8 +369,12 @@ _UNSURE = _words(
     r"dont know|do not know|didnt understand|did not understand|dont understand|not sure|no idea|matlab|मतलब|"
     r"kaun ?sa|कौन ?सा|शायद|shayad|maybe"
 )
+_REFUSAL = _words(r"cannot|cant|can not|unable|not able|मुझसे|mujhse|डर (?:लग|रह)\S*|dar (?:lag|rah)\S*|scared")
 _CANNOT = _words(
-    r"cannot|cant|can not|unable|not able|wont|will not|not possible|impossible|not coming out|"
+    r"cannot|cant|can not|unable|not able|wont|will not|not possible|impossible|not coming out|possible (?:नहीं|"
+    r"nahi|nhi)|"
+    r"no (?:place|space|room) (?:to|for)|(?:जगह|jagah) (?:नहीं|nahi|nhi)|(?:फंस|फस|fas|phas|fans)(?:ा|ी|a|i) \S+|"
+    rf"{_NOT} \S*(?:ऊंग[ाी]|skt\S*)|{_NOT} \S+ (?:सकत\S*|sakt\S*|skt\S*)|"
     r"(?:not|am not) (?:touching|doing|going to|moving|pulling)|scared|afraid|stuck|jammed|occupied|not empty|"
     r"मुझसे नहीं\S*(?: \S+)?|mujhse nahi\S*(?: \S+)?|डर (?:लग|रह)\S*|dar (?:lag|rah)\S*|"
     r"(?:अटक|फंस|जाम)(?: (?:गय|हो|रह)\S*)|(?:atak|phans|fas|jam) (?:gay|gya|gai|ho|rah)\S*|"
@@ -295,27 +382,35 @@ _CANNOT = _words(
     rf"(?:निकल|खुल|लग|उठ|हिल|nikal|khul|lag|uth|hil)(?: ही| hi)? {_NOT} (?:रह|पा|सक|rah|rha|pa|sak)\S*|"
     rf"{_NOT} (?:कर|हो|लग|निकल|खुल|उठ|मिल|हिल|kar|ho|lag|nikal|khul|uth|mil|hil) ?(?:सक|पा|रह|sak|pa|rah)\S*|"
     rf"{_NOT} (?:\S+ )?(?:सकत\S*|सकूं\S*|sakt\S*|paung\S*|पाऊंग\S*)|{_NOT} \S*(?:ूंग[ाी]|ung[ai])|"
-    rf"{_NOT} (?:होगा|होता|लगेगा|लगता|लग रहा|निकलेगा|निकलता|निकल रहा|hoga|hota|lagega|lagta|nikalega|nikalta)|"
+    rf"{_NOT} (?:होगा|होगी|होता|लगेगा|लगता|लग रहा|निकलेगा|निकलता|निकल रहा|hoga|hogi|hota|lagega|lagta|nikalega|"
+    rf"nikalta)|"
     rf"(?:खाली|khali)(?: ही| hi)? {_NOT}|(?:time|टाइम|फुर्सत|fursat) (?:नहीं|nahi)"
 )
 # Not now: said only if nothing was done.
 _LATER = _words(
     r"(?:बाद|baad) (?:में|मे|me|mein) \S+|फिर (?:कर|देख)\S*|phir (?:kar|dekh)\S*|later|after (?:some|a) (?:time|while)|"
-    r"रुक (?:जा|ज़रा)\S*|रुकजा|ruk ?ja|गाहक|ग्राहक|gahak|grahak|customers?"
+    r"रुक (?:जा|ज़रा)\S*|रुकजा|ruk ?ja|गाहक|ग्राहक|gahak|grahak|customers?|ताला|ta+la|locked|चाबी|cha+bi|"
+    r"बाहर (?:आया|गया|हूं)\S*|bahar (?:aaya|aya|gaya|hoon|hu)|not at the (?:shop|station)|i am (?:out|away)"
 )
 # "theek nahi ho raha" is a complaint about the station, not a refusal of the step.
 _STATE = _words(r"ठीक|चालू|चार्ज\S*|करंट|theek|thik|teek|chalu|charg\S*|current|work\S*|fixed")
 # Said outright, even when a question was asked.
 _FIXED_SAID = _words(
-    r"(?:ठीक|चालू|शुरू) (?:हो )?(?:गय|चुक)\S*|(?:theek|thik|teek|chalu|shuru|start) (?:ho )?(?:gay|gya|gyi|gai|chuk)\S*|"
+    r"(?:ठीक|चालू|शुरू) (?:हो )?(?:गय|चुक)\S*|(?:theek|thik|teek|chalu|shuru|start) (?:ho )?(?:gay|gya|gyi|gai|"
+    r"chuk)\S*|"
     r"हो (?:गया|गई|गयी) (?:ठीक|सही)|ho (?:gaya|gya|gayi|gyi) (?:theek|thik|sahi)|"
     r"(?:सही|sahi) (?:हो|ho) (?:गय|gay|gya)\S*|(?:चार्ज|charge) (?:हो|ho) \S+|"
     r"चार्जिंग (?:हो रह\S*|शुरू\S*|चालू\S*)|charging (?:ho rah\S*|now|shuru\S*|start\S*|again)|started charging|"
-    r"is charging|fixed|resolved|solved|works now|back on"
+    r"is charging|fixed|resolved|solved|works now|working perfectly|back on|solve (?:हो|ho) \S+|(?:दिक्कत|"
+    r"problem) (?:खत्म|khatam)|"
+    r"(?:बैटरी|battery|batteries) (?:\S+ )?(?:भर|bhar) (?:रह|rah|rh)\S*|charging (?:\S+ )?(?:हो रह\S*|ho rah\S*|"
+    r"start\S*)|"
+    r"वापस (?:\S+ )?(?:on|चालू|ऑन) हो\S*|wapas (?:\S+ )?(?:on|chalu) ho\S*"
 )
 # "light chalu hai" answers a question; after a step it says the fault is gone.
 _FIXED_SURE = _words(
-    r"(?:ठीक|चालू|शुरू) हो रह\S*|(?:theek|thik|chalu|shuru|start) ho (?:rah|rha|rhi)\S*|(?:अब|ab) (?:सही|sahi) (?:है|hai)|"
+    r"(?:ठीक|चालू|शुरू) हो रह\S*|(?:theek|thik|chalu|shuru|start) ho (?:rah|rha|rhi)\S*|(?:अब|ab) (?:सही|"
+    r"sahi) (?:है|hai)|"
     r"working (?:now|again|fine)"
 )
 _FIXED = _words(
@@ -331,7 +426,8 @@ _DONE = _words(
     r"\S+ (?:diya|diye|dia|liya|liye|lia|chuka|chuke|di|li)(?: (?:hai|h|hain))?|किया|kiya|done|finished|did it|i did|"
     r"(?:i |ive |i have )?(?:switched|pushed|plugged|pulled|moved|removed|reseated|restarted|flipped|turned|put|"
     r"pressed|lifted|inserted|changed|kept|reset|placed|took)(?: (?:it|the|that|them))(?: \S+)*|"
-    r"(?:switched|pushed|plugged|pulled) (?:off|on|in|out|back)(?: \S+)*"
+    r"(?:switched|pushed|plugged|pulled) (?:off|on|in|out|back)(?: \S+)*|"
+    r"(?:i )?(?:cleared|waited|shifted|swapped|replaced|reconnected)(?: \S+)*|did the \S+(?: \S+)*"
 )
 _NEG = _words(rf"{_NOT}|न|ना|na|no|nope|not|नो|isnt|arent|doesnt")
 _YES = _words(r"हां|हा|जी|हम्म|बिल्कुल|यस|haa*n?|han|hanji|haanji|ji|hmm+|bilkul|yes|yeah|yep|yup|sahi|सही")
@@ -373,7 +469,8 @@ _SOCK = r"(?:socket|soket|slot|सॉकेट|साकेट)"
 _BATT = r"(?:battery|batri|बैटरी)"
 # A battery number is said whole ("saintalis") or digit by digit ("chaar saat", "four seven").
 _CODE = rf"(?:{_UNIT} {_UNIT}|{_NUM})"
-_BATTERY = _words(rf"{_BATT} {_NO}(?P<a>{_CODE})|(?P<b>{_CODE}) (?:{_NOWORD} )?(?:(?:wali|wala|वाली|वाला) )?{_BATT}")
+_BATTERY = _words(rf"{_BATT} {_NO}(?P<a>{_CODE})|(?P<b>{_CODE}) "
+                   rf"(?:{_NOWORD} )?(?:(?:wali|wala|ki|वाली|वाला|की) )?{_BATT}")
 _ORDINAL_WORDS = (
     "पहले दूसरे तीसरे चौथे पांचवें छठे सातवें आठवें नौवें दसवें ग्यारहवें बारहवें",
     "pehle doosre teesre chauthe paanchve chhathe saatve aathve nauve dasve gyarahve barahve",
@@ -429,7 +526,8 @@ _OK_WORD = (r"(?:ठीक|सही|ठंडा|ठंडी|नार्म�
             r"good|cold|cool|safe|all clear)")
 # Said to show that he looked. Not when a "nahi" follows: "check nahi kiya".
 _LOOKED = _words(
-    rf"(?:(?:check(?:ed)?|चेक|dekh|देख)(?: kar| कर)?(?: liya| लिया)?|haath laga ?ke dekha|हाथ लगा ?कर देखा|checked|"
+    rf"(?:(?:check(?:ed)?|चेक|dekh|देख)(?: kar| कर)?(?: liya| लिया)?|haath (?:laga|rakh) ?(?:ke|kar) dekha|"
+    rf"हाथ (?:लगा|रख) ?(?:के|कर) देखा|checked|"
     rf"properly|honestly|sach (?:me|mein)|bol (?:raha|rahi) (?:hoon|hu))(?! {_NOT})"
 )
 _PLAIN_NO = _words(rf"(?:{_FILL} )*{_NO_WORD}(?: (?:{_FILL}|{_NO_WORD}))*")
@@ -441,6 +539,15 @@ def _all_clear(clauses: list[str]) -> bool:
     """Every part is a plain "no", "all fine" or "I looked". "theek nahi hai" and "abhi dekha nahi" are none."""
     rest = [c for clause in clauses if (c := " ".join(_LOOKED.sub("", clause).split()))]
     return bool(rest) and all(_PLAIN_NO.fullmatch(c) or _ALL_OK.fullmatch(c) for c in rest)
+
+
+def _doubt(text: str, lang: str, open_step: str | Step | None) -> bool:
+    """An open step, the gear or the body named, and it (or what follows "but") cannot be read: ask about danger."""
+    if not open_step or not _GEAR.search(_LOOKED.sub("", text)):
+        return False
+    tail = _BUT.split(text)
+    # the tail alone comes back "hazard" when it is the gear and unread
+    return len(tail) == 1 or understand(tail[-1], lang, open_step)[0].kind in ("unknown", "hazard")
 
 
 def _answer(clauses: list[str], step: str) -> Claim | None:
@@ -462,8 +569,8 @@ def _answer(clauses: list[str], step: str) -> Claim | None:
     if not (on or off) and not _on_topic(clauses, step):
         return None
     if neg:
-        inner = bool(_NEG.search(_LEADING_NO.sub("", text)))
-        return None if off and inner else Claim("answer", "no")
+        denied_no = re.search(rf"(?:{no_word.pattern}) (?:\S+ )?{_NOT}(?!\S)", _LEADING_NO.sub("", text))
+        return None if denied_no else Claim("answer", "no")
     if on or off:
         return None if on and off else Claim("answer", "yes" if on else "no")
     return Claim("answer", "yes") if yes else None
@@ -501,16 +608,23 @@ def understand(text: str, lang: str = "hi", open_step: str | Step | None = None)
 
     claim = None
     neg = bool(_NEG.search(said))
-    refusal = _words(r"cannot|cant|can not|unable|not able|मुझसे|mujhse").search(said)
+    refusal = _REFUSAL.search(said)
     if _CANNOT.search(said) and not (_STATE.search(said) and step not in _QUESTIONS and not refusal):
         claim = Claim("cannot")
     elif _FIXED_SAID.search(said) and not neg:
         claim = Claim("fixed")
     elif step in _QUESTIONS and (claim := _answer(clauses, step)):
         pass
+    elif step == "SMELL_HEAT" and neg and DANGER.search(_norm(text)):
+        claim = Claim("answer", "no")
     elif _FIXED_SURE.search(said) and not neg:
         claim = Claim("fixed")
-    elif _DONE.search(_LOOKED.sub("", said)) and not neg and not (step == _TOLD_WHERE and socket):
+    elif (  # "done" is no answer to the safety question
+        step != "SMELL_HEAT"
+        and not neg
+        and _DONE.search(_LOOKED.sub("", said))
+        and not (step == _TOLD_WHERE and socket)
+    ):
         claim = Claim("done")
     elif _LATER.search(said):
         claim = Claim("cannot")
@@ -521,11 +635,13 @@ def understand(text: str, lang: str = "hi", open_step: str | Step | None = None)
     elif not step:
         claim = _answer(clauses, step)
 
+    if claim and _BUT.search(_norm(text)) and _doubt(_norm(text), lang, open_step):
+        return [Claim("hazard", text)]
     if claim:
         return [Claim(claim.kind, claim.value, socket, battery, claim.confidence)]
     if socket is not None:
         return [Claim("where", None, socket, battery)]
-    return unknown
+    return [Claim("hazard", text)] if _doubt(_norm(text), lang, open_step) else unknown
 
 
 def from_tap(tap: str, open_step: str | Step | None = None) -> Claim:
