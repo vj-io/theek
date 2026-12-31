@@ -8,17 +8,19 @@ HackSmart 2.0, statement 3: *Station Back in Service*.
 
 ![The partner says "theek hai", the needle stays at zero and the case stays open](docs/images/the-lie.png)
 
-[Film, 92 seconds](https://youtu.be/0rJwLLdjjw8) · [How it was measured](docs/EVALUATION.md) · [Architecture](docs/ARCHITECTURE.md) · [Requirements](docs/PRD.md)
+[Open it in the browser](https://theek-0427.onrender.com) · [Film, 92 seconds](https://youtu.be/0rJwLLdjjw8) · [Slides](docs/slides/theek-pitch.pdf) · [How it was measured](docs/EVALUATION.md) · [Architecture](docs/ARCHITECTURE.md) · [Requirements](docs/PRD.md)
 
 ## Try it
 
-You need [uv](https://docs.astral.sh/uv/) and a browser. No Node, no account, no key. After the first install it works without a network.
+**Without installing anything:** https://theek-0427.onrender.com. It is a small free server that sleeps when nobody uses it, so the first page can take about a minute. Everybody gets a shop of their own.
+
+**On your own computer:** you need [uv](https://docs.astral.sh/uv/) and a browser. No Node, no account, no key. After the first install it works without a network.
 
 ```bash
 git clone https://github.com/vj-io/theek && cd theek && uv run theek
 ```
 
-The browser opens on http://localhost:8000. Press **Break a station**, then:
+The browser opens on http://localhost:8000. Here or there, press **Break a station**, then:
 
 1. Drop the main lever. Nobody calls: the batteries open the case.
 2. When the phone asks you to help, do nothing and press **"Theek hai"**. Watch the needle.
